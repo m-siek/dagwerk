@@ -1,0 +1,154 @@
+//
+//  ChecklistItemEditorView.swift
+//  Checklists
+//
+
+import SwiftUI
+import CoreData
+
+struct ChecklistItemEditorView: View {
+    @Environment(\.managedObjectContext) private var viewContext
+    @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var lang: LanguageManager
+
+    @ObservedObject var item: ChecklistItem
+
+    @State private var boolValue: Bool = false
+    @State private var textValue: String = ""
+    @State private var dateValue: Date = Date()
+    @State private var commentValue: String = ""
+    @State private var hasAnswer: Bool = false
+
+    var body: some View {
+        let kind = CheckKind(raw: item.kind)
+
+        Form {
+            Section {
+                Text(item.itemDescription ?? "")
+                    .font(.headline)
+            }
+
+            Section {
+                switch kind {
+                case .toggle:
+                    Picker(L("item.answered", lang),
+                           selection: Binding(
+                                get: { hasAnswer ? boolValue : nil },
+                                set: { newValue in
+                                    if let v = newValue {
+                                        boolValue = v
+                                        hasAnswer = true
+                                    } else {
+                                        hasAnswer = false
+                                    }
+                                })) {
+                        Text(L("item.answer.pass", lang)).tag(Bool?.some(true))
+                        Text(L("item.answer.fail", lang)).tag(Bool?.some(false))
+                        Text(L("item.answer.unanswered", lang)).tag(Bool?.none)
+                    }
+                    #if os(iOS)
+                    .pickerStyle(.segmented)
+                    #endif
+                case .text:
+                    TextField(L("item.answer.textPlaceholder", lang),
+                              text: $textValue, axis: .vertical)
+                        .lineLimit(5, reservesSpace: true)
+                        .onChange(of: textValue) { _, newValue in
+                            hasAnswer = !newValue.trimmingCharacters(in: .whitespaces).isEmpty
+                        }
+                case .date:
+                    DatePicker(L("item.answer.datePlaceholder", lang),
+                               selection: $dateValue,
+                               displayedComponents: [.date])
+                        .onChange(of: dateValue) { _, _ in
+                            hasAnswer = true
+                        }
+                case .unknown:
+                    Text(L("kind.unknown", lang))
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            Section(L("item.comment", lang)) {
+                TextField(L("item.commentPlaceholder", lang),
+                          text: $commentValue, axis: .vertical)
+                    .lineLimit(4, reservesSpace: true)
+            }
+
+            if hasAnswer {
+                Section {
+                    Button(role: .destructive) {
+                        clearAnswer()
+                    } label: {
+                        Label(L("item.clear", lang), systemImage: "arrow.uturn.backward")
+                    }
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .navigationTitle(L("item.description", lang))
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button(L("common.cancel", lang)) { dismiss() }
+            }
+            ToolbarItem(placement: .confirmationAction) {
+                Button(L("common.save", lang)) { save(kind: kind) }
+                    .disabled(!hasAnswer)
+            }
+        }
+        .onAppear { hydrate(kind: kind) }
+    }
+
+    private func hydrate(kind: CheckKind) {
+        boolValue = item.boolValue
+        textValue = item.textValue ?? ""
+        dateValue = item.dateValue ?? Date()
+        commentValue = item.comment ?? ""
+        hasAnswer = item.resolvedAt != nil
+    }
+
+    private func save(kind: CheckKind) {
+        let now = Date()
+        switch kind {
+        case .toggle:
+            item.boolValue = boolValue
+            item.textValue = nil
+            item.dateValue = nil
+        case .text:
+            item.textValue = textValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            item.boolValue = false
+            item.dateValue = nil
+        case .date:
+            item.dateValue = dateValue
+            item.textValue = nil
+            item.boolValue = false
+        case .unknown:
+            return
+        }
+        let trimmedComment = commentValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        item.comment = trimmedComment.isEmpty ? nil : trimmedComment
+        item.resolvedAt = now
+        item.checklist?.updatedAt = now
+
+        do {
+            try viewContext.save()
+            dismiss()
+        } catch {
+            viewContext.rollback()
+        }
+    }
+
+    private func clearAnswer() {
+        item.resolvedAt = nil
+        item.boolValue = false
+        item.textValue = nil
+        item.dateValue = nil
+        item.comment = nil
+        item.checklist?.updatedAt = Date()
+        try? viewContext.save()
+        dismiss()
+    }
+}

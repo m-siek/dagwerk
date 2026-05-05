@@ -1,0 +1,95 @@
+//
+//  VendorListView.swift
+//  Checklists
+//
+
+import SwiftUI
+import CoreData
+
+struct VendorListView: View {
+    @Environment(\.managedObjectContext) private var viewContext
+    @EnvironmentObject private var lang: LanguageManager
+
+    @FetchRequest(
+        sortDescriptors: [
+            NSSortDescriptor(keyPath: \Vendor.companyName, ascending: true)
+        ],
+        animation: .default)
+    private var vendors: FetchedResults<Vendor>
+
+    @State private var editingVendor: Vendor?
+    @State private var showingNew = false
+
+    var body: some View {
+        Group {
+            if vendors.isEmpty {
+                ContentUnavailableView(L("vendors.empty", lang),
+                                       systemImage: "building.2")
+            } else {
+                List {
+                    ForEach(vendors) { vendor in
+                        Button {
+                            editingVendor = vendor
+                        } label: {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(vendor.companyName ?? "")
+                                        .font(.headline)
+                                        .foregroundStyle(vendor.isActive ? .primary : .secondary)
+                                    if let since = vendor.vendorSince {
+                                        Text("\(L("vendors.vendorSince", lang)): \(since.formatted(date: .abbreviated, time: .omitted))")
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                }
+                                Spacer()
+                                if !vendor.isActive {
+                                    Text(L("vendors.inactive", lang))
+                                        .font(.caption.bold())
+                                        .padding(.horizontal, 8)
+                                        .padding(.vertical, 4)
+                                        .background(.secondary.opacity(0.15), in: Capsule())
+                                }
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .onDelete(perform: delete)
+                }
+            }
+        }
+        .navigationTitle(L("vendors.title", lang))
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    showingNew = true
+                } label: {
+                    Label(L("vendors.new", lang), systemImage: "plus")
+                }
+            }
+        }
+        .sheet(isPresented: $showingNew) {
+            NavigationStack {
+                VendorEditorView(mode: .create)
+            }
+        }
+        .sheet(item: $editingVendor) { vendor in
+            NavigationStack {
+                VendorEditorView(mode: .edit(vendor))
+            }
+        }
+    }
+
+    private func delete(at offsets: IndexSet) {
+        for index in offsets {
+            viewContext.delete(vendors[index])
+        }
+        try? viewContext.save()
+    }
+}
+
+#Preview {
+    NavigationStack { VendorListView() }
+        .environment(\.managedObjectContext, PersistenceController.preview.container.viewContext)
+        .environmentObject(LanguageManager())
+}

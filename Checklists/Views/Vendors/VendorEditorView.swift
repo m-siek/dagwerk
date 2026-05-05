@@ -1,0 +1,432 @@
+//
+//  VendorEditorView.swift
+//  Checklists
+//
+
+import SwiftUI
+import CoreData
+import UniformTypeIdentifiers
+
+struct VendorEditorView: View {
+    enum Mode {
+        case create
+        case edit(Vendor)
+    }
+
+    @Environment(\.managedObjectContext) private var viewContext
+    @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var lang: LanguageManager
+
+    let mode: Mode
+    private let vendorID: NSManagedObjectID?
+
+    @State private var companyName: String = ""
+    @State private var address: String = ""
+    @State private var hasVendorSince: Bool = false
+    @State private var vendorSince: Date = Date()
+    @State private var isActive: Bool = true
+    @State private var emails: [DraftEmail] = []
+    @State private var certificates: [DraftCertificate] = []
+
+    @State private var showingFileImporter = false
+    @State private var importError: String?
+    @State private var previewCertificate: VendorCertificate?
+    @State private var showingDeleteConfirm = false
+    @FocusState private var focusedEmailID: UUID?
+
+    init(mode: Mode) {
+        self.mode = mode
+        switch mode {
+        case .edit(let vendor): self.vendorID = vendor.objectID
+        case .create:           self.vendorID = nil
+        }
+    }
+
+    var body: some View {
+        Form {
+            profileSection
+            statusSection
+            emailsSection
+            certificatesSection
+            if vendorID != nil {
+                deleteSection
+            }
+        }
+        .formStyle(.grouped)
+        .navigationTitle(navigationTitle)
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button(L("common.cancel", lang)) { dismiss() }
+            }
+            ToolbarItem(placement: .confirmationAction) {
+                Button(L("common.save", lang)) { save() }
+                    .disabled(companyName.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+        }
+        .fileImporter(isPresented: $showingFileImporter,
+                      allowedContentTypes: [.pdf]) { result in
+            handleImport(result)
+        }
+        .alert(L("vendors.certificate.importFailed", lang),
+               isPresented: Binding(get: { importError != nil },
+                                    set: { if !$0 { importError = nil } })) {
+            Button(L("common.done", lang), role: .cancel) { importError = nil }
+        } message: {
+            Text(importError ?? "")
+        }
+        .sheet(item: $previewCertificate) { cert in
+            PDFPreviewView(certificate: cert)
+                .environmentObject(lang)
+        }
+        .confirmationDialog(L("vendors.delete.confirm", lang),
+                            isPresented: $showingDeleteConfirm,
+                            titleVisibility: .visible) {
+            Button(L("vendors.delete", lang), role: .destructive) {
+                deleteVendor()
+            }
+            Button(L("common.cancel", lang), role: .cancel) {
+                showingDeleteConfirm = false
+            }
+        }
+        .onAppear(perform: hydrate)
+    }
+
+    private var profileSection: some View {
+        Section(L("vendors.profile", lang)) {
+            TextField(L("vendors.companyName", lang), text: $companyName)
+            TextField(L("vendors.address", lang), text: $address, axis: .vertical)
+                .lineLimit(3, reservesSpace: false)
+            Toggle(L("vendors.vendorSince.set", lang), isOn: $hasVendorSince)
+            if hasVendorSince {
+                DatePicker(L("vendors.vendorSince", lang),
+                           selection: $vendorSince,
+                           displayedComponents: [.date])
+            } else {
+                LabeledContent(L("vendors.vendorSince", lang)) {
+                    Text(L("vendors.vendorSince.unset", lang))
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    private var statusSection: some View {
+        Section {
+            Toggle(L("vendors.active", lang), isOn: $isActive)
+        } footer: {
+            Text(L("vendors.activate.hint", lang))
+        }
+    }
+
+    private var deleteSection: some View {
+        Section {
+            Button(role: .destructive) {
+                showingDeleteConfirm = true
+            } label: {
+                Label(L("vendors.delete", lang), systemImage: "trash")
+                    .frame(maxWidth: .infinity, alignment: .center)
+            }
+        }
+    }
+
+    private var emailsSection: some View {
+        Section(L("vendors.emails", lang)) {
+            ForEach($emails) { $draft in
+                EmailRow(draft: $draft, focusedID: $focusedEmailID)
+            }
+            .onDelete { offsets in
+                emails.remove(atOffsets: offsets)
+            }
+
+            Button {
+                let new = DraftEmail(value: "")
+                emails.append(new)
+                DispatchQueue.main.async {
+                    focusedEmailID = new.id
+                }
+            } label: {
+                Label(L("vendors.email.add", lang), systemImage: "plus")
+            }
+        }
+    }
+
+    private var certificatesSection: some View {
+        Section(L("vendors.certificates", lang)) {
+            if certificates.isEmpty {
+                Text(L("vendors.certificate.empty", lang))
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(certificates) { draft in
+                    Button {
+                        if let existing = draft.existingObject(in: viewContext) {
+                            previewCertificate = existing
+                        }
+                    } label: {
+                        certificateRow(draft)
+                    }
+                    .buttonStyle(.plain)
+                }
+                .onDelete { offsets in
+                    deleteCertificates(at: offsets)
+                }
+            }
+
+            Button {
+                showingFileImporter = true
+            } label: {
+                Label(L("vendors.certificate.add", lang), systemImage: "doc.badge.plus")
+            }
+        }
+    }
+
+    private func certificateRow(_ draft: DraftCertificate) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: "doc.fill")
+                .foregroundStyle(.tint)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(draft.name)
+                    .font(.body)
+                Text(ByteCountFormatter.string(fromByteCount: draft.byteSize, countStyle: .file))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Image(systemName: "chevron.right")
+                .font(.caption)
+                .foregroundStyle(.tertiary)
+        }
+        .contentShape(Rectangle())
+    }
+
+    private var navigationTitle: String {
+        switch mode {
+        case .create: L("vendors.new", lang)
+        case .edit:   L("common.edit", lang)
+        }
+    }
+
+    private func hydrate() {
+        guard let id = vendorID,
+              let vendor = try? viewContext.existingObject(with: id) as? Vendor else { return }
+        if !companyName.isEmpty || !emails.isEmpty || !certificates.isEmpty { return }
+        companyName = vendor.companyName ?? ""
+        address    = vendor.address ?? ""
+        isActive   = vendor.isActive
+        if let since = vendor.vendorSince {
+            vendorSince = since
+            hasVendorSince = true
+        } else {
+            hasVendorSince = false
+        }
+        emails = ((vendor.emails as? Set<VendorContactEmail>) ?? [])
+            .sorted { $0.order < $1.order }
+            .map { DraftEmail(source: $0) }
+        certificates = ((vendor.certificates as? Set<VendorCertificate>) ?? [])
+            .sorted { ($0.addedAt ?? .distantPast) > ($1.addedAt ?? .distantPast) }
+            .map { DraftCertificate(source: $0) }
+    }
+
+    private func handleImport(_ result: Result<URL, Error>) {
+        do {
+            let url = try result.get()
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            let data = try Data(contentsOf: url)
+            guard !data.isEmpty else {
+                importError = "Empty file"
+                return
+            }
+            let baseName = url.deletingPathExtension().lastPathComponent
+            let trimmed = baseName.trimmingCharacters(in: .whitespacesAndNewlines)
+            certificates.insert(
+                DraftCertificate(name: trimmed.isEmpty ? "Certificate" : trimmed,
+                                 byteSize: Int64(data.count),
+                                 pdfData: data),
+                at: 0
+            )
+        } catch {
+            importError = error.localizedDescription
+        }
+    }
+
+    private func deleteCertificates(at offsets: IndexSet) {
+        for index in offsets {
+            let draft = certificates[index]
+            if let existing = draft.existingObject(in: viewContext) {
+                viewContext.delete(existing)
+            }
+        }
+        certificates.remove(atOffsets: offsets)
+    }
+
+    private func save() {
+        let vendor: Vendor
+        if let id = vendorID,
+           let existing = try? viewContext.existingObject(with: id) as? Vendor {
+            vendor = existing
+        } else {
+            vendor = Vendor(context: viewContext)
+            vendor.id = UUID()
+            vendor.createdAt = Date()
+        }
+        vendor.companyName = companyName.trimmingCharacters(in: .whitespacesAndNewlines)
+        vendor.address    = address.trimmingCharacters(in: .whitespacesAndNewlines)
+        vendor.vendorSince = hasVendorSince ? vendorSince : nil
+        vendor.isActive    = isActive
+
+        syncEmails(into: vendor)
+        syncCertificates(into: vendor)
+
+        do {
+            try viewContext.save()
+            dismiss()
+        } catch {
+            viewContext.rollback()
+        }
+    }
+
+    private func deleteVendor() {
+        guard let id = vendorID,
+              let vendor = try? viewContext.existingObject(with: id) as? Vendor else {
+            dismiss()
+            return
+        }
+        viewContext.delete(vendor)
+        do {
+            try viewContext.save()
+            dismiss()
+        } catch {
+            viewContext.rollback()
+        }
+    }
+
+    private func syncEmails(into vendor: Vendor) {
+        let existing: [UUID: VendorContactEmail] = {
+            var map: [UUID: VendorContactEmail] = [:]
+            for entry in (vendor.emails as? Set<VendorContactEmail>) ?? [] {
+                if let id = entry.id { map[id] = entry }
+            }
+            return map
+        }()
+        let kept = Set(emails.map { $0.id })
+        for (id, entry) in existing where !kept.contains(id) {
+            viewContext.delete(entry)
+        }
+        for (idx, draft) in emails.enumerated() {
+            let trimmed = draft.value.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { continue }
+            let entry = existing[draft.id] ?? VendorContactEmail(context: viewContext)
+            if entry.id == nil { entry.id = draft.id }
+            entry.email = trimmed
+            entry.order = Int16(idx)
+            entry.vendor = vendor
+        }
+    }
+
+    private func syncCertificates(into vendor: Vendor) {
+        for draft in certificates {
+            if let existingID = draft.existingID,
+               let cert = try? viewContext.existingObject(with: existingID) as? VendorCertificate {
+                cert.name = draft.name
+                continue
+            }
+            // Newly imported draft.
+            guard let data = draft.pdfData else { continue }
+            let cert = VendorCertificate(context: viewContext)
+            cert.id = UUID()
+            cert.name = draft.name
+            cert.byteSize = draft.byteSize
+            cert.addedAt = Date()
+            cert.pdfData = data
+            cert.vendor = vendor
+        }
+    }
+}
+
+private struct DraftEmail: Identifiable {
+    let id: UUID
+    var value: String
+
+    init(id: UUID = UUID(), value: String) {
+        self.id = id
+        self.value = value
+    }
+
+    init(source: VendorContactEmail) {
+        self.id = source.id ?? UUID()
+        self.value = source.email ?? ""
+    }
+}
+
+private struct EmailRow: View {
+    @EnvironmentObject private var lang: LanguageManager
+    @Binding var draft: DraftEmail
+    var focusedID: FocusState<UUID?>.Binding
+
+    var body: some View {
+        let trimmed = draft.value.trimmingCharacters(in: .whitespacesAndNewlines)
+        let isInvalid = !trimmed.isEmpty && !EmailValidator.isValid(trimmed)
+        VStack(alignment: .leading, spacing: 4) {
+            TextField(L("vendors.email.placeholder", lang), text: $draft.value)
+                .textFieldStyle(.roundedBorder)
+                .focused(focusedID, equals: draft.id)
+                #if os(iOS)
+                .keyboardType(.emailAddress)
+                .textInputAutocapitalization(.never)
+                #endif
+                .autocorrectionDisabled(true)
+                .onTapGesture { focusedID.wrappedValue = draft.id }
+            if isInvalid {
+                Text(L("vendors.email.invalid", lang))
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            } else if EmailValidator.isValid(trimmed),
+                      let url = URL(string: "mailto:\(trimmed)") {
+                Link(destination: url) {
+                    Label(trimmed, systemImage: "envelope")
+                        .font(.caption)
+                }
+            }
+        }
+        .padding(.vertical, 2)
+    }
+}
+
+private struct DraftCertificate: Identifiable {
+    let id: UUID
+    var name: String
+    var byteSize: Int64
+    var pdfData: Data?
+    /// Set when this draft was hydrated from an existing managed object.
+    let existingID: NSManagedObjectID?
+
+    init(name: String, byteSize: Int64, pdfData: Data) {
+        self.id = UUID()
+        self.name = name
+        self.byteSize = byteSize
+        self.pdfData = pdfData
+        self.existingID = nil
+    }
+
+    init(source: VendorCertificate) {
+        self.id = source.id ?? UUID()
+        self.name = source.name ?? ""
+        self.byteSize = source.byteSize
+        self.pdfData = nil
+        self.existingID = source.objectID
+    }
+
+    func existingObject(in context: NSManagedObjectContext) -> VendorCertificate? {
+        guard let existingID else { return nil }
+        return try? context.existingObject(with: existingID) as? VendorCertificate
+    }
+}
+
+#Preview {
+    NavigationStack { VendorEditorView(mode: .create) }
+        .environment(\.managedObjectContext, PersistenceController.preview.container.viewContext)
+        .environmentObject(LanguageManager())
+}
