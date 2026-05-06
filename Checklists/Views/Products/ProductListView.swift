@@ -1,0 +1,151 @@
+//
+//  ProductListView.swift
+//  Checklists
+//
+
+import SwiftUI
+import CoreData
+
+struct ProductListView: View {
+    @Environment(\.managedObjectContext) private var viewContext
+    @EnvironmentObject private var lang: LanguageManager
+
+    let vendor: Vendor?
+    @FetchRequest private var products: FetchedResults<Product>
+
+    @State private var editingProduct: Product?
+    @State private var showingNew = false
+    @State private var showingImport = false
+    @State private var search: String = ""
+
+    init(vendor: Vendor? = nil) {
+        self.vendor = vendor
+        let predicate = vendor.map { NSPredicate(format: "vendor == %@", $0) }
+        _products = FetchRequest(
+            sortDescriptors: [
+                NSSortDescriptor(keyPath: \Product.designation, ascending: true),
+                NSSortDescriptor(keyPath: \Product.articleNumber, ascending: true)
+            ],
+            predicate: predicate,
+            animation: .default
+        )
+    }
+
+    var body: some View {
+        Group {
+            if products.isEmpty {
+                ContentUnavailableView(L("products.empty", lang),
+                                       systemImage: "shippingbox")
+            } else {
+                List {
+                    ForEach(filtered) { product in
+                        Button {
+                            editingProduct = product
+                        } label: {
+                            row(for: product)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .onDelete { offsets in
+                        let visible = filtered
+                        for index in offsets {
+                            viewContext.delete(visible[index])
+                        }
+                        try? viewContext.save()
+                    }
+                }
+                .searchable(text: $search, prompt: Text(L("products.search", lang)))
+            }
+        }
+        .navigationTitle(navigationTitle)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    showingNew = true
+                } label: {
+                    Label(L("products.new", lang), systemImage: "plus")
+                }
+            }
+            if vendor == nil {
+                ToolbarItem(placement: .secondaryAction) {
+                    Button {
+                        showingImport = true
+                    } label: {
+                        Label(L("products.import", lang), systemImage: "square.and.arrow.down")
+                    }
+                }
+            }
+        }
+        .sheet(isPresented: $showingNew) {
+            NavigationStack {
+                ProductEditorView(mode: .create, initialVendor: vendor)
+            }
+        }
+        .sheet(item: $editingProduct) { product in
+            NavigationStack { ProductEditorView(mode: .edit(product)) }
+        }
+        .sheet(isPresented: $showingImport) {
+            ProductImportSheet()
+        }
+    }
+
+    private var navigationTitle: String {
+        if let name = vendor?.companyName, !name.isEmpty {
+            return name
+        }
+        return L("products.title", lang)
+    }
+
+    private var filtered: [Product] {
+        let trimmed = search.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !trimmed.isEmpty else { return Array(products) }
+        return products.filter { p in
+            (p.articleNumber ?? "").lowercased().contains(trimmed)
+                || (p.designation ?? "").lowercased().contains(trimmed)
+                || (p.ean ?? "").lowercased().contains(trimmed)
+                || (p.manufacturer ?? "").lowercased().contains(trimmed)
+        }
+    }
+
+    @ViewBuilder
+    private func row(for product: Product) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(product.designation?.isEmpty == false ? (product.designation ?? "") : (product.articleNumber ?? ""))
+                    .font(.headline)
+                HStack(spacing: 8) {
+                    if let nr = product.articleNumber, !nr.isEmpty {
+                        Text(nr)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    if let mfg = product.manufacturer, !mfg.isEmpty {
+                        Text("· \(mfg)")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            Spacer()
+            if product.salesPrice > 0 {
+                Text(formatPrice(product.salesPrice))
+                    .font(.subheadline.monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .contentShape(Rectangle())
+    }
+
+    private func formatPrice(_ value: Double) -> String {
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .currency
+        formatter.locale = lang.locale
+        return formatter.string(from: NSNumber(value: value)) ?? String(format: "%.2f", value)
+    }
+}
+
+#Preview {
+    NavigationStack { ProductListView() }
+        .environment(\.managedObjectContext, PersistenceController.preview.container.viewContext)
+        .environmentObject(LanguageManager())
+}

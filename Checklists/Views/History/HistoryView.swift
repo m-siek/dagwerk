@@ -9,6 +9,7 @@ import CoreData
 struct HistoryView: View {
     @Environment(\.managedObjectContext) private var viewContext
     @EnvironmentObject private var lang: LanguageManager
+    @EnvironmentObject private var session: Session
 
     @FetchRequest(
         sortDescriptors: [
@@ -25,9 +26,18 @@ struct HistoryView: View {
                                        systemImage: "clock.arrow.circlepath")
             } else {
                 List {
-                    ForEach(done) { checklist in
-                        NavigationLink(value: checklist) {
-                            HistoryRow(checklist: checklist)
+                    if isAdmin {
+                        ForEach(done) { checklist in
+                            NavigationLink(value: checklist) {
+                                HistoryRow(checklist: checklist)
+                            }
+                        }
+                        .onDelete(perform: deleteItems)
+                    } else {
+                        ForEach(done) { checklist in
+                            NavigationLink(value: checklist) {
+                                HistoryRow(checklist: checklist)
+                            }
                         }
                     }
                 }
@@ -37,6 +47,17 @@ struct HistoryView: View {
         .navigationDestination(for: Checklist.self) { checklist in
             ChecklistDetailView(checklist: checklist)
         }
+    }
+
+    private var isAdmin: Bool {
+        session.currentUser(in: viewContext)?.isAdmin ?? false
+    }
+
+    private func deleteItems(at offsets: IndexSet) {
+        for index in offsets {
+            viewContext.delete(done[index])
+        }
+        try? viewContext.save()
     }
 }
 

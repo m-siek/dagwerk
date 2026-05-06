@@ -4,9 +4,14 @@
 //
 
 import SwiftUI
+import CoreData
 
 struct SettingsView: View {
+    @Environment(\.managedObjectContext) private var viewContext
     @EnvironmentObject private var lang: LanguageManager
+    @EnvironmentObject private var session: Session
+
+    @State private var showingChangePassword = false
 
     var body: some View {
         Form {
@@ -23,6 +28,35 @@ struct SettingsView: View {
                 .pickerStyle(.menu)
                 #endif
             }
+
+            if let user = session.currentUser(in: viewContext) {
+                Section(L("settings.profile", lang)) {
+                    LabeledContent(L("auth.signedInAs", lang)) {
+                        VStack(alignment: .trailing) {
+                            Text(user.displayName ?? "")
+                            if user.isAdmin {
+                                Text(L("users.admin", lang))
+                                    .font(.caption)
+                                    .foregroundStyle(.tint)
+                            }
+                        }
+                    }
+                    Button(L("users.password.change", lang)) {
+                        showingChangePassword = true
+                    }
+                    Button(role: .destructive) {
+                        session.logout()
+                    } label: {
+                        Label(L("auth.logout", lang),
+                              systemImage: "rectangle.portrait.and.arrow.right")
+                    }
+                }
+                .sheet(isPresented: $showingChangePassword) {
+                    ChangePasswordSheet(user: user)
+                        .environmentObject(lang)
+                        .environmentObject(session)
+                }
+            }
         }
         .navigationTitle(L("settings.title", lang))
         .formStyle(.grouped)
@@ -32,4 +66,5 @@ struct SettingsView: View {
 #Preview {
     NavigationStack { SettingsView() }
         .environmentObject(LanguageManager())
+        .environmentObject(Session())
 }

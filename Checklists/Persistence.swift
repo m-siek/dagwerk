@@ -40,8 +40,9 @@ struct PersistenceController {
         container.viewContext.automaticallyMergesChangesFromParent = true
         container.viewContext.mergePolicy = NSMergeByPropertyObjectTrumpMergePolicy
 
-        // Run once before first CloudKit deploy to push the schema to the
-        // development environment, then comment out again:
+        // Run once after schema changes to push the new record types to the
+        // CloudKit development environment, then comment out again.
+        // (Alternative: deploy via CloudKit Dashboard → Deploy Schema Changes.)
         // #if DEBUG
         // do { try container.initializeCloudKitSchema(options: []) }
         // catch { print("CloudKit schema init failed: \(error)") }

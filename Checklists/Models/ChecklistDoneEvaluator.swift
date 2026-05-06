@@ -23,6 +23,51 @@ enum ChecklistDoneEvaluator {
     }
 }
 
+enum AdHocItemFactory {
+
+    /// Instantiates a new `ChecklistItem` from an `ItemTemplate` and appends
+    /// it to the given checklist. The name and field definitions are
+    /// snapshotted so later edits to the template don't disturb history.
+    @discardableResult
+    static func append(_ template: ItemTemplate,
+                       to checklist: Checklist,
+                       in context: NSManagedObjectContext) -> ChecklistItem {
+        let now = Date()
+
+        let existing = (checklist.items as? Set<ChecklistItem>) ?? []
+        let nextOrder = (existing.map { $0.order }.max() ?? -1) + 1
+
+        let item = ChecklistItem(context: context)
+        item.id = UUID()
+        item.order = nextOrder
+        item.itemDescription = template.name ?? ""
+        item.kind = CheckKind.composite.rawValue
+        item.isAdHoc = true
+        item.boolValue = false
+        item.textValue = nil
+        item.dateValue = nil
+        item.resolvedAt = nil
+        item.checklist = checklist
+
+        let templateFields = ((template.fields as? Set<ItemTemplateField>) ?? [])
+            .sorted { $0.order < $1.order }
+        for source in templateFields {
+            let field = ChecklistItemField(context: context)
+            field.id = UUID()
+            field.label = source.label ?? ""
+            field.kind = source.kind ?? CheckKind.text.rawValue
+            field.order = source.order
+            field.boolValue = false
+            field.textValue = nil
+            field.dateValue = nil
+            field.item = item
+        }
+
+        checklist.updatedAt = now
+        return item
+    }
+}
+
 enum ChecklistFactory {
 
     /// Snapshots a Template into a fresh Checklist, copying name + each

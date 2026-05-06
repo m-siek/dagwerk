@@ -22,6 +22,7 @@ struct VendorEditorView: View {
 
     @State private var companyName: String = ""
     @State private var address: String = ""
+    @State private var externalNumber: String = ""
     @State private var hasVendorSince: Bool = false
     @State private var vendorSince: Date = Date()
     @State private var isActive: Bool = true
@@ -95,10 +96,15 @@ struct VendorEditorView: View {
     }
 
     private var profileSection: some View {
-        Section(L("vendors.profile", lang)) {
+        Section {
             TextField(L("vendors.companyName", lang), text: $companyName)
             TextField(L("vendors.address", lang), text: $address, axis: .vertical)
                 .lineLimit(3, reservesSpace: false)
+            TextField(L("vendors.externalNumber", lang), text: $externalNumber)
+                .autocorrectionDisabled(true)
+                #if os(iOS)
+                .textInputAutocapitalization(.never)
+                #endif
             Toggle(L("vendors.vendorSince.set", lang), isOn: $hasVendorSince)
             if hasVendorSince {
                 DatePicker(L("vendors.vendorSince", lang),
@@ -110,6 +116,10 @@ struct VendorEditorView: View {
                         .foregroundStyle(.secondary)
                 }
             }
+        } header: {
+            Text(L("vendors.profile", lang))
+        } footer: {
+            Text(L("vendors.externalNumber.hint", lang))
         }
     }
 
@@ -214,6 +224,7 @@ struct VendorEditorView: View {
         if !companyName.isEmpty || !emails.isEmpty || !certificates.isEmpty { return }
         companyName = vendor.companyName ?? ""
         address    = vendor.address ?? ""
+        externalNumber = vendor.externalNumber ?? ""
         isActive   = vendor.isActive
         if let since = vendor.vendorSince {
             vendorSince = since
@@ -274,6 +285,8 @@ struct VendorEditorView: View {
         }
         vendor.companyName = companyName.trimmingCharacters(in: .whitespacesAndNewlines)
         vendor.address    = address.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedExternal = externalNumber.trimmingCharacters(in: .whitespacesAndNewlines)
+        vendor.externalNumber = trimmedExternal.isEmpty ? nil : trimmedExternal
         vendor.vendorSince = hasVendorSince ? vendorSince : nil
         vendor.isActive    = isActive
 

@@ -14,6 +14,7 @@ struct ChecklistDetailView: View {
 
     @State private var editingItem: ChecklistItem?
     @State private var previewCertificate: VendorCertificate?
+    @State private var showingAddAdHoc = false
 
     var body: some View {
         let items = sortedItems
@@ -82,6 +83,14 @@ struct ChecklistDetailView: View {
                     .buttonStyle(.plain)
                     .disabled(checklist.isDone)
                 }
+
+                if !checklist.isDone {
+                    Button {
+                        showingAddAdHoc = true
+                    } label: {
+                        Label(L("checklists.addItem", lang), systemImage: "plus")
+                    }
+                }
             }
         }
         .formStyle(.grouped)
@@ -104,6 +113,11 @@ struct ChecklistDetailView: View {
         .sheet(item: $previewCertificate) { cert in
             PDFPreviewView(certificate: cert)
                 .environmentObject(lang)
+        }
+        .sheet(isPresented: $showingAddAdHoc) {
+            AddAdHocItemSheet(checklist: checklist) { newItem in
+                editingItem = newItem
+            }
         }
     }
 
@@ -180,8 +194,17 @@ struct ItemSummaryRow: View {
                   : "circle")
                 .foregroundStyle(item.resolvedAt != nil ? .green : .secondary)
             VStack(alignment: .leading, spacing: 2) {
-                Text(item.itemDescription ?? "")
-                    .font(.body)
+                HStack(spacing: 6) {
+                    Text(item.itemDescription ?? "")
+                        .font(.body)
+                    if item.isAdHoc {
+                        Text(L("checklists.adHoc.badge", lang))
+                            .font(.caption2.bold())
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(.tint.opacity(0.15), in: Capsule())
+                    }
+                }
                 Text(answerSummary(kind: kind))
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -202,19 +225,28 @@ struct ItemSummaryRow: View {
     }
 
     private func answerSummary(kind: CheckKind) -> String {
-        guard item.resolvedAt != nil else {
-            return L("item.answer.unanswered", lang)
-        }
         switch kind {
-        case .toggle:
-            return L(item.boolValue ? "item.answer.pass" : "item.answer.fail", lang)
-        case .text:
-            return item.textValue ?? ""
-        case .date:
-            if let date = item.dateValue {
-                return date.formatted(date: .abbreviated, time: .omitted)
+        case .composite:
+            let total = (item.fields as? Set<ChecklistItemField>)?.count ?? 0
+            let filled = CompositeItemEditor.filledFieldCount(item)
+            return String(format: L("checklists.composite.progress", lang), filled, total)
+        case .toggle, .text, .date:
+            guard item.resolvedAt != nil else {
+                return L("item.answer.unanswered", lang)
             }
-            return ""
+            switch kind {
+            case .toggle:
+                return L(item.boolValue ? "item.answer.pass" : "item.answer.fail", lang)
+            case .text:
+                return item.textValue ?? ""
+            case .date:
+                if let date = item.dateValue {
+                    return date.formatted(date: .abbreviated, time: .omitted)
+                }
+                return ""
+            default:
+                return ""
+            }
         case .unknown:
             return L("kind.unknown", lang)
         }

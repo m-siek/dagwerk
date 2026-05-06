@@ -50,6 +50,29 @@ enum PreviewSampleData {
         cert.byteSize = Int64(pdfBytes.count)
         cert.vendor = acme
 
+        let goodsTemplate = ItemTemplate(context: context)
+        goodsTemplate.id = UUID()
+        goodsTemplate.name = "Wareneingang"
+        goodsTemplate.createdAt = Date()
+        goodsTemplate.isArchived = false
+
+        let goodsFields: [(String, CheckKind)] = [
+            ("SKU", .text),
+            ("Best Before", .date),
+            ("Production Date", .date),
+            ("Wie erwartet?", .toggle),
+            ("Menge", .text),
+            ("Gewicht", .text)
+        ]
+        for (idx, (label, kind)) in goodsFields.enumerated() {
+            let f = ItemTemplateField(context: context)
+            f.id = UUID()
+            f.label = label
+            f.kind = kind.rawValue
+            f.order = Int16(idx)
+            f.template = goodsTemplate
+        }
+
         let preflight = Template(context: context)
         preflight.id = UUID()
         preflight.name = "Pre-flight"
@@ -101,7 +124,7 @@ enum PreviewSampleData {
                 case .toggle: item.boolValue = true
                 case .text:   item.textValue = "D-EXAM"
                 case .date:   item.dateValue = Date()
-                case .unknown: break
+                case .composite, .unknown: break
                 }
                 item.resolvedAt = Date()
             }

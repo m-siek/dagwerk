@@ -19,6 +19,9 @@ struct ChecklistItemEditorView: View {
     @State private var commentValue: String = ""
     @State private var hasAnswer: Bool = false
 
+    @State private var compositeValues: [UUID: CompositeFieldValue] = [:]
+    @State private var didHydrate: Bool = false
+
     var body: some View {
         let kind = CheckKind(raw: item.kind)
 
@@ -28,44 +31,13 @@ struct ChecklistItemEditorView: View {
                     .font(.headline)
             }
 
-            Section {
-                switch kind {
-                case .toggle:
-                    Picker(L("item.answered", lang),
-                           selection: Binding(
-                                get: { hasAnswer ? boolValue : nil },
-                                set: { newValue in
-                                    if let v = newValue {
-                                        boolValue = v
-                                        hasAnswer = true
-                                    } else {
-                                        hasAnswer = false
-                                    }
-                                })) {
-                        Text(L("item.answer.pass", lang)).tag(Bool?.some(true))
-                        Text(L("item.answer.fail", lang)).tag(Bool?.some(false))
-                        Text(L("item.answer.unanswered", lang)).tag(Bool?.none)
-                    }
-                    #if os(iOS)
-                    .pickerStyle(.segmented)
-                    #endif
-                case .text:
-                    TextField(L("item.answer.textPlaceholder", lang),
-                              text: $textValue, axis: .vertical)
-                        .lineLimit(5, reservesSpace: true)
-                        .onChange(of: textValue) { _, newValue in
-                            hasAnswer = !newValue.trimmingCharacters(in: .whitespaces).isEmpty
-                        }
-                case .date:
-                    DatePicker(L("item.answer.datePlaceholder", lang),
-                               selection: $dateValue,
-                               displayedComponents: [.date])
-                        .onChange(of: dateValue) { _, _ in
-                            hasAnswer = true
-                        }
-                case .unknown:
-                    Text(L("kind.unknown", lang))
-                        .foregroundStyle(.secondary)
+            if kind == .composite {
+                CompositeItemEditor(item: item,
+                                    values: $compositeValues,
+                                    hasAnswer: $hasAnswer)
+            } else {
+                Section {
+                    singleFieldEditor(for: kind)
                 }
             }
 
@@ -78,7 +50,7 @@ struct ChecklistItemEditorView: View {
             if hasAnswer {
                 Section {
                     Button(role: .destructive) {
-                        clearAnswer()
+                        clearAnswer(kind: kind)
                     } label: {
                         Label(L("item.clear", lang), systemImage: "arrow.uturn.backward")
                     }
@@ -96,18 +68,72 @@ struct ChecklistItemEditorView: View {
             }
             ToolbarItem(placement: .confirmationAction) {
                 Button(L("common.save", lang)) { save(kind: kind) }
-                    .disabled(!hasAnswer)
+                    .disabled(!canSave(kind: kind))
             }
         }
         .onAppear { hydrate(kind: kind) }
     }
 
+    @ViewBuilder
+    private func singleFieldEditor(for kind: CheckKind) -> some View {
+        switch kind {
+        case .toggle:
+            Picker(L("item.answered", lang),
+                   selection: Binding(
+                        get: { hasAnswer ? boolValue : nil },
+                        set: { newValue in
+                            if let v = newValue {
+                                boolValue = v
+                                hasAnswer = true
+                            } else {
+                                hasAnswer = false
+                            }
+                        })) {
+                Text(L("item.answer.pass", lang)).tag(Bool?.some(true))
+                Text(L("item.answer.fail", lang)).tag(Bool?.some(false))
+                Text(L("item.answer.unanswered", lang)).tag(Bool?.none)
+            }
+            #if os(iOS)
+            .pickerStyle(.segmented)
+            #endif
+        case .text:
+            TextField(L("item.answer.textPlaceholder", lang),
+                      text: $textValue, axis: .vertical)
+                .lineLimit(5, reservesSpace: true)
+                .onChange(of: textValue) { _, newValue in
+                    hasAnswer = !newValue.trimmingCharacters(in: .whitespaces).isEmpty
+                }
+        case .date:
+            DatePicker(L("item.answer.datePlaceholder", lang),
+                       selection: $dateValue,
+                       displayedComponents: [.date])
+                .onChange(of: dateValue) { _, _ in
+                    hasAnswer = true
+                }
+        case .composite, .unknown:
+            Text(L("kind.unknown", lang))
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private func canSave(kind: CheckKind) -> Bool {
+        // Composite items resolve regardless of which fields are filled —
+        // partial save is allowed by design.
+        if kind == .composite { return true }
+        return hasAnswer
+    }
+
     private func hydrate(kind: CheckKind) {
+        guard !didHydrate else { return }
+        didHydrate = true
         boolValue = item.boolValue
         textValue = item.textValue ?? ""
         dateValue = item.dateValue ?? Date()
         commentValue = item.comment ?? ""
         hasAnswer = item.resolvedAt != nil
+        if kind == .composite {
+            compositeValues = CompositeItemEditor.hydrate(from: item)
+        }
     }
 
     private func save(kind: CheckKind) {
@@ -125,6 +151,8 @@ struct ChecklistItemEditorView: View {
             item.dateValue = dateValue
             item.textValue = nil
             item.boolValue = false
+        case .composite:
+            CompositeItemEditor.apply(values: compositeValues, to: item)
         case .unknown:
             return
         }
@@ -141,13 +169,18 @@ struct ChecklistItemEditorView: View {
         }
     }
 
-    private func clearAnswer() {
+    private func clearAnswer(kind: CheckKind) {
         item.resolvedAt = nil
         item.boolValue = false
         item.textValue = nil
         item.dateValue = nil
         item.comment = nil
+        if kind == .composite {
+            CompositeItemEditor.clear(item: item)
+            compositeValues.removeAll()
+        }
         item.checklist?.updatedAt = Date()
+        hasAnswer = false
         try? viewContext.save()
         dismiss()
     }

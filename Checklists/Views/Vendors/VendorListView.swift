@@ -36,6 +36,11 @@ struct VendorListView: View {
                                     Text(vendor.companyName ?? "")
                                         .font(.headline)
                                         .foregroundStyle(vendor.isActive ? .primary : .secondary)
+                                    if let nr = vendor.externalNumber, !nr.isEmpty {
+                                        Text("#\(nr)")
+                                            .font(.caption.monospacedDigit())
+                                            .foregroundStyle(.secondary)
+                                    }
                                     if let since = vendor.vendorSince {
                                         Text("\(L("vendors.vendorSince", lang)): \(since.formatted(date: .abbreviated, time: .omitted))")
                                             .font(.caption)

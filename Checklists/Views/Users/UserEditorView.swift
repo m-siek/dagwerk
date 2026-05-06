@@ -15,12 +15,19 @@ struct UserEditorView: View {
     @Environment(\.managedObjectContext) private var viewContext
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var lang: LanguageManager
+    @EnvironmentObject private var session: Session
 
     let mode: Mode
     private let userID: NSManagedObjectID?
 
     @State private var displayName: String = ""
     @State private var fullName: String = ""
+    @State private var isAdmin: Bool = false
+    @State private var hasPassword: Bool = false
+
+    @State private var showingChangePassword = false
+    @State private var showingResetPassword = false
+    @State private var showingSetInitialPassword = false
 
     init(mode: Mode) {
         self.mode = mode
@@ -35,6 +42,48 @@ struct UserEditorView: View {
             Section {
                 TextField(L("users.displayName", lang), text: $displayName)
                 TextField(L("users.fullName", lang), text: $fullName)
+            }
+
+            if currentUserIsAdmin {
+                Section {
+                    Toggle(L("users.admin", lang), isOn: $isAdmin)
+                        .disabled(isEditingSelf)
+                } footer: {
+                    Text(L("users.admin.hint", lang))
+                }
+            }
+
+            if let user = liveUser {
+                Section(L("users.password.section", lang)) {
+                    LabeledContent {
+                        Text(hasPassword
+                             ? L("users.password.set", lang)
+                             : L("users.password.notSet", lang))
+                            .foregroundStyle(.secondary)
+                    } label: {
+                        Text(L("users.password.section", lang))
+                    }
+                    if isEditingSelf {
+                        Button(L("users.password.change", lang)) {
+                            showingChangePassword = true
+                        }
+                        .disabled(!hasPassword)
+                    } else if currentUserIsAdmin {
+                        Button(L("users.password.reset", lang)) {
+                            showingResetPassword = true
+                        }
+                    }
+                }
+                .sheet(isPresented: $showingChangePassword) {
+                    ChangePasswordSheet(user: user)
+                        .environmentObject(lang)
+                        .environmentObject(session)
+                }
+                .sheet(isPresented: $showingResetPassword) {
+                    ResetPasswordSheet(user: user)
+                        .environmentObject(lang)
+                        .environmentObject(session)
+                }
             }
         }
         .formStyle(.grouped)
@@ -61,11 +110,26 @@ struct UserEditorView: View {
         }
     }
 
+    private var liveUser: AppUser? {
+        guard let id = userID else { return nil }
+        return try? viewContext.existingObject(with: id) as? AppUser
+    }
+
+    private var currentUserIsAdmin: Bool {
+        session.currentUser(in: viewContext)?.isAdmin ?? false
+    }
+
+    private var isEditingSelf: Bool {
+        guard let id = userID else { return false }
+        return session.currentUserID == id
+    }
+
     private func hydrate() {
-        guard let id = userID,
-              let user = try? viewContext.existingObject(with: id) as? AppUser else { return }
+        guard let user = liveUser else { return }
         displayName = user.displayName ?? ""
         fullName    = user.fullName ?? ""
+        isAdmin     = user.isAdmin
+        hasPassword = user.passwordHash != nil
     }
 
     private func save() {
@@ -80,6 +144,9 @@ struct UserEditorView: View {
         }
         user.displayName = displayName.trimmingCharacters(in: .whitespacesAndNewlines)
         user.fullName    = fullName.trimmingCharacters(in: .whitespacesAndNewlines)
+        if currentUserIsAdmin && !isEditingSelf {
+            user.isAdmin = isAdmin
+        }
 
         do {
             try viewContext.save()
@@ -94,4 +161,5 @@ struct UserEditorView: View {
     NavigationStack { UserEditorView(mode: .create) }
         .environment(\.managedObjectContext, PersistenceController.preview.container.viewContext)
         .environmentObject(LanguageManager())
+        .environmentObject(Session())
 }

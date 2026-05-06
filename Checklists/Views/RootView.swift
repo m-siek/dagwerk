@@ -7,63 +7,144 @@ import SwiftUI
 import CoreData
 
 enum SidebarSection: Hashable, Identifiable, CaseIterable {
-    case templates, users, vendors, checklists, history, settings
+    case templates, itemTemplates, users, vendors, products, checklists, history, settings
     var id: Self { self }
 
     var titleKey: String {
         switch self {
-        case .templates:  "sidebar.templates"
-        case .users:      "sidebar.users"
-        case .vendors:    "sidebar.vendors"
-        case .checklists: "sidebar.checklists"
-        case .history:    "sidebar.history"
-        case .settings:   "sidebar.settings"
+        case .templates:     "sidebar.templates"
+        case .itemTemplates: "sidebar.itemTemplates"
+        case .users:         "sidebar.users"
+        case .vendors:       "sidebar.vendors"
+        case .products:      "sidebar.products"
+        case .checklists:    "sidebar.checklists"
+        case .history:       "sidebar.history"
+        case .settings:      "sidebar.settings"
         }
     }
 
     var systemImage: String {
         switch self {
-        case .templates:  "doc.on.doc"
-        case .users:      "person.2"
-        case .vendors:    "building.2"
-        case .checklists: "checklist"
-        case .history:    "clock.arrow.circlepath"
-        case .settings:   "gear"
+        case .templates:     "doc.on.doc"
+        case .itemTemplates: "rectangle.stack"
+        case .users:         "person.2"
+        case .vendors:       "building.2"
+        case .products:      "shippingbox"
+        case .checklists:    "checklist"
+        case .history:       "clock.arrow.circlepath"
+        case .settings:      "gear"
         }
     }
 }
 
+/// Sidebar selection. The Products node has a flat top-level entry plus
+/// per-vendor children, so a single `SidebarSection?` isn't enough.
+enum SidebarSelection: Hashable {
+    case section(SidebarSection)
+    case productsVendor(NSManagedObjectID)
+}
+
 struct RootView: View {
+    @Environment(\.managedObjectContext) private var viewContext
     @EnvironmentObject private var lang: LanguageManager
-    @State private var selection: SidebarSection? = .checklists
+    @EnvironmentObject private var session: Session
+
+    @FetchRequest(
+        sortDescriptors: [NSSortDescriptor(keyPath: \Vendor.companyName, ascending: true)],
+        predicate: NSPredicate(format: "products.@count > 0"),
+        animation: .default)
+    private var vendorsWithProducts: FetchedResults<Vendor>
+
+    @State private var selection: SidebarSelection? = .section(.checklists)
+    @State private var productsExpanded: Bool = false
 
     var body: some View {
         NavigationSplitView {
-            List(SidebarSection.allCases, selection: $selection) { section in
-                NavigationLink(value: section) {
-                    Label(L(section.titleKey, lang), systemImage: section.systemImage)
+            List(selection: $selection) {
+                ForEach(visibleSections) { section in
+                    if section == .products {
+                        productsDisclosure
+                    } else {
+                        Label(L(section.titleKey, lang),
+                              systemImage: section.systemImage)
+                            .tag(SidebarSelection.section(section))
+                    }
                 }
             }
             .navigationTitle(L("app.title", lang))
         } detail: {
             NavigationStack {
-                switch selection {
-                case .templates:  TemplateListView()
-                case .users:      UserListView()
-                case .vendors:    VendorListView()
-                case .checklists: ChecklistListView()
-                case .history:    HistoryView()
-                case .settings:   SettingsView()
-                case .none:
-                    ContentUnavailableView(
-                        L("placeholder.selectSection", lang),
-                        systemImage: "sidebar.left"
-                    )
-                }
+                detailContent
             }
             .id(selection)
         }
         .id(lang.current)
+    }
+
+    private var visibleSections: [SidebarSection] {
+        let isAdmin = session.currentUser(in: viewContext)?.isAdmin ?? false
+        return SidebarSection.allCases.filter { section in
+            switch section {
+            case .users: return isAdmin
+            default:     return true
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var productsDisclosure: some View {
+        DisclosureGroup(
+            isExpanded: $productsExpanded,
+            content: {
+                ForEach(vendorsWithProducts, id: \.objectID) { vendor in
+                    Label {
+                        Text(vendor.companyName ?? "")
+                    } icon: {
+                        Image(systemName: "building.2.crop.circle")
+                    }
+                    .tag(SidebarSelection.productsVendor(vendor.objectID))
+                }
+            },
+            label: {
+                Label {
+                    Text(L(SidebarSection.products.titleKey, lang))
+                } icon: {
+                    Image(systemName: SidebarSection.products.systemImage)
+                }
+                .tag(SidebarSelection.section(.products))
+            }
+        )
+    }
+
+    @ViewBuilder
+    private var detailContent: some View {
+        switch selection {
+        case .section(let section):
+            switch section {
+            case .templates:     TemplateListView()
+            case .itemTemplates: ItemTemplateListView()
+            case .users:         UserListView()
+            case .vendors:       VendorListView()
+            case .products:      ProductListView()
+            case .checklists:    ChecklistListView()
+            case .history:       HistoryView()
+            case .settings:      SettingsView()
+            }
+        case .productsVendor(let id):
+            if let vendor = try? viewContext.existingObject(with: id) as? Vendor {
+                ProductListView(vendor: vendor)
+            } else {
+                ContentUnavailableView(
+                    L("placeholder.selectSection", lang),
+                    systemImage: "shippingbox"
+                )
+            }
+        case .none:
+            ContentUnavailableView(
+                L("placeholder.selectSection", lang),
+                systemImage: "sidebar.left"
+            )
+        }
     }
 }
 

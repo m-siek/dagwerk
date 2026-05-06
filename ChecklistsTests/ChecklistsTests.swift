@@ -154,6 +154,322 @@ struct ChecklistsTests {
         #expect(checklist.vendor == nil)
     }
 
+    @Test func checkKindParsesCompositeRawValue() {
+        #expect(CheckKind(raw: "composite") == .composite)
+        #expect(!CheckKind.selectableCases.contains(.composite))
+    }
+
+    @Test func adHocFactorySnapshotsTemplateNameAndFields() {
+        let context = makeContext()
+
+        let template = ItemTemplate(context: context)
+        template.id = UUID()
+        template.name = "Wareneingang"
+        template.createdAt = Date()
+        template.isArchived = false
+        let fieldDefs: [(String, CheckKind)] = [
+            ("SKU", .text),
+            ("Best Before", .date),
+            ("Wie erwartet?", .toggle)
+        ]
+        for (idx, (label, kind)) in fieldDefs.enumerated() {
+            let f = ItemTemplateField(context: context)
+            f.id = UUID()
+            f.label = label
+            f.kind = kind.rawValue
+            f.order = Int16(idx)
+            f.template = template
+        }
+
+        let parentTemplate = makeTemplate(in: context, kinds: [.toggle])
+        let checklist = ChecklistFactory.makeChecklist(
+            from: parentTemplate, responsible: nil,
+            title: "T", notes: "", in: context)
+
+        let item = AdHocItemFactory.append(template, to: checklist, in: context)
+
+        // Mutate the source template *after* the snapshot — fields & name
+        // on the live ChecklistItem should remain stable.
+        template.name = "RENAMED"
+        for f in (template.fields as? Set<ItemTemplateField>) ?? [] {
+            f.label = "MUTATED"
+        }
+
+        #expect(item.itemDescription == "Wareneingang")
+        #expect(item.kind == CheckKind.composite.rawValue)
+        #expect(item.isAdHoc)
+        #expect(item.checklist === checklist)
+
+        let copies = ((item.fields as? Set<ChecklistItemField>) ?? [])
+            .sorted { $0.order < $1.order }
+        #expect(copies.count == 3)
+        #expect(copies.map { $0.label } == ["SKU", "Best Before", "Wie erwartet?"])
+        #expect(copies.map { CheckKind(raw: $0.kind) } == [.text, .date, .toggle])
+    }
+
+    @Test func compositeItemResolvesWithPartialData() throws {
+        let context = makeContext()
+
+        let template = ItemTemplate(context: context)
+        template.id = UUID()
+        template.name = "Wareneingang"
+        template.createdAt = Date()
+        template.isArchived = false
+        let fieldDefs: [(String, CheckKind)] = [
+            ("SKU", .text),
+            ("Best Before", .date),
+            ("OK?", .toggle)
+        ]
+        for (idx, (label, kind)) in fieldDefs.enumerated() {
+            let f = ItemTemplateField(context: context)
+            f.id = UUID()
+            f.label = label
+            f.kind = kind.rawValue
+            f.order = Int16(idx)
+            f.template = template
+        }
+
+        let parentTemplate = makeTemplate(in: context, kinds: [.toggle])
+        let checklist = ChecklistFactory.makeChecklist(
+            from: parentTemplate, responsible: nil,
+            title: "T", notes: "", in: context)
+        let item = AdHocItemFactory.append(template, to: checklist, in: context)
+
+        // Fill SKU only, leave date + toggle empty
+        let fields = ((item.fields as? Set<ChecklistItemField>) ?? [])
+            .sorted { $0.order < $1.order }
+        var values: [UUID: CompositeFieldValue] = [:]
+        let skuID = try #require(fields[0].id)
+        values[skuID] = CompositeFieldValue(text: "SKU-1234",
+                                            date: Date(),
+                                            dateActive: false,
+                                            toggle: nil)
+        CompositeItemEditor.apply(values: values, to: item)
+        item.resolvedAt = Date()
+        try context.save()
+
+        let resolved = try #require(fields.first)
+        #expect(resolved.textValue == "SKU-1234")
+        #expect(fields[1].dateValue == nil)
+        #expect(fields[2].textValue == nil) // toggle marker absent
+        #expect(item.resolvedAt != nil)
+        #expect(CompositeItemEditor.filledFieldCount(item) == 1)
+    }
+
+    @Test func csvParserHandlesCommaDelimiter() {
+        let rows = CSVParser.parse("a,b,c\n1,2,3")
+        #expect(rows == [["a","b","c"], ["1","2","3"]])
+    }
+
+    @Test func csvParserAutoDetectsSemicolon() {
+        let rows = CSVParser.parse("a;b;c\n1;2;3")
+        #expect(rows == [["a","b","c"], ["1","2","3"]])
+    }
+
+    @Test func csvParserHandlesQuotedFieldsWithEmbeddedDelimiters() {
+        let rows = CSVParser.parse("\"foo, bar\";baz\nx;y")
+        #expect(rows == [["foo, bar","baz"], ["x","y"]])
+    }
+
+    @Test func csvParserHandlesEscapedQuotes() {
+        let rows = CSVParser.parse("\"He said \"\"hi\"\"\";next")
+        #expect(rows == [["He said \"hi\"", "next"]])
+    }
+
+    @Test func csvParserHandlesCRLFAndBOM() {
+        let raw = "\u{FEFF}a;b;c\r\n1;2;3\r\n"
+        let rows = CSVParser.parse(raw)
+        #expect(rows == [["a","b","c"], ["1","2","3"]])
+    }
+
+    @Test func parseDecimalHandlesGermanAndUSStyles() {
+        #expect(ProductImporter.parseDecimal("1,99") == 1.99)
+        #expect(ProductImporter.parseDecimal("1.99") == 1.99)
+        #expect(ProductImporter.parseDecimal("1.234,56") == 1234.56)
+        #expect(ProductImporter.parseDecimal("1,234.56") == 1234.56)
+        #expect(ProductImporter.parseDecimal("3,45  ") == 3.45)
+        #expect(ProductImporter.parseDecimal("") == 0)
+    }
+
+    @Test func productImporterResolvesVendorNamesByNumber() throws {
+        let context = makeContext()
+        let vendorsCSV = """
+        hersteller;name
+        1;Aller Liebe
+        2;Naturprodukte
+        """
+        let productsCSV = """
+        nr;bezeichnung;hersteller;ek;mwst
+        1001;Spaghetti;1;3,45;7
+        1002;Currysauce;2;3,60;7
+        """
+        let vendorResult = try ProductImporter.importVendors(vendorsCSV, into: context)
+        #expect(vendorResult.inserted == 2)
+        #expect(vendorResult.updated == 0)
+        #expect(vendorResult.byNumber["1"]?.companyName == "Aller Liebe")
+        #expect(vendorResult.byNumber["2"]?.companyName == "Naturprodukte")
+
+        let result = try ProductImporter.importProducts(productsCSV,
+                                                         vendors: vendorResult.byNumber,
+                                                         into: context)
+        #expect(result.inserted == 2)
+        #expect(result.updated == 0)
+        #expect(result.skipped == 0)
+        #expect(result.unknownVendors.isEmpty)
+
+        let fetched = try context.fetch(Product.fetchRequest())
+        #expect(fetched.count == 2)
+        let bySKU = Dictionary(uniqueKeysWithValues: fetched.map { ($0.articleNumber ?? "", $0) })
+        #expect(bySKU["1001"]?.vendor?.companyName == "Aller Liebe")
+        #expect(bySKU["1001"]?.manufacturer == "Aller Liebe")
+        #expect(bySKU["1001"]?.purchasePrice == 3.45)
+        #expect(bySKU["1002"]?.vendor?.companyName == "Naturprodukte")
+        #expect(bySKU["1002"]?.vatRate == 7)
+
+        // Vendor inverse relationship populated
+        #expect((vendorResult.byNumber["1"]?.products as? Set<Product>)?.count == 1)
+    }
+
+    @Test func productImporterReportsUnknownVendor() throws {
+        let context = makeContext()
+        let productsCSV = """
+        nr;bezeichnung;hersteller
+        9001;Mystery;999
+        """
+        let result = try ProductImporter.importProducts(productsCSV,
+                                                         vendors: [:],
+                                                         into: context)
+        #expect(result.unknownVendors == ["999"])
+        let fetched = try context.fetch(Product.fetchRequest())
+        #expect(fetched.first?.vendor == nil)
+        #expect(fetched.first?.manufacturer == "")
+    }
+
+    @Test func passwordHasherRoundTripsAndRejectsWrongPassword() {
+        let salt = PasswordHasher.generateSalt()
+        let hash = PasswordHasher.hash(password: "secret123", salt: salt)
+        #expect(PasswordHasher.verify(password: "secret123",
+                                      salt: salt,
+                                      expectedHash: hash))
+        #expect(!PasswordHasher.verify(password: "Secret123",
+                                       salt: salt,
+                                       expectedHash: hash))
+        #expect(!PasswordHasher.verify(password: "",
+                                       salt: salt,
+                                       expectedHash: hash))
+    }
+
+    @Test func passwordHasherIsDeterministicForSameInputs() {
+        let salt = Data([0xAA, 0xBB, 0xCC, 0xDD,
+                         0x00, 0x11, 0x22, 0x33,
+                         0x44, 0x55, 0x66, 0x77,
+                         0x88, 0x99, 0xAA, 0xBB])
+        let h1 = PasswordHasher.hash(password: "swordfish", salt: salt)
+        let h2 = PasswordHasher.hash(password: "swordfish", salt: salt)
+        #expect(h1 == h2)
+    }
+
+    @Test func passwordHasherDifferentSaltsYieldDifferentHashes() {
+        let s1 = PasswordHasher.generateSalt()
+        let s2 = PasswordHasher.generateSalt()
+        let h1 = PasswordHasher.hash(password: "same", salt: s1)
+        let h2 = PasswordHasher.hash(password: "same", salt: s2)
+        #expect(h1 != h2)
+    }
+
+    @Test func sessionLoginAcceptsCorrectPasswordAndRejectsWrong() throws {
+        let context = makeContext()
+        let session = Session()
+
+        let user = AppUser(context: context)
+        user.id = UUID()
+        user.displayName = "Alice"
+        user.fullName = "Alice Mueller"
+        user.createdAt = Date()
+        try session.setPassword("hunter2", for: user, in: context)
+
+        #expect(session.login(user: user, password: "hunter2"))
+        #expect(session.isLoggedIn)
+        #expect(session.currentUserID == user.objectID)
+
+        session.logout()
+        #expect(!session.isLoggedIn)
+
+        #expect(!session.login(user: user, password: "wrong"))
+        #expect(!session.isLoggedIn)
+        #expect(session.unauthorizedReason == .wrongPassword)
+    }
+
+    @Test func sessionLoginRejectsUserWithoutPassword() {
+        let context = makeContext()
+        let session = Session()
+        let user = AppUser(context: context)
+        user.id = UUID()
+        user.displayName = "Bob"
+        user.createdAt = Date()
+        // Note: no password set.
+
+        #expect(!session.login(user: user, password: "any"))
+        #expect(session.unauthorizedReason == .noPasswordSet)
+    }
+
+    @Test func vendorImportUpsertsByExternalNumber() throws {
+        let context = makeContext()
+        let firstCSV = """
+        hersteller;name
+        7;Original Name
+        """
+        let firstResult = try ProductImporter.importVendors(firstCSV, into: context)
+        #expect(firstResult.inserted == 1)
+        #expect(firstResult.updated == 0)
+
+        let renamedCSV = """
+        hersteller;name
+        7;Renamed Vendor
+        """
+        let secondResult = try ProductImporter.importVendors(renamedCSV, into: context)
+        #expect(secondResult.inserted == 0)
+        #expect(secondResult.updated == 1)
+
+        let allVendors = try context.fetch(Vendor.fetchRequest())
+        #expect(allVendors.count == 1)
+        #expect(allVendors.first?.companyName == "Renamed Vendor")
+        #expect(allVendors.first?.externalNumber == "7")
+    }
+
+    @Test func productImporterUpsertsByArticleNumber() throws {
+        let context = makeContext()
+        let csv = """
+        nr;bezeichnung;ek
+        1001;Original;1,00
+        """
+        _ = try ProductImporter.importProducts(csv, vendors: [String: Vendor](), into: context)
+        let updated = """
+        nr;bezeichnung;ek
+        1001;Updated;2,50
+        """
+        let secondRun = try ProductImporter.importProducts(updated, vendors: [String: Vendor](), into: context)
+
+        #expect(secondRun.inserted == 0)
+        #expect(secondRun.updated == 1)
+        let fetched = try context.fetch(Product.fetchRequest())
+        #expect(fetched.count == 1)
+        #expect(fetched.first?.designation == "Updated")
+        #expect(fetched.first?.purchasePrice == 2.5)
+    }
+
+    @Test func productImporterSkipsRowsMissingArticleNumber() throws {
+        let context = makeContext()
+        let csv = """
+        nr;bezeichnung
+        ;Anonymous
+        2002;Named
+        """
+        let result = try ProductImporter.importProducts(csv, vendors: [String: Vendor](), into: context)
+        #expect(result.inserted == 1)
+        #expect(result.skipped == 1)
+    }
+
     @Test func vendorCertificatePDFRoundTripsThroughCoreData() throws {
         let context = makeContext()
         let vendor = Vendor(context: context)
