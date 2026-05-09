@@ -34,6 +34,7 @@ struct VendorEditorView: View {
     @State private var importError: String?
     @State private var previewCertificate: VendorCertificate?
     @State private var showingDeleteConfirm = false
+    @State private var showingImportProductsPDF = false
     @FocusState private var focusedEmailID: UUID?
 
     init(mode: Mode) {
@@ -51,6 +52,7 @@ struct VendorEditorView: View {
             emailsSection
             certificatesSection
             if vendorID != nil {
+                productsImportSection
                 deleteSection
             }
         }
@@ -141,6 +143,26 @@ struct VendorEditorView: View {
             Toggle(L("vendors.active", lang), isOn: $isActive)
         } footer: {
             Text(L("vendors.activate.hint", lang))
+        }
+    }
+
+    @ViewBuilder
+    private var productsImportSection: some View {
+        Section {
+            Button {
+                showingImportProductsPDF = true
+            } label: {
+                Label(L("vendors.products.import.pdf", lang),
+                      systemImage: "doc.badge.arrow.up.fill")
+            }
+            .help(L("vendors.products.import.pdf", lang))
+        }
+        .sheet(isPresented: $showingImportProductsPDF) {
+            if let id = vendorID,
+               let live = try? viewContext.existingObject(with: id) as? Vendor {
+                ImportProductsFromPDFSheet(vendor: live)
+                    .environmentObject(lang)
+            }
         }
     }
 

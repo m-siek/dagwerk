@@ -2599,6 +2599,65 @@
         }
       }
     },
+    "vendors.products.import.pdf" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Produkte aus PDF importieren" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Import products from PDF" } }
+      }
+    },
+    "vendors.products.import.pdf.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Produkte aus PDF – %@" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Products from PDF – %@" } }
+      }
+    },
+    "vendors.products.import.pdf.summary" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "%lld Produkte erkannt" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%lld products detected" } }
+      }
+    },
+    "products.import.pdf.willInsert" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Wird neu angelegt" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Will be added" } }
+      }
+    },
+    "products.import.pdf.willUpdate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Wird aktualisiert" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Will update" } }
+      }
+    },
+    "products.import.pdf.unreadable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDF enthält keinen lesbaren Text. Wähle eine andere Datei oder erfasse die Produkte manuell."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDF contains no extractable text. Pick another file or enter the products manually."
+          }
+        }
+      }
+    },
+    "products.import.pdf.confirm" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Importieren" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Import" } }
+      }
+    },
     "products.import" : {
       "extractionState" : "manual",
       "localizations" : {

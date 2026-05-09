@@ -519,6 +519,80 @@ struct ChecklistsTests {
         #expect(resolved?.articleNumber == "10523")
     }
 
+    @Test func pdfProductExtractorParsesAgilusSample() {
+        // Verbatim slice from the Agilus Dragees price list (page 1).
+        let pdf = """
+        Confiserie-Netto-Preisliste gültig ab 01. August 2023 ILN 40 00382 00000 7
+        Die vorherigen Preislisten sind hiermit ungültig!
+        Art.Nr. Artikel-Bezeichnung Einzel-Gewicht Einzel-Preis Karton-Inhalt Karton-Preis
+
+        Flüssig gefüllte Alkohol-Dragees
+
+        9600 Schnäpse Dragee-Cocktail 1 kg 26,90 2,5 67,25
+        gemischt (4 Sorten)
+        mit Vollmilch-, weißer und Zartbitterschokolade
+        9602 Cognac Schoko-Dragees 1 kg 32,50 2,5 81,25
+        mit Zartbitterschokolade
+        9603 Eierlikör Schoko-Dragees 1 kg 26,90 2,5 67,25
+        mit weißer Schokolade
+
+        Der Verkauf erfolgt zu unseren bekannten Lieferungs- und Zahlungsbedingungen
+        """
+
+        let rows = PDFProductExtractor.extractFromText(pdf)
+        #expect(rows.count == 3)
+
+        let byArticle = Dictionary(uniqueKeysWithValues:
+            rows.map { ($0.articleNumber, $0) })
+
+        let r9600 = try? #require(byArticle["9600"])
+        #expect(r9600?.designation.contains("Schnäpse Dragee-Cocktail") == true)
+        #expect(r9600?.designation.contains("gemischt (4 Sorten)") == true)
+        #expect(r9600?.designation.contains("Vollmilch") == true)
+        #expect(r9600?.measure == "1")
+        #expect(r9600?.unit.lowercased() == "kg")
+        #expect(r9600?.purchasePrice == 26.9)
+        #expect(r9600?.carton == "2,5")
+        #expect(r9600?.productGroup == "Flüssig gefüllte Alkohol-Dragees")
+
+        #expect(byArticle["9602"]?.purchasePrice == 32.5)
+        #expect(byArticle["9603"]?.designation.contains("Eierlikör Schoko-Dragees") == true)
+    }
+
+    @Test func pdfProductExtractorHandlesLetterPrefixedArticles() {
+        // From "Bio & vegan - lose Ware" page 3.
+        let pdf = """
+        Confiserie Netto-Preisliste gültig ab 01. Januar 2025 ILN 40 00382 00000 7
+
+        Bio & vegan - lose Ware-
+
+        B9104V Bio Mini Schokolinsen (vegan) 1 kg 21,07 2,5 52,68
+        mit ökologischer Zartbitterschokolade
+        B9105 Bio Mini Schokolinsen 1 kg 18,47 2,5 46,18
+        mit ökologischer Vollmilchschokolade
+        """
+
+        let rows = PDFProductExtractor.extractFromText(pdf)
+        #expect(rows.count == 2)
+        #expect(rows[0].articleNumber == "B9104V")
+        #expect(rows[0].purchasePrice == 21.07)
+        #expect(rows[0].productGroup == "Bio & vegan - lose Ware-")
+        #expect(rows[1].articleNumber == "B9105")
+    }
+
+    @Test func pdfProductExtractorParsesSimpleRowWithoutGroup() {
+        // No header context in the slice — productGroup should stay empty
+        // but the row still parses.
+        let pdf = "9614 Kirschwasser Kugeln 1 kg 26,90 2,5 67,25"
+        let rows = PDFProductExtractor.extractFromText(pdf)
+        #expect(rows.count == 1)
+        let r = rows.first
+        #expect(r?.articleNumber == "9614")
+        #expect(r?.purchasePrice == 26.9)
+        #expect(r?.unit.lowercased() == "kg")
+        #expect(r?.productGroup == "")
+    }
+
     @Test func vendorImportUpsertsByExternalNumber() throws {
         let context = makeContext()
         let firstCSV = """
