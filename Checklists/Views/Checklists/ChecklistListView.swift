@@ -45,6 +45,7 @@ struct ChecklistListView: View {
                 } label: {
                     Label(L("checklists.new", lang), systemImage: "plus")
                 }
+                .help(L("checklists.new", lang))
             }
         }
         .navigationDestination(for: Checklist.self) { checklist in

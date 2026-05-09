@@ -1,7 +1,13 @@
 {
   "sourceLanguage" : "de",
   "strings" : {
+    "" : {
+
+    },
     "—" : {
+
+    },
+    "·" : {
 
     },
     "· %@" : {
@@ -60,7 +66,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lege den ersten Benutzer an. Dieser Benutzer wird Administrator und kann später weitere Benutzer hinzufügen."
+            "value" : "Lege die/den erste/n AnwenderIn an. Diese/r AnwenderIn wird Administrator und kann später weitere AnwenderInnen hinzufügen."
           }
         },
         "en" : {
@@ -77,7 +83,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wähle einen Benutzer als Administrator und vergib ein Passwort, um die Anmeldung zu aktivieren."
+            "value" : "Wähle eine/n AnwenderIn als Administrator und vergib ein Passwort, um die Anmeldung zu aktivieren."
           }
         },
         "en" : {
@@ -145,7 +151,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Benutzer"
+            "value" : "AnwenderInnen"
           }
         },
         "en" : {
@@ -207,19 +213,155 @@
         }
       }
     },
+    "checklists.addItem.create" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eintrag erstellen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create item"
+          }
+        }
+      }
+    },
     "checklists.addItem.empty" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Keine Prüfpunkt-Vorlagen verfügbar"
+            "value" : "Keine Prüfpunktvorlagen verfügbar"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "No item templates available"
+          }
+        }
+      }
+    },
+    "checklists.addItem.empty.hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lege zunächst eine Prüfpunktvorlage an, um sie hier auswählen zu können."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create an item template first so you can pick it here."
+          }
+        }
+      }
+    },
+    "checklists.addItem.product" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Produkt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Product"
+          }
+        }
+      }
+    },
+    "checklists.addItem.product.empty.noVendor" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Checkliste hat keinen Lieferanten. Alle Produkte werden angezeigt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This checklist has no vendor — showing all products."
+          }
+        }
+      }
+    },
+    "checklists.addItem.product.empty.vendor" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Lieferant hat keine Produkte. Importiere oder lege Produkte für diesen Lieferanten an."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This vendor has no products. Import or create products for this vendor first."
+          }
+        }
+      }
+    },
+    "checklists.addItem.product.placeholder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Produkt auswählen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pick a product"
+          }
+        }
+      }
+    },
+    "checklists.addItem.template" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prüfpunktvorlage"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Item template"
+          }
+        }
+      }
+    },
+    "checklists.addItem.template.placeholder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prüfvorlage auswählen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pick a template"
           }
         }
       }
@@ -400,7 +542,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vorlage"
+            "value" : "Prüfvorlage"
           }
         },
         "en" : {
@@ -597,6 +739,9 @@
           }
         }
       }
+    },
+    "Größe / Size" : {
+
     },
     "history.empty" : {
       "extractionState" : "manual",
@@ -1114,7 +1259,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Noch keine Prüfpunkt-Vorlagen"
+            "value" : "Noch keine Prüfpunktvorlagen"
           }
         },
         "en" : {
@@ -1216,7 +1361,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Neue Prüfpunkt-Vorlage"
+            "value" : "Neue Prüfpunktvorlage"
           }
         },
         "en" : {
@@ -1233,7 +1378,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prüfpunkt-Vorlagen"
+            "value" : "Prüfpunktvorlagen"
           }
         },
         "en" : {
@@ -1325,6 +1470,652 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Unknown"
+          }
+        }
+      }
+    },
+    "orders.amount" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menge"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amount"
+          }
+        }
+      }
+    },
+    "orders.cert.expired" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Zertifikat ist abgelaufen oder läuft innerhalb der nächsten 7 Tage ab."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The certificate is expired or expires within the next 7 days."
+          }
+        }
+      }
+    },
+    "orders.cert.expired.detail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letztes Ablaufdatum: %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Latest expiry: %@"
+          }
+        }
+      }
+    },
+    "orders.cert.missing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für diesen Lieferanten ist kein Zertifikat hinterlegt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No certificate is on file for this vendor."
+          }
+        }
+      }
+    },
+    "orders.cert.missingExpiry" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Zertifikat hat kein Ablaufdatum hinterlegt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The certificate has no expiry date set."
+          }
+        }
+      }
+    },
+    "orders.cert.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestellung nicht möglich"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Order not possible"
+          }
+        }
+      }
+    },
+    "orders.create" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestellung anlegen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create order"
+          }
+        }
+      }
+    },
+    "orders.create.for" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestellung für %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Order for %@"
+          }
+        }
+      }
+    },
+    "orders.createChecklist" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checkliste erstellen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create checklist"
+          }
+        }
+      }
+    },
+    "orders.createChecklist.requiresDefault" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es gibt noch keine Prüfvorlage mit gesetzter Standard-Prüfpunktvorlage. Setze diese in der Prüfvorlage, bevor du eine Checkliste aus einer Bestellung erstellst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No template has a default item template set. Configure one in a Prüfvorlage before creating a checklist from an order."
+          }
+        }
+      }
+    },
+    "orders.createdAt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erstellt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Created"
+          }
+        }
+      }
+    },
+    "orders.delete" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestellung löschen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete Order"
+          }
+        }
+      }
+    },
+    "orders.delete.confirm" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Bestellung wirklich löschen? Alle Positionen werden entfernt. Bereits aus dieser Bestellung erstellte Checklisten bleiben bestehen, verlieren aber die Verknüpfung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete this order? All lines are removed. Checklists already created from this order remain but lose the link."
+          }
+        }
+      }
+    },
+    "orders.detail.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestellung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Order"
+          }
+        }
+      }
+    },
+    "orders.edit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestellung bearbeiten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit order"
+          }
+        }
+      }
+    },
+    "orders.edit.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestellung bearbeiten – %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit order – %@"
+          }
+        }
+      }
+    },
+    "orders.empty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch keine Bestellungen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No orders yet"
+          }
+        }
+      }
+    },
+    "orders.fromOrder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus Bestellung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From order"
+          }
+        }
+      }
+    },
+    "orders.import.pdf" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDF importieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import PDF"
+          }
+        }
+      }
+    },
+    "orders.import.pdf.confirm" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import"
+          }
+        }
+      }
+    },
+    "orders.import.pdf.noMatch" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Übereinstimmung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No match"
+          }
+        }
+      }
+    },
+    "orders.import.pdf.pickFile" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDF auswählen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pick PDF"
+          }
+        }
+      }
+    },
+    "orders.import.pdf.dropHint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDF hierher ziehen oder unten auswählen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drop a PDF here or pick one below"
+          }
+        }
+      }
+    },
+    "orders.import.pdf.processing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDF wird verarbeitet …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Processing PDF…"
+          }
+        }
+      }
+    },
+    "orders.import.pdf.replaceFile" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Andere Datei wählen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pick another file"
+          }
+        }
+      }
+    },
+    "orders.import.pdf.summary" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld von %2$lld Zeilen erkannt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld of %2$lld lines matched"
+          }
+        }
+      }
+    },
+    "orders.import.pdf.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestellung aus PDF – %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Order from PDF – %@"
+          }
+        }
+      }
+    },
+    "orders.import.pdf.unreadable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDF enthält keinen lesbaren Text. Wähle eine andere Datei oder erfasse die Bestellung manuell."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDF contains no extractable text. Pick another file or enter the order manually."
+          }
+        }
+      }
+    },
+    "orders.include" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestellen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Order"
+          }
+        }
+      }
+    },
+    "orders.lineCount" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Positionen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld lines"
+          }
+        }
+      }
+    },
+    "orders.lines" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Positionen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lines"
+          }
+        }
+      }
+    },
+    "orders.linkedChecklists" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verknüpfte Checklisten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linked checklists"
+          }
+        }
+      }
+    },
+    "orders.markSent" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als gesendet markieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mark as sent"
+          }
+        }
+      }
+    },
+    "orders.markSent.confirm" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Bestellung als gesendet markieren? Danach sind keine Änderungen mehr möglich."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mark this order as sent? It can no longer be edited afterward."
+          }
+        }
+      }
+    },
+    "orders.refresh" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daten aus Katalog aktualisieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refresh from catalog"
+          }
+        }
+      }
+    },
+    "orders.sent" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gesendet"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sent"
+          }
+        }
+      }
+    },
+    "orders.sentAt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versendet am %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sent on %@"
+          }
+        }
+      }
+    },
+    "orders.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestellungen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orders"
           }
         }
       }
@@ -1431,6 +2222,9 @@
         }
       }
     },
+    "PDF" : {
+
+    },
     "placeholder.selectChecklist" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1488,7 +2282,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vorlage auswählen"
+            "value" : "Prüfvorlage auswählen"
           }
         },
         "en" : {
@@ -1505,7 +2299,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Benutzer auswählen"
+            "value" : "AnwenderIn auswählen"
           }
         },
         "en" : {
@@ -2032,13 +2826,30 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prüfpunkt-Vorlagen"
+            "value" : "Prüfpunktvorlagen"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Item Templates"
+          }
+        }
+      }
+    },
+    "sidebar.orders" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestellungen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orders"
           }
         }
       }
@@ -2083,7 +2894,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vorlagen"
+            "value" : "Prüfvorlagen"
           }
         },
         "en" : {
@@ -2100,7 +2911,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Benutzer"
+            "value" : "AnwenderInnen"
           }
         },
         "en" : {
@@ -2179,13 +2990,64 @@
         }
       }
     },
+    "templates.defaultItemTemplate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Standard-Prüfpunktvorlage"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Default item template"
+          }
+        }
+      }
+    },
+    "templates.defaultItemTemplate.hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn gesetzt, wird beim Hinzufügen eines Eintrags in einer Checkliste automatisch diese Prüfpunktvorlage verwendet — die Auswahl entfällt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When set, adding an item to a checklist created from this template uses this item template automatically — the picker is skipped."
+          }
+        }
+      }
+    },
+    "templates.defaultItemTemplate.none" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "None"
+          }
+        }
+      }
+    },
     "templates.empty" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Noch keine Vorlagen"
+            "value" : "Noch keine Prüfvorlagen"
           }
         },
         "en" : {
@@ -2253,7 +3115,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Neue Vorlage"
+            "value" : "Neue Prüfvorlage"
           }
         },
         "en" : {
@@ -2270,7 +3132,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vorlagen"
+            "value" : "Prüfvorlagen"
           }
         },
         "en" : {
@@ -2338,7 +3200,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Administratoren können Benutzer verwalten und erledigte Checklisten löschen."
+            "value" : "Administratoren können AnwenderInnen verwalten und erledigte Checklisten löschen."
           }
         },
         "en" : {
@@ -2372,7 +3234,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Noch keine Benutzer"
+            "value" : "Noch keine AnwenderInnen"
           }
         },
         "en" : {
@@ -2406,7 +3268,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Neuer Benutzer"
+            "value" : "Neue/r AnwenderIn"
           }
         },
         "en" : {
@@ -2525,7 +3387,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Benutzer"
+            "value" : "AnwenderInnen"
           }
         },
         "en" : {
@@ -2621,6 +3483,23 @@
         }
       }
     },
+    "vendors.certificate.creationDate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausstellungsdatum"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Issued on"
+          }
+        }
+      }
+    },
     "vendors.certificate.empty" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2638,6 +3517,40 @@
         }
       }
     },
+    "vendors.certificate.expired" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abgelaufen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expired"
+          }
+        }
+      }
+    },
+    "vendors.certificate.expiryDate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gültig bis"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valid until"
+          }
+        }
+      }
+    },
     "vendors.certificate.importFailed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2651,6 +3564,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Couldn't import PDF"
+          }
+        }
+      }
+    },
+    "vendors.certificate.metadata" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Details"
           }
         }
       }
@@ -2753,6 +3683,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Delete this vendor? Certificates and emails will be lost. Existing checklists are kept but lose the vendor link."
+          }
+        }
+      }
+    },
+    "vendors.displayName" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anzeigename"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Display name"
+          }
+        }
+      }
+    },
+    "vendors.displayName.hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird in der App überall statt des Firmennamens angezeigt. Standardmäßig identisch mit dem Firmennamen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Used throughout the app instead of the legal company name. Defaults to the company name."
           }
         }
       }

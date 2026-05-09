@@ -54,6 +54,7 @@ struct ChecklistItemEditorView: View {
                     } label: {
                         Label(L("item.clear", lang), systemImage: "arrow.uturn.backward")
                     }
+                    .help(L("item.clear", lang))
                 }
             }
         }

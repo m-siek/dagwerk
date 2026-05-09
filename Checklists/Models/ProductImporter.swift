@@ -158,7 +158,7 @@ enum ProductImporter {
                 product.manufacturer = ""
             } else if let vendor = vendors[vendorNumber] {
                 product.vendor = vendor
-                product.manufacturer = vendor.companyName ?? ""
+                product.manufacturer = vendor.displayLabel
             } else {
                 product.vendor = nil
                 product.manufacturer = ""

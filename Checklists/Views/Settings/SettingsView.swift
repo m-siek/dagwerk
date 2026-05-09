@@ -44,12 +44,14 @@ struct SettingsView: View {
                     Button(L("users.password.change", lang)) {
                         showingChangePassword = true
                     }
+                    .help(L("users.password.change", lang))
                     Button(role: .destructive) {
                         session.logout()
                     } label: {
                         Label(L("auth.logout", lang),
                               systemImage: "rectangle.portrait.and.arrow.right")
                     }
+                    .help(L("auth.logout", lang))
                 }
                 .sheet(isPresented: $showingChangePassword) {
                     ChangePasswordSheet(user: user)

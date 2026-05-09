@@ -30,6 +30,7 @@ enum AdHocItemFactory {
     /// snapshotted so later edits to the template don't disturb history.
     @discardableResult
     static func append(_ template: ItemTemplate,
+                       product: Product? = nil,
                        to checklist: Checklist,
                        in context: NSManagedObjectContext) -> ChecklistItem {
         let now = Date()
@@ -48,6 +49,7 @@ enum AdHocItemFactory {
         item.dateValue = nil
         item.resolvedAt = nil
         item.checklist = checklist
+        item.product = product
 
         let templateFields = ((template.fields as? Set<ItemTemplateField>) ?? [])
             .sorted { $0.order < $1.order }
@@ -93,6 +95,7 @@ enum ChecklistFactory {
         checklist.template = template
         checklist.responsible = responsible
         checklist.vendor = vendor
+        checklist.defaultItemTemplate = template.defaultItemTemplate
 
         let templateItems = ((template.items as? Set<TemplateItem>) ?? [])
             .sorted { $0.order < $1.order }

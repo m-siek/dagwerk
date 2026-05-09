@@ -1,0 +1,446 @@
+//
+//  ImportOrderFromPDFSheet.swift
+//  Checklists
+//
+
+import SwiftUI
+import CoreData
+import UniformTypeIdentifiers
+
+/// Two-step sheet:
+/// 1. Pick a PDF file from disk
+/// 2. Review extracted candidate lines (auto-matched against the vendor's
+///    product catalog), tweak product binding / amount / inclusion, then
+///    persist as an Order.
+struct ImportOrderFromPDFSheet: View {
+    @Environment(\.managedObjectContext) private var viewContext
+    @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var lang: LanguageManager
+
+    let vendor: Vendor
+    var onCreated: (Order) -> Void
+
+    @State private var pickerPresented: Bool = false
+    @State private var pickedFileName: String?
+    @State private var lines: [PDFOrderExtractor.CandidateLine] = []
+    @State private var didExtract: Bool = false
+    @State private var includes: [UUID: Bool] = [:]
+    @State private var pickerLineID: UUID?
+    @State private var importError: String?
+    @State private var isProcessing: Bool = false
+    @State private var isDropTargeted: Bool = false
+
+    var body: some View {
+        NavigationStack {
+            content
+                .navigationTitle(String(format: L("orders.import.pdf.title", lang),
+                                        vendor.displayLabel))
+                #if os(iOS)
+                .navigationBarTitleDisplayMode(.inline)
+                #endif
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(L("common.cancel", lang)) { dismiss() }
+                    }
+                    if didExtract && !lines.isEmpty {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button(L("orders.import.pdf.confirm", lang)) { performImport() }
+                                .disabled(!canImport)
+                                .help(L("orders.import.pdf.confirm", lang))
+                        }
+                    }
+                }
+                .fileImporter(isPresented: $pickerPresented,
+                              allowedContentTypes: [.pdf]) { result in
+                    handlePicked(result)
+                }
+                .alert(L("import.error", lang),
+                       isPresented: Binding(get: { importError != nil },
+                                            set: { if !$0 { importError = nil } })) {
+                    Button(L("common.done", lang), role: .cancel) { importError = nil }
+                } message: {
+                    Text(importError ?? "")
+                }
+                .sheet(item: pickerLineBinding) { line in
+                    NavigationStack {
+                        ProductPicker(
+                            vendor: vendor,
+                            selection: Binding(
+                                get: { liveProduct(for: line) },
+                                set: { newValue in bindProduct(newValue, to: line.id) }
+                            )
+                        )
+                        .environmentObject(lang)
+                    }
+                }
+                .overlay {
+                    if isProcessing {
+                        VStack(spacing: 12) {
+                            ProgressView()
+                                .controlSize(.large)
+                            Text(L("orders.import.pdf.processing", lang))
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                        }
+                        .padding(24)
+                        .background(.ultraThinMaterial,
+                                    in: RoundedRectangle(cornerRadius: 14))
+                    }
+                }
+        }
+        .frame(minWidth: 560, minHeight: 520)
+    }
+
+    // MARK: - Phase content
+
+    @ViewBuilder
+    private var content: some View {
+        if !didExtract {
+            pickPhase
+        } else if lines.isEmpty {
+            ContentUnavailableView {
+                Label(L("orders.import.pdf.unreadable", lang),
+                      systemImage: "doc.questionmark")
+            } actions: {
+                Button(L("orders.import.pdf.replaceFile", lang)) {
+                    didExtract = false
+                    pickedFileName = nil
+                    pickerPresented = true
+                }
+            }
+        } else {
+            reviewPhase
+        }
+    }
+
+    @ViewBuilder
+    private var pickPhase: some View {
+        VStack(spacing: 16) {
+            Spacer()
+            Image(systemName: "doc.badge.arrow.up.fill")
+                .font(.system(size: 56))
+                .foregroundStyle(Color.accentColor)
+                .scaleEffect(isDropTargeted ? 1.1 : 1)
+                .animation(.easeInOut(duration: 0.15), value: isDropTargeted)
+            Text(L("orders.import.pdf", lang))
+                .font(.headline)
+            Text(L("orders.import.pdf.dropHint", lang))
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            Button {
+                pickerPresented = true
+            } label: {
+                Label(L("orders.import.pdf.pickFile", lang),
+                      systemImage: "doc.badge.plus")
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+            }
+            .buttonStyle(.borderedProminent)
+            .help(L("orders.import.pdf.pickFile", lang))
+            Spacer()
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding()
+        .padding(.horizontal, 24)
+        .padding(.vertical, 24)
+        .background {
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(
+                    isDropTargeted ? Color.accentColor : Color.secondary.opacity(0.25),
+                    style: StrokeStyle(lineWidth: 2, dash: [8, 6])
+                )
+                .background(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .fill(isDropTargeted ? Color.accentColor.opacity(0.08) : Color.clear)
+                )
+                .padding(12)
+        }
+        .dropDestination(for: URL.self) { urls, _ in
+            guard let url = urls.first(where: {
+                $0.pathExtension.lowercased() == "pdf"
+            }) else { return false }
+            processURL(url)
+            return true
+        } isTargeted: { hovering in
+            isDropTargeted = hovering
+        }
+    }
+
+    @ViewBuilder
+    private var reviewPhase: some View {
+        VStack(spacing: 0) {
+            if certStatus.blocksOrder {
+                certBanner
+            }
+            Form {
+                Section {
+                    if let pickedFileName {
+                        LabeledContent("PDF") {
+                            Text(pickedFileName)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    Text(String(format: L("orders.import.pdf.summary", lang),
+                                matchedCount, lines.count))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Button(L("orders.import.pdf.replaceFile", lang)) {
+                        didExtract = false
+                        pickedFileName = nil
+                        lines = []
+                        includes = [:]
+                        pickerPresented = true
+                    }
+                    .help(L("orders.import.pdf.replaceFile", lang))
+                }
+                Section {
+                    ForEach(lines) { line in
+                        ImportLineRow(
+                            line: line,
+                            included: bindingForIncluded(line.id),
+                            amount: bindingForAmount(line.id),
+                            matchedProduct: liveProduct(for: line),
+                            onPickProduct: { pickerLineID = line.id }
+                        )
+                    }
+                }
+            }
+            .formStyle(.grouped)
+        }
+    }
+
+    // MARK: - Cert banner
+
+    private var certStatus: VendorCertificateStatus {
+        VendorCertificateEvaluator.evaluate(vendor: vendor)
+    }
+
+    @ViewBuilder
+    private var certBanner: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label(L("orders.cert.title", lang),
+                  systemImage: "exclamationmark.triangle.fill")
+                .font(.subheadline.bold())
+                .foregroundStyle(.red)
+            Text(certReasonText)
+                .font(.callout)
+                .foregroundStyle(.primary)
+            if case .expired(let date) = certStatus, let date {
+                Text(String(format: L("orders.cert.expired.detail", lang),
+                            date.formatted(date: .abbreviated, time: .omitted)))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(.red.opacity(0.10))
+    }
+
+    private var certReasonText: String {
+        switch certStatus {
+        case .ok:             return ""
+        case .missing:        return L("orders.cert.missing", lang)
+        case .missingExpiry:  return L("orders.cert.missingExpiry", lang)
+        case .expired:        return L("orders.cert.expired", lang)
+        }
+    }
+
+    // MARK: - Bindings + helpers
+
+    private var matchedCount: Int {
+        lines.filter { $0.matchedProductID != nil }.count
+    }
+
+    private var canImport: Bool {
+        guard !certStatus.blocksOrder else { return false }
+        return lines.contains { line in
+            let isOn = includes[line.id] ?? (line.matchedProductID != nil)
+            return isOn && line.matchedProductID != nil && line.amount > 0
+        }
+    }
+
+    private func bindingForIncluded(_ id: UUID) -> Binding<Bool> {
+        Binding(
+            get: { includes[id] ?? defaultIncluded(for: id) },
+            set: { newValue in includes[id] = newValue }
+        )
+    }
+
+    private func bindingForAmount(_ id: UUID) -> Binding<Double> {
+        Binding(
+            get: { lines.first(where: { $0.id == id })?.amount ?? 0 },
+            set: { newValue in
+                if let index = lines.firstIndex(where: { $0.id == id }) {
+                    lines[index].amount = newValue
+                }
+            }
+        )
+    }
+
+    private var pickerLineBinding: Binding<PDFOrderExtractor.CandidateLine?> {
+        Binding(
+            get: { lines.first(where: { $0.id == pickerLineID }) },
+            set: { newValue in pickerLineID = newValue?.id }
+        )
+    }
+
+    private func defaultIncluded(for id: UUID) -> Bool {
+        guard let line = lines.first(where: { $0.id == id }) else { return false }
+        return line.matchedProductID != nil
+    }
+
+    private func liveProduct(for line: PDFOrderExtractor.CandidateLine) -> Product? {
+        guard let id = line.matchedProductID else { return nil }
+        return try? viewContext.existingObject(with: id) as? Product
+    }
+
+    private func bindProduct(_ product: Product?, to lineID: UUID) {
+        guard let index = lines.firstIndex(where: { $0.id == lineID }) else { return }
+        lines[index].matchedProductID = product?.objectID
+        lines[index].matchConfidence = product == nil ? .none : .designation
+        // Auto-include the line when the user actively binds a product.
+        if product != nil { includes[lineID] = true }
+    }
+
+    // MARK: - File handling
+
+    private func handlePicked(_ result: Result<URL, Error>) {
+        do {
+            processURL(try result.get())
+        } catch {
+            importError = error.localizedDescription
+            isProcessing = false
+        }
+    }
+
+    /// Shared entry point used by both the file picker and the drag-and-drop
+    /// `.dropDestination` modifier.
+    private func processURL(_ url: URL) {
+        pickedFileName = url.lastPathComponent
+        isProcessing = true
+        Task {
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            let extracted = await PDFOrderExtractor.extract(
+                url,
+                vendor: vendor,
+                in: viewContext
+            )
+            await MainActor.run {
+                self.lines = extracted ?? []
+                self.includes = [:]
+                self.didExtract = true
+                self.isProcessing = false
+            }
+        }
+    }
+
+    // MARK: - Persist
+
+    private func performImport() {
+        let order = Order(context: viewContext)
+        order.id = UUID()
+        order.createdAt = Date()
+        order.notes = ""
+        order.isSent = false
+        order.vendor = vendor
+
+        var sort: Int16 = 0
+        var added = false
+        for line in lines {
+            let isIncluded = includes[line.id] ?? (line.matchedProductID != nil)
+            guard isIncluded,
+                  line.amount > 0,
+                  let productID = line.matchedProductID,
+                  let product = try? viewContext.existingObject(with: productID) as? Product
+            else { continue }
+            let row = OrderLine(context: viewContext)
+            row.id = UUID()
+            row.sortOrder = sort
+            row.amount = line.amount
+            row.productDesignation = product.designation ?? ""
+            row.articleNumber = product.articleNumber ?? ""
+            row.ean = product.ean ?? ""
+            row.product = product
+            row.parentOrder = order
+            sort += 1
+            added = true
+        }
+        guard added else {
+            viewContext.delete(order)
+            importError = L("orders.import.pdf.unreadable", lang)
+            return
+        }
+        do {
+            try viewContext.save()
+            onCreated(order)
+            dismiss()
+        } catch {
+            viewContext.rollback()
+            importError = error.localizedDescription
+        }
+    }
+}
+
+// MARK: - Row
+
+private struct ImportLineRow: View {
+    @EnvironmentObject private var lang: LanguageManager
+    let line: PDFOrderExtractor.CandidateLine
+    @Binding var included: Bool
+    @Binding var amount: Double
+    let matchedProduct: Product?
+    var onPickProduct: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .top, spacing: 12) {
+                Toggle("", isOn: $included)
+                    .labelsHidden()
+                Text(line.rawText)
+                    .font(.caption.monospaced())
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .lineLimit(2)
+                Spacer()
+                TextField(L("orders.amount", lang),
+                          value: $amount,
+                          format: .number.precision(.fractionLength(0...3)))
+                    #if os(iOS)
+                    .keyboardType(.decimalPad)
+                    #endif
+                    .multilineTextAlignment(.trailing)
+                    .frame(width: 70)
+                    .disabled(matchedProduct == nil || !included)
+            }
+
+            Button(action: onPickProduct) {
+                if let product = matchedProduct {
+                    HStack {
+                        ProductSummaryRow(product: product)
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                            .font(.caption)
+                            .foregroundStyle(.tertiary)
+                    }
+                } else {
+                    HStack {
+                        Label(L("orders.import.pdf.noMatch", lang),
+                              systemImage: "questionmark.circle")
+                            .font(.caption.bold())
+                            .foregroundStyle(.orange)
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                            .font(.caption)
+                            .foregroundStyle(.tertiary)
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+            .padding(.leading, 32)
+        }
+        .padding(.vertical, 2)
+    }
+}

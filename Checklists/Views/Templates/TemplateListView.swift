@@ -48,6 +48,7 @@ struct TemplateListView: View {
                 } label: {
                     Label(L("templates.new", lang), systemImage: "plus")
                 }
+                .help(L("templates.new", lang))
             }
         }
         .sheet(isPresented: $showingNew) {

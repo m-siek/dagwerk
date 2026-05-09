@@ -40,6 +40,9 @@ struct ProductImportSheet: View {
                               : L("import.replace", lang),
                               systemImage: "doc.badge.plus")
                     }
+                    .help(vendorsCSV == nil
+                          ? L("import.pickVendorsCSV", lang)
+                          : L("import.replace", lang))
                     if vendorsCSV != nil {
                         Text(String(format: L("import.parsedRows", lang), vendorsRowCount))
                             .font(.caption)
@@ -58,6 +61,9 @@ struct ProductImportSheet: View {
                               systemImage: "doc.badge.plus")
                     }
                     .disabled(vendorsCSV == nil)
+                    .help(productsCSV == nil
+                          ? L("import.pickProductsCSV", lang)
+                          : L("import.replace", lang))
                     if productsCSV != nil {
                         Text(String(format: L("import.parsedRows", lang), productsRowCount))
                             .font(.caption)

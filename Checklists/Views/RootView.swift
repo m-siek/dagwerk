@@ -7,16 +7,17 @@ import SwiftUI
 import CoreData
 
 enum SidebarSection: Hashable, Identifiable, CaseIterable {
-    case templates, itemTemplates, users, vendors, products, checklists, history, settings
+    case users, templates, itemTemplates, vendors, products, orders, checklists, history, settings
     var id: Self { self }
 
     var titleKey: String {
         switch self {
+        case .users:         "sidebar.users"
         case .templates:     "sidebar.templates"
         case .itemTemplates: "sidebar.itemTemplates"
-        case .users:         "sidebar.users"
         case .vendors:       "sidebar.vendors"
         case .products:      "sidebar.products"
+        case .orders:        "sidebar.orders"
         case .checklists:    "sidebar.checklists"
         case .history:       "sidebar.history"
         case .settings:      "sidebar.settings"
@@ -25,11 +26,12 @@ enum SidebarSection: Hashable, Identifiable, CaseIterable {
 
     var systemImage: String {
         switch self {
+        case .users:         "person.2"
         case .templates:     "doc.on.doc"
         case .itemTemplates: "rectangle.stack"
-        case .users:         "person.2"
         case .vendors:       "building.2"
         case .products:      "shippingbox"
+        case .orders:        "cart"
         case .checklists:    "checklist"
         case .history:       "clock.arrow.circlepath"
         case .settings:      "gear"
@@ -98,7 +100,7 @@ struct RootView: View {
             content: {
                 ForEach(vendorsWithProducts, id: \.objectID) { vendor in
                     Label {
-                        Text(vendor.companyName ?? "")
+                        Text(vendor.displayLabel)
                     } icon: {
                         Image(systemName: "building.2.crop.circle")
                     }
@@ -126,6 +128,7 @@ struct RootView: View {
             case .users:         UserListView()
             case .vendors:       VendorListView()
             case .products:      ProductListView()
+            case .orders:        OrderListView()
             case .checklists:    ChecklistListView()
             case .history:       HistoryView()
             case .settings:      SettingsView()

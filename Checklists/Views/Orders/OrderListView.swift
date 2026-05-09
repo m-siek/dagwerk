@@ -1,0 +1,100 @@
+//
+//  OrderListView.swift
+//  Checklists
+//
+
+import SwiftUI
+import CoreData
+
+struct OrderListView: View {
+    @Environment(\.managedObjectContext) private var viewContext
+    @EnvironmentObject private var lang: LanguageManager
+    @EnvironmentObject private var session: Session
+
+    @FetchRequest(
+        sortDescriptors: [NSSortDescriptor(keyPath: \Order.createdAt, ascending: false)],
+        animation: .default)
+    private var orders: FetchedResults<Order>
+
+    var body: some View {
+        Group {
+            if orders.isEmpty {
+                ContentUnavailableView(L("orders.empty", lang),
+                                       systemImage: "cart")
+            } else {
+                List {
+                    if isAdmin {
+                        ForEach(orders) { order in
+                            NavigationLink(value: order) {
+                                OrderRow(order: order)
+                            }
+                        }
+                        .onDelete(perform: delete)
+                    } else {
+                        ForEach(orders) { order in
+                            NavigationLink(value: order) {
+                                OrderRow(order: order)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .navigationTitle(L("orders.title", lang))
+        .navigationDestination(for: Order.self) { order in
+            OrderDetailView(order: order)
+        }
+    }
+
+    private var isAdmin: Bool {
+        session.currentUser(in: viewContext)?.isAdmin ?? false
+    }
+
+    private func delete(at offsets: IndexSet) {
+        for index in offsets {
+            viewContext.delete(orders[index])
+        }
+        try? viewContext.save()
+    }
+}
+
+private struct OrderRow: View {
+    @EnvironmentObject private var lang: LanguageManager
+    @ObservedObject var order: Order
+
+    var body: some View {
+        let lineCount = (order.lines as? Set<OrderLine>)?.count ?? 0
+        let checklistCount = (order.checklists as? Set<Checklist>)?.count ?? 0
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                Text(order.vendor?.displayLabel ?? "—")
+                    .font(.headline)
+                if order.isSent {
+                    Image(systemName: "paperplane.fill")
+                        .font(.caption)
+                        .foregroundStyle(.tint)
+                }
+                if checklistCount > 0 {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.caption)
+                        .foregroundStyle(.green)
+                }
+            }
+            HStack(spacing: 10) {
+                if let createdAt = order.createdAt {
+                    Text(createdAt.formatted(date: .abbreviated, time: .shortened))
+                }
+                Text(String(format: L("orders.lineCount", lang), lineCount))
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 2)
+    }
+}
+
+#Preview {
+    NavigationStack { OrderListView() }
+        .environment(\.managedObjectContext, PersistenceController.preview.container.viewContext)
+        .environmentObject(LanguageManager())
+}

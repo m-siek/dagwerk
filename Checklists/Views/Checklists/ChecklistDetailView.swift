@@ -15,6 +15,9 @@ struct ChecklistDetailView: View {
     @State private var editingItem: ChecklistItem?
     @State private var previewCertificate: VendorCertificate?
     @State private var showingAddAdHoc = false
+    @State private var draftTitle: String = ""
+    @State private var draftNotes: String = ""
+    @State private var didHydrateHeader = false
 
     var body: some View {
         let items = sortedItems
@@ -24,8 +27,30 @@ struct ChecklistDetailView: View {
 
         Form {
             Section {
-                if let notes = checklist.notes, !notes.isEmpty {
-                    Text(notes)
+                if checklist.isDone {
+                    LabeledContent(L("checklists.titleField", lang)) {
+                        Text(checklist.title ?? "")
+                            .foregroundStyle(.secondary)
+                    }
+                    if let notes = checklist.notes, !notes.isEmpty {
+                        LabeledContent(L("checklists.notes", lang)) {
+                            Text(notes)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                } else {
+                    TextField(L("checklists.titleField", lang),
+                              text: $draftTitle)
+                        .onChange(of: draftTitle) { _, newValue in
+                            applyTitle(newValue)
+                        }
+                    TextField(L("checklists.notes", lang),
+                              text: $draftNotes,
+                              axis: .vertical)
+                        .lineLimit(2...5)
+                        .onChange(of: draftNotes) { _, newValue in
+                            applyNotes(newValue)
+                        }
                 }
                 LabeledContent(L("checklists.template", lang)) {
                     Text(checklist.templateName ?? "")
@@ -37,7 +62,7 @@ struct ChecklistDetailView: View {
                 }
                 if let vendor = checklist.vendor {
                     LabeledContent(L("checklists.vendor", lang)) {
-                        Text(vendor.companyName ?? "")
+                        Text(vendor.displayLabel)
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -82,6 +107,16 @@ struct ChecklistDetailView: View {
                     }
                     .buttonStyle(.plain)
                     .disabled(checklist.isDone)
+                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                        if !checklist.isDone {
+                            Button(role: .destructive) {
+                                delete(item)
+                            } label: {
+                                Label(L("common.delete", lang),
+                                      systemImage: "trash")
+                            }
+                        }
+                    }
                 }
 
                 if !checklist.isDone {
@@ -90,6 +125,7 @@ struct ChecklistDetailView: View {
                     } label: {
                         Label(L("checklists.addItem", lang), systemImage: "plus")
                     }
+                    .help(L("checklists.addItem", lang))
                 }
             }
         }
@@ -102,6 +138,7 @@ struct ChecklistDetailView: View {
             if checklist.isDone {
                 ToolbarItem(placement: .primaryAction) {
                     Button(L("checklists.reopen", lang)) { reopen() }
+                        .help(L("checklists.reopen", lang))
                 }
             }
         }
@@ -119,6 +156,31 @@ struct ChecklistDetailView: View {
                 editingItem = newItem
             }
         }
+        .onAppear { hydrateHeader() }
+    }
+
+    private func hydrateHeader() {
+        guard !didHydrateHeader else { return }
+        didHydrateHeader = true
+        draftTitle = checklist.title ?? ""
+        draftNotes = checklist.notes ?? ""
+    }
+
+    private func applyTitle(_ newValue: String) {
+        guard !checklist.isDone else { return }
+        let trimmed = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        if (checklist.title ?? "") == trimmed { return }
+        checklist.title = trimmed
+        checklist.updatedAt = Date()
+        try? viewContext.save()
+    }
+
+    private func applyNotes(_ newValue: String) {
+        guard !checklist.isDone else { return }
+        if (checklist.notes ?? "") == newValue { return }
+        checklist.notes = newValue
+        checklist.updatedAt = Date()
+        try? viewContext.save()
     }
 
     @ViewBuilder
@@ -135,24 +197,7 @@ struct ChecklistDetailView: View {
                     Button {
                         previewCertificate = cert
                     } label: {
-                        HStack(spacing: 12) {
-                            Image(systemName: "doc.fill")
-                                .foregroundStyle(.tint)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(cert.name ?? "")
-                                    .font(.body)
-                                Text(ByteCountFormatter.string(
-                                    fromByteCount: cert.byteSize,
-                                    countStyle: .file))
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Image(systemName: "chevron.right")
-                                .font(.caption)
-                                .foregroundStyle(.tertiary)
-                        }
-                        .contentShape(Rectangle())
+                        LiveCertificateRow(cert: cert)
                     }
                     .buttonStyle(.plain)
                 }
@@ -176,6 +221,13 @@ struct ChecklistDetailView: View {
     private func reopen() {
         checklist.isDone = false
         checklist.completedAt = nil
+        checklist.updatedAt = Date()
+        try? viewContext.save()
+    }
+
+    private func delete(_ item: ChecklistItem) {
+        guard !checklist.isDone else { return }
+        viewContext.delete(item)
         checklist.updatedAt = Date()
         try? viewContext.save()
     }
@@ -205,6 +257,9 @@ struct ItemSummaryRow: View {
                             .background(.tint.opacity(0.15), in: Capsule())
                     }
                 }
+                if let product = item.product {
+                    productLine(product)
+                }
                 Text(answerSummary(kind: kind))
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -222,6 +277,32 @@ struct ItemSummaryRow: View {
                 .foregroundStyle(.tertiary)
         }
         .contentShape(Rectangle())
+    }
+
+    @ViewBuilder
+    private func productLine(_ product: Product) -> some View {
+        let designation = product.designation?.isEmpty == false
+            ? (product.designation ?? "")
+            : (product.articleNumber ?? "")
+        VStack(alignment: .leading, spacing: 1) {
+            Label(designation, systemImage: "shippingbox")
+                .labelStyle(.titleAndIcon)
+                .font(.caption.weight(.medium))
+                .foregroundStyle(.secondary)
+            HStack(spacing: 10) {
+                if let ean = product.ean, !ean.isEmpty {
+                    Text(ean)
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(.tertiary)
+                }
+                if let mfg = product.manufacturerArticleNumber, !mfg.isEmpty {
+                    Text(mfg)
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(.tertiary)
+                }
+            }
+        }
+        .padding(.top, 1)
     }
 
     private func answerSummary(kind: CheckKind) -> String {

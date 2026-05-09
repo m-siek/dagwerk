@@ -68,10 +68,12 @@ struct UserEditorView: View {
                             showingChangePassword = true
                         }
                         .disabled(!hasPassword)
+                        .help(L("users.password.change", lang))
                     } else if currentUserIsAdmin {
                         Button(L("users.password.reset", lang)) {
                             showingResetPassword = true
                         }
+                        .help(L("users.password.reset", lang))
                     }
                 }
                 .sheet(isPresented: $showingChangePassword) {

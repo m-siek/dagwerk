@@ -33,7 +33,7 @@ struct VendorListView: View {
                         } label: {
                             HStack {
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(vendor.companyName ?? "")
+                                    Text(vendor.displayLabel)
                                         .font(.headline)
                                         .foregroundStyle(vendor.isActive ? .primary : .secondary)
                                     if let nr = vendor.externalNumber, !nr.isEmpty {
@@ -71,6 +71,7 @@ struct VendorListView: View {
                 } label: {
                     Label(L("vendors.new", lang), systemImage: "plus")
                 }
+                .help(L("vendors.new", lang))
             }
         }
         .sheet(isPresented: $showingNew) {

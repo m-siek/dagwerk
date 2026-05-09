@@ -19,15 +19,38 @@
         <attribute name="templateName" optional="YES" attributeType="String" defaultValueString=""/>
         <attribute name="title" optional="YES" attributeType="String" defaultValueString=""/>
         <attribute name="updatedAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <relationship name="defaultItemTemplate" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="ItemTemplate" inverseName="defaultForChecklists" inverseEntity="ItemTemplate"/>
         <relationship name="items" optional="YES" toMany="YES" deletionRule="Cascade" destinationEntity="ChecklistItem" inverseName="checklist" inverseEntity="ChecklistItem"/>
+        <relationship name="order" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Order" inverseName="checklists" inverseEntity="Order"/>
         <relationship name="responsible" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="AppUser" inverseName="responsibleFor" inverseEntity="AppUser"/>
         <relationship name="template" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Template" inverseName="checklists" inverseEntity="Template"/>
         <relationship name="vendor" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Vendor" inverseName="checklists" inverseEntity="Vendor"/>
+    </entity>
+    <entity name="Order" representedClassName="Order" syncable="YES" codeGenerationType="class">
+        <attribute name="createdAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="id" optional="YES" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="isSent" optional="YES" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="notes" optional="YES" attributeType="String" defaultValueString=""/>
+        <attribute name="sentAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <relationship name="checklists" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="Checklist" inverseName="order" inverseEntity="Checklist"/>
+        <relationship name="lines" optional="YES" toMany="YES" deletionRule="Cascade" destinationEntity="OrderLine" inverseName="parentOrder" inverseEntity="OrderLine"/>
+        <relationship name="vendor" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Vendor" inverseName="orders" inverseEntity="Vendor"/>
+    </entity>
+    <entity name="OrderLine" representedClassName="OrderLine" syncable="YES" codeGenerationType="class">
+        <attribute name="amount" optional="YES" attributeType="Double" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="articleNumber" optional="YES" attributeType="String" defaultValueString=""/>
+        <attribute name="ean" optional="YES" attributeType="String" defaultValueString=""/>
+        <attribute name="id" optional="YES" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="productDesignation" optional="YES" attributeType="String" defaultValueString=""/>
+        <attribute name="sortOrder" optional="YES" attributeType="Integer 16" defaultValueString="0" usesScalarValueType="YES"/>
+        <relationship name="parentOrder" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Order" inverseName="lines" inverseEntity="Order"/>
+        <relationship name="product" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Product" inverseName="orderLines" inverseEntity="Product"/>
     </entity>
     <entity name="Vendor" representedClassName="Vendor" syncable="YES" codeGenerationType="class">
         <attribute name="address" optional="YES" attributeType="String" defaultValueString=""/>
         <attribute name="companyName" optional="YES" attributeType="String" defaultValueString=""/>
         <attribute name="createdAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="displayName" optional="YES" attributeType="String" defaultValueString=""/>
         <attribute name="externalNumber" optional="YES" attributeType="String"/>
         <attribute name="id" optional="YES" attributeType="UUID" usesScalarValueType="NO"/>
         <attribute name="isActive" optional="YES" attributeType="Boolean" defaultValueString="YES" usesScalarValueType="YES"/>
@@ -35,11 +58,14 @@
         <relationship name="certificates" optional="YES" toMany="YES" deletionRule="Cascade" destinationEntity="VendorCertificate" inverseName="vendor" inverseEntity="VendorCertificate"/>
         <relationship name="checklists" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="Checklist" inverseName="vendor" inverseEntity="Checklist"/>
         <relationship name="emails" optional="YES" toMany="YES" deletionRule="Cascade" destinationEntity="VendorContactEmail" inverseName="vendor" inverseEntity="VendorContactEmail"/>
+        <relationship name="orders" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="Order" inverseName="vendor" inverseEntity="Order"/>
         <relationship name="products" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="Product" inverseName="vendor" inverseEntity="Product"/>
     </entity>
     <entity name="VendorCertificate" representedClassName="VendorCertificate" syncable="YES" codeGenerationType="class">
         <attribute name="addedAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
         <attribute name="byteSize" optional="YES" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="creationDate" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="expiryDate" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
         <attribute name="id" optional="YES" attributeType="UUID" usesScalarValueType="NO"/>
         <attribute name="name" optional="YES" attributeType="String" defaultValueString=""/>
         <attribute name="pdfData" optional="YES" attributeType="Binary" allowsExternalBinaryDataStorage="YES"/>
@@ -64,6 +90,7 @@
         <attribute name="textValue" optional="YES" attributeType="String"/>
         <relationship name="checklist" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Checklist" inverseName="items" inverseEntity="Checklist"/>
         <relationship name="fields" optional="YES" toMany="YES" deletionRule="Cascade" destinationEntity="ChecklistItemField" inverseName="item" inverseEntity="ChecklistItemField"/>
+        <relationship name="product" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Product" inverseName="checklistItems" inverseEntity="Product"/>
     </entity>
     <entity name="ChecklistItemField" representedClassName="ChecklistItemField" syncable="YES" codeGenerationType="class">
         <attribute name="boolValue" optional="YES" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
@@ -80,6 +107,8 @@
         <attribute name="id" optional="YES" attributeType="UUID" usesScalarValueType="NO"/>
         <attribute name="isArchived" optional="YES" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
         <attribute name="name" optional="YES" attributeType="String" defaultValueString=""/>
+        <relationship name="defaultForChecklists" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="Checklist" inverseName="defaultItemTemplate" inverseEntity="Checklist"/>
+        <relationship name="defaultForTemplates" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="Template" inverseName="defaultItemTemplate" inverseEntity="Template"/>
         <relationship name="fields" optional="YES" toMany="YES" deletionRule="Cascade" destinationEntity="ItemTemplateField" inverseName="template" inverseEntity="ItemTemplateField"/>
     </entity>
     <entity name="ItemTemplateField" representedClassName="ItemTemplateField" syncable="YES" codeGenerationType="class">
@@ -108,6 +137,8 @@
         <attribute name="unit" optional="YES" attributeType="String" defaultValueString=""/>
         <attribute name="updatedAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
         <attribute name="vatRate" optional="YES" attributeType="Double" defaultValueString="0" usesScalarValueType="YES"/>
+        <relationship name="checklistItems" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="ChecklistItem" inverseName="product" inverseEntity="ChecklistItem"/>
+        <relationship name="orderLines" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="OrderLine" inverseName="product" inverseEntity="OrderLine"/>
         <relationship name="vendor" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Vendor" inverseName="products" inverseEntity="Vendor"/>
     </entity>
     <entity name="Template" representedClassName="Template" syncable="YES" codeGenerationType="class">
@@ -116,6 +147,7 @@
         <attribute name="isArchived" optional="YES" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
         <attribute name="name" optional="YES" attributeType="String" defaultValueString=""/>
         <relationship name="checklists" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="Checklist" inverseName="template" inverseEntity="Checklist"/>
+        <relationship name="defaultItemTemplate" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="ItemTemplate" inverseName="defaultForTemplates" inverseEntity="ItemTemplate"/>
         <relationship name="items" optional="YES" toMany="YES" deletionRule="Cascade" destinationEntity="TemplateItem" inverseName="template" inverseEntity="TemplateItem"/>
     </entity>
     <entity name="TemplateItem" representedClassName="TemplateItem" syncable="YES" codeGenerationType="class">

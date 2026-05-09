@@ -21,6 +21,7 @@ struct VendorEditorView: View {
     private let vendorID: NSManagedObjectID?
 
     @State private var companyName: String = ""
+    @State private var displayName: String = ""
     @State private var address: String = ""
     @State private var externalNumber: String = ""
     @State private var hasVendorSince: Bool = false
@@ -98,6 +99,15 @@ struct VendorEditorView: View {
     private var profileSection: some View {
         Section {
             TextField(L("vendors.companyName", lang), text: $companyName)
+                .onChange(of: companyName) { oldValue, newValue in
+                    // Auto-sync displayName when it's empty or was tracking
+                    // the previous companyName. Once the user edits the
+                    // display name to something different, we leave it alone.
+                    if displayName.isEmpty || displayName == oldValue {
+                        displayName = newValue
+                    }
+                }
+            TextField(L("vendors.displayName", lang), text: $displayName)
             TextField(L("vendors.address", lang), text: $address, axis: .vertical)
                 .lineLimit(3, reservesSpace: false)
             TextField(L("vendors.externalNumber", lang), text: $externalNumber)
@@ -119,7 +129,10 @@ struct VendorEditorView: View {
         } header: {
             Text(L("vendors.profile", lang))
         } footer: {
-            Text(L("vendors.externalNumber.hint", lang))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(L("vendors.displayName.hint", lang))
+                Text(L("vendors.externalNumber.hint", lang))
+            }
         }
     }
 
@@ -139,6 +152,7 @@ struct VendorEditorView: View {
                 Label(L("vendors.delete", lang), systemImage: "trash")
                     .frame(maxWidth: .infinity, alignment: .center)
             }
+            .help(L("vendors.delete", lang))
         }
     }
 
@@ -192,23 +206,28 @@ struct VendorEditorView: View {
         }
     }
 
+    @ViewBuilder
     private func certificateRow(_ draft: DraftCertificate) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: "doc.fill")
-                .foregroundStyle(.tint)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(draft.name)
-                    .font(.body)
-                Text(ByteCountFormatter.string(fromByteCount: draft.byteSize, countStyle: .file))
+        if let live = draft.existingObject(in: viewContext) {
+            LiveCertificateRow(cert: live)
+        } else {
+            HStack(spacing: 12) {
+                Image(systemName: "doc.fill")
+                    .foregroundStyle(.tint)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(draft.name)
+                        .font(.body)
+                    Text(ByteCountFormatter.string(fromByteCount: draft.byteSize, countStyle: .file))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Image(systemName: "chevron.right")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.tertiary)
             }
-            Spacer()
-            Image(systemName: "chevron.right")
-                .font(.caption)
-                .foregroundStyle(.tertiary)
+            .contentShape(Rectangle())
         }
-        .contentShape(Rectangle())
     }
 
     private var navigationTitle: String {
@@ -223,6 +242,8 @@ struct VendorEditorView: View {
               let vendor = try? viewContext.existingObject(with: id) as? Vendor else { return }
         if !companyName.isEmpty || !emails.isEmpty || !certificates.isEmpty { return }
         companyName = vendor.companyName ?? ""
+        displayName = vendor.displayName ?? ""
+        if displayName.isEmpty { displayName = companyName }
         address    = vendor.address ?? ""
         externalNumber = vendor.externalNumber ?? ""
         isActive   = vendor.isActive
@@ -284,6 +305,8 @@ struct VendorEditorView: View {
             vendor.createdAt = Date()
         }
         vendor.companyName = companyName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedDisplay = displayName.trimmingCharacters(in: .whitespacesAndNewlines)
+        vendor.displayName = trimmedDisplay.isEmpty ? nil : trimmedDisplay
         vendor.address    = address.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedExternal = externalNumber.trimmingCharacters(in: .whitespacesAndNewlines)
         vendor.externalNumber = trimmedExternal.isEmpty ? nil : trimmedExternal
@@ -405,6 +428,56 @@ private struct EmailRow: View {
             }
         }
         .padding(.vertical, 2)
+    }
+}
+
+/// Reactive row for a saved certificate. Uses `@ObservedObject` so date /
+/// name edits made elsewhere (e.g. in `PDFPreviewView`) cause the row to
+/// re-render automatically.
+struct LiveCertificateRow: View {
+    @EnvironmentObject private var lang: LanguageManager
+    @ObservedObject var cert: VendorCertificate
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "doc.fill")
+                .foregroundStyle(.tint)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(cert.name ?? "")
+                    .font(.body)
+                HStack(spacing: 8) {
+                    Text(ByteCountFormatter.string(
+                        fromByteCount: cert.byteSize, countStyle: .file))
+                    if let creation = cert.creationDate {
+                        Text("·")
+                            .foregroundStyle(.tertiary)
+                        Text("\(L("vendors.certificate.creationDate", lang)): \(creation.formatted(date: .abbreviated, time: .omitted))")
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                if let expiry = cert.expiryDate {
+                    HStack(spacing: 6) {
+                        Text("\(L("vendors.certificate.expiryDate", lang)): \(expiry.formatted(date: .abbreviated, time: .omitted))")
+                        if expiry < Date() {
+                            Text(L("vendors.certificate.expired", lang))
+                                .font(.caption2.bold())
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(.red.opacity(0.15), in: Capsule())
+                                .foregroundStyle(.red)
+                        }
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                }
+            }
+            Spacer()
+            Image(systemName: "chevron.right")
+                .font(.caption)
+                .foregroundStyle(.tertiary)
+        }
+        .contentShape(Rectangle())
     }
 }
 

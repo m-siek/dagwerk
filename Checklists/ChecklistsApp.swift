@@ -53,5 +53,8 @@ struct AppEntryView: View {
             }
         }
         .id(lang.current)
+        .task {
+            OrphanProductLinker.linkAll(in: viewContext)
+        }
     }
 }

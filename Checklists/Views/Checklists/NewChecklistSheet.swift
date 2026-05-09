@@ -58,7 +58,7 @@ struct NewChecklistSheet: View {
                        selection: $selectedVendor) {
                     Text(L("vendor.none", lang)).tag(Vendor?.none)
                     ForEach(vendors) { vendor in
-                        Text(vendor.companyName ?? "").tag(Vendor?.some(vendor))
+                        Text(vendor.displayLabel).tag(Vendor?.some(vendor))
                     }
                 }
             }

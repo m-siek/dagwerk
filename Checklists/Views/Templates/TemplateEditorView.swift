@@ -16,10 +16,16 @@ struct TemplateEditorView: View {
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var lang: LanguageManager
 
+    @FetchRequest(
+        sortDescriptors: [NSSortDescriptor(keyPath: \ItemTemplate.name, ascending: true)],
+        predicate: NSPredicate(format: "isArchived == NO"))
+    private var itemTemplates: FetchedResults<ItemTemplate>
+
     let mode: Mode
 
     @State private var name: String = ""
     @State private var draftItems: [DraftItem] = []
+    @State private var defaultItemTemplate: ItemTemplate?
     private let templateID: NSManagedObjectID?
 
     init(mode: Mode) {
@@ -40,7 +46,12 @@ struct TemplateEditorView: View {
 
             Section(L("templates.items", lang)) {
                 ForEach($draftItems) { $item in
-                    DraftItemRow(item: $item)
+                    DraftItemRow(item: $item) {
+                        let id = item.id
+                        if let index = draftItems.firstIndex(where: { $0.id == id }) {
+                            draftItems.remove(at: index)
+                        }
+                    }
                 }
                 .onMove(perform: moveItems)
                 .onDelete(perform: deleteItems)
@@ -50,6 +61,20 @@ struct TemplateEditorView: View {
                 } label: {
                     Label(L("templates.addItem", lang), systemImage: "plus")
                 }
+            }
+
+            Section {
+                Picker(L("templates.defaultItemTemplate", lang),
+                       selection: $defaultItemTemplate) {
+                    Text(L("templates.defaultItemTemplate.none", lang))
+                        .tag(ItemTemplate?.none)
+                    ForEach(itemTemplates) { template in
+                        Text(template.name ?? "")
+                            .tag(ItemTemplate?.some(template))
+                    }
+                }
+            } footer: {
+                Text(L("templates.defaultItemTemplate.hint", lang))
             }
         }
         .formStyle(.grouped)
@@ -92,6 +117,7 @@ struct TemplateEditorView: View {
             draftItems = items
                 .sorted { $0.order < $1.order }
                 .map { DraftItem(source: $0) }
+            defaultItemTemplate = template.defaultItemTemplate
         }
     }
 
@@ -120,6 +146,7 @@ struct TemplateEditorView: View {
             template.isArchived = false
         }
         template.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        template.defaultItemTemplate = defaultItemTemplate
 
         let existingByID: [UUID: TemplateItem] = {
             let items = (template.items as? Set<TemplateItem>) ?? []
@@ -174,12 +201,24 @@ private struct DraftItem: Identifiable {
 private struct DraftItemRow: View {
     @EnvironmentObject private var lang: LanguageManager
     @Binding var item: DraftItem
+    var onDelete: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            TextField(L("item.descriptionPlaceholder", lang),
-                      text: $item.itemDescription, axis: .vertical)
-                .lineLimit(3, reservesSpace: false)
+            HStack(alignment: .top) {
+                TextField(L("item.descriptionPlaceholder", lang),
+                          text: $item.itemDescription, axis: .vertical)
+                    .lineLimit(3, reservesSpace: false)
+                Button(role: .destructive) {
+                    onDelete()
+                } label: {
+                    Image(systemName: "trash")
+                }
+                .buttonStyle(.borderless)
+                .foregroundStyle(.red)
+                .accessibilityLabel(L("common.delete", lang))
+                .help(L("common.delete", lang))
+            }
 
             Picker(L("item.kind", lang), selection: $item.kind) {
                 ForEach(CheckKind.selectableCases) { kind in

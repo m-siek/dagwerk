@@ -413,6 +413,112 @@ struct ChecklistsTests {
         #expect(session.unauthorizedReason == .noPasswordSet)
     }
 
+    @Test func pdfOrderExtractorMatchesRosenkrantzSampleByArticleNumber() throws {
+        let context = makeContext()
+        let vendor = Vendor(context: context)
+        vendor.id = UUID()
+        vendor.companyName = "Rosenkrantz"
+        vendor.createdAt = Date()
+        vendor.isActive = true
+
+        // Three of the products from the sample PDF.
+        let p1 = Product(context: context)
+        p1.id = UUID()
+        p1.articleNumber = "10523"
+        p1.designation = "Haferflocken fein Bioland 25 kg"
+        p1.vendor = vendor
+
+        let p14 = Product(context: context)
+        p14.id = UUID()
+        p14.articleNumber = "10321"
+        p14.designation = "Couscous braun Bio 20 kg"
+        p14.vendor = vendor
+
+        let p44 = Product(context: context)
+        p44.id = UUID()
+        p44.articleNumber = "15080"
+        p44.designation = "Sonnenblumenöl High Oleic gedämpft Bio 10 l"
+        p44.vendor = vendor
+
+        // Verbatim slice from the user's sample PDF text.
+        let pdfText = """
+        Beschreibung Menge ME Preis MwSt Gesamt EUR
+        1 Haferflocken fein Bioland 25 kg 75,000 kg 1,57 7,00 117,75
+        Artikelnr.: 10523
+        14 Couscous braun Bio 20 kg 20,000 kg 2,30 7,00 46,00
+        Artikelnr.: 10321
+        44 Sonnenblumenöl High Oleic gedämpft Bio 10 l 10,000 Liter 2,79 7,00 27,90
+        Artikelnr.: 15080
+        """
+
+        let candidates = PDFOrderExtractor.extractFromText(pdfText, vendor: vendor)
+        // 3 product lines + 1 column-header line. Filter to the matched ones.
+        let matched = candidates.filter { $0.matchedProductID != nil }
+        #expect(matched.count == 3)
+
+        let byArticle = Dictionary(uniqueKeysWithValues: matched.map { line -> (String, PDFOrderExtractor.CandidateLine) in
+            let product = try? context.existingObject(with: line.matchedProductID!) as? Product
+            return (product?.articleNumber ?? "", line)
+        })
+
+        #expect(byArticle["10523"]?.matchConfidence == .articleNumber)
+        #expect(byArticle["10523"]?.amount == 75)
+
+        #expect(byArticle["10321"]?.matchConfidence == .articleNumber)
+        #expect(byArticle["10321"]?.amount == 20)
+
+        #expect(byArticle["15080"]?.matchConfidence == .articleNumber)
+        #expect(byArticle["15080"]?.amount == 10)
+    }
+
+    @Test func pdfOrderExtractorSkipsLeadingRowIndex() {
+        let context = makeContext()
+        let vendor = Vendor(context: context)
+        vendor.id = UUID()
+        vendor.companyName = "X"
+        vendor.createdAt = Date()
+        let product = Product(context: context)
+        product.id = UUID()
+        product.articleNumber = "10523"
+        product.designation = "Haferflocken fein Bioland 25 kg"
+        product.vendor = vendor
+
+        // Row index 1 must NOT be picked up as quantity; "75,000 kg" should.
+        let text = """
+        1 Haferflocken fein Bioland 25 kg 75,000 kg 1,57 7,00 117,75
+        Artikelnr.: 10523
+        """
+        let lines = PDFOrderExtractor.extractFromText(text, vendor: vendor)
+        let line = lines.first { $0.matchedProductID != nil }
+        #expect(line?.amount == 75)
+    }
+
+    @Test func pdfOrderExtractorWholeWordArticleNumberOnly() {
+        // Article number "1052" should not match a line that contains "10523"
+        // (avoid confusing two products whose numbers share a prefix).
+        let context = makeContext()
+        let vendor = Vendor(context: context)
+        vendor.id = UUID()
+        vendor.companyName = "X"
+        vendor.createdAt = Date()
+        let p1 = Product(context: context)
+        p1.id = UUID()
+        p1.articleNumber = "1052"
+        p1.designation = "Some product"
+        p1.vendor = vendor
+        let p2 = Product(context: context)
+        p2.id = UUID()
+        p2.articleNumber = "10523"
+        p2.designation = "Haferflocken"
+        p2.vendor = vendor
+
+        let text = "1 Haferflocken 75,000 kg\nArtikelnr.: 10523"
+        let lines = PDFOrderExtractor.extractFromText(text, vendor: vendor)
+        let matched = lines.first { $0.matchedProductID != nil }
+        let resolved = try? context.existingObject(with: matched!.matchedProductID!) as? Product
+        #expect(resolved?.articleNumber == "10523")
+    }
+
     @Test func vendorImportUpsertsByExternalNumber() throws {
         let context = makeContext()
         let firstCSV = """

@@ -1,0 +1,298 @@
+//
+//  PDFOrderExtractor.swift
+//  Checklists
+//
+
+import Foundation
+import CoreData
+import PDFKit
+
+/// Pulls plain text out of a vendor's order-confirmation PDF and maps each
+/// candidate line to the strongest-matching `Product` from the vendor's
+/// catalog. The result feeds an interactive review UI; nothing is persisted
+/// here.
+@MainActor
+enum PDFOrderExtractor {
+
+    /// Strength of the auto-match. Higher value = higher confidence.
+    enum Confidence: Int, Comparable {
+        case none = 0
+        case designation
+        case mfgArticleNumber
+        case articleNumber
+        case ean
+
+        static func < (lhs: Confidence, rhs: Confidence) -> Bool {
+            lhs.rawValue < rhs.rawValue
+        }
+    }
+
+    struct CandidateLine: Identifiable, Equatable {
+        let id: UUID
+        var rawText: String
+        var matchedProductID: NSManagedObjectID?
+        var matchConfidence: Confidence
+        var amount: Double
+
+        init(rawText: String,
+             matchedProductID: NSManagedObjectID? = nil,
+             matchConfidence: Confidence = .none,
+             amount: Double = 1) {
+            self.id = UUID()
+            self.rawText = rawText
+            self.matchedProductID = matchedProductID
+            self.matchConfidence = matchConfidence
+            self.amount = amount
+        }
+    }
+
+    /// Returns nil if the PDF has no extractable text (image-only / scanned).
+    /// Returns an empty array if the PDF has text but nothing that looks like
+    /// an order line.
+    ///
+    /// When `PDFDocument.string` returns nothing (image-only PDF), falls back
+    /// to on-device Vision OCR via `PDFOCRFallback`.
+    static func extract(_ url: URL,
+                        vendor: Vendor,
+                        in context: NSManagedObjectContext) async -> [CandidateLine]? {
+        guard let document = PDFDocument(url: url) else { return nil }
+        var raw = document.string ?? ""
+        if raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            // Image-only / scanned PDF — try OCR.
+            guard let ocrText = await PDFOCRFallback.recognize(document: document) else {
+                return nil
+            }
+            raw = ocrText
+        }
+        return extractFromText(raw, vendor: vendor)
+    }
+
+    /// Pure-text variant — useful for unit tests and for the OCR pipeline.
+    static func extractFromText(_ raw: String,
+                                vendor: Vendor) -> [CandidateLine] {
+        let logicalLines = mergeContinuationLines(
+            raw
+                .split(whereSeparator: { $0.isNewline })
+                .map { $0.trimmingCharacters(in: .whitespaces) }
+        )
+            .filter { isPlausibleOrderLine($0.merged) }
+
+        let products: [Product] = (vendor.products as? Set<Product>).map { set in
+            Array(set.filter {
+                !($0.designation ?? "").isEmpty || !($0.articleNumber ?? "").isEmpty
+            })
+        } ?? []
+
+        return logicalLines.map { logical in
+            let (productID, confidence) = bestMatch(for: logical.merged,
+                                                    in: products)
+            let amount = extractAmount(from: logical.head)
+            return CandidateLine(
+                rawText: logical.display,
+                matchedProductID: productID,
+                matchConfidence: confidence,
+                amount: amount
+            )
+        }
+    }
+
+    // MARK: - Continuation-line merging
+
+    private struct LogicalLine {
+        /// First physical line (the one with the description + index +
+        /// usually the quantity columns). Used for amount extraction.
+        let head: String
+        /// Full merged text — used for matching (article number on the
+        /// continuation line is now visible to the matcher).
+        let merged: String
+        /// User-visible string. Same as `merged` but with newline
+        /// separators between the merged pieces so the review UI can keep
+        /// it readable.
+        let display: String
+    }
+
+    /// Groups physical lines into logical product-block lines. A line is a
+    /// continuation of the previous one when it starts with "Artikelnr",
+    /// "Art-Nr", "Art.-Nr", or similar — i.e. the metadata for the
+    /// preceding description row.
+    private static func mergeContinuationLines(_ physical: [String]) -> [LogicalLine] {
+        var result: [LogicalLine] = []
+        for line in physical {
+            guard !line.isEmpty else { continue }
+            if isContinuation(line), let previous = result.popLast() {
+                result.append(LogicalLine(
+                    head: previous.head,
+                    merged: previous.merged + " " + line,
+                    display: previous.display + "\n" + line
+                ))
+            } else {
+                result.append(LogicalLine(head: line, merged: line, display: line))
+            }
+        }
+        return result
+    }
+
+    /// True if this line is metadata that belongs to the preceding line —
+    /// e.g. "Artikelnr.: 10523".
+    private static func isContinuation(_ line: String) -> Bool {
+        let lower = line.lowercased()
+        let needles = ["artikelnr", "art-nr", "art.-nr", "art.nr", "sku:", "ean:"]
+        return needles.contains { lower.hasPrefix($0) }
+    }
+
+    // MARK: - Filtering
+
+    /// Heuristic: drop empty / very short lines and obvious headers.
+    private static func isPlausibleOrderLine(_ line: String) -> Bool {
+        guard line.count > 3 else { return false }
+        // Lines that are entirely uppercase letters + spaces are usually
+        // section headers.
+        let alphaOnly = line.unicodeScalars.allSatisfy {
+            CharacterSet.letters.contains($0) || $0 == " " || $0 == "-"
+        }
+        if alphaOnly && line == line.uppercased() && line.count > 6 {
+            return false
+        }
+        return true
+    }
+
+    // MARK: - Matching
+
+    private static func bestMatch(for line: String,
+                                  in products: [Product])
+    -> (NSManagedObjectID?, Confidence) {
+        let lowerLine = line.lowercased()
+        var best: (Product, Confidence)? = nil
+
+        for product in products {
+            let confidence = matchConfidence(line: line,
+                                             lowerLine: lowerLine,
+                                             product: product)
+            guard confidence != .none else { continue }
+            if best == nil || confidence > best!.1 {
+                best = (product, confidence)
+            }
+        }
+        return (best?.0.objectID, best?.1 ?? .none)
+    }
+
+    private static func matchConfidence(line: String,
+                                        lowerLine: String,
+                                        product: Product) -> Confidence {
+        if let ean = product.ean,
+           ean.count >= 8,
+           line.contains(ean) {
+            return .ean
+        }
+        if let nr = product.articleNumber,
+           !nr.isEmpty,
+           wholeWordContains(line, needle: nr) {
+            return .articleNumber
+        }
+        if let mfgNr = product.manufacturerArticleNumber,
+           !mfgNr.isEmpty,
+           wholeWordContains(line, needle: mfgNr) {
+            return .mfgArticleNumber
+        }
+        if let designation = product.designation,
+           !designation.isEmpty {
+            // Tokenize and require all tokens > 3 chars to appear in the
+            // line (case-insensitive). Stops "Tomate" from matching
+            // "Tomatensaft" rows when "Tomatensaft" is also a product, but
+            // "Tomatensaft" matches a "Tomatensaft 0,5l" line.
+            let tokens = designation
+                .lowercased()
+                .split(whereSeparator: { !$0.isLetter && !$0.isNumber })
+                .filter { $0.count > 3 }
+            guard !tokens.isEmpty else { return .none }
+            if tokens.allSatisfy({ lowerLine.contains($0) }) {
+                return .designation
+            }
+        }
+        return .none
+    }
+
+    /// Substring match that requires the needle to be a stand-alone token
+    /// (bordered by non-alphanumerics) — keeps "10523" from matching inside
+    /// "1052301".
+    private static func wholeWordContains(_ haystack: String,
+                                          needle: String) -> Bool {
+        let pattern = "(?<![0-9A-Za-z])" + NSRegularExpression.escapedPattern(for: needle) + "(?![0-9A-Za-z])"
+        guard let regex = try? NSRegularExpression(pattern: pattern) else {
+            return haystack.contains(needle)
+        }
+        let range = NSRange(haystack.startIndex..., in: haystack)
+        return regex.firstMatch(in: haystack, range: range) != nil
+    }
+
+    // MARK: - Amount heuristic
+
+    /// Looks for a quantity in the head line. Strategy:
+    ///   1. First "<number> <unit>" pair (kg, g, l, Liter, Stk, Stück,
+    ///      Karton, Pkg, ml). Highest signal — that IS the quantity.
+    ///   2. Fallback: walk numeric tokens, skipping the leading row index,
+    ///      EAN/SKU-length numbers, and 1900..2100 years.
+    ///   3. Final fallback: 1 (the most common "1 Karton" case).
+    private static func extractAmount(from line: String) -> Double {
+        if let qty = extractQuantityWithUnit(from: line) {
+            return qty
+        }
+
+        let pattern = "[0-9]+([\\.,][0-9]+)?"
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return 1 }
+        let range = NSRange(line.startIndex..., in: line)
+        let matches = regex.matches(in: line, range: range)
+
+        for (index, match) in matches.enumerated() {
+            guard let r = Range(match.range, in: line) else { continue }
+            let token = String(line[r])
+            // Skip the very first numeric token if it sits at the very
+            // start of the line — that's almost always a row index in PDF
+            // tables ("1 Haferflocken …").
+            if index == 0, match.range.location <= 1 {
+                continue
+            }
+            // Skip very long numerics — likely EAN / SKU / phone / IBAN.
+            if token.replacingOccurrences(of: ",", with: "")
+                .replacingOccurrences(of: ".", with: "")
+                .count >= 7 {
+                continue
+            }
+            // Skip 4-digit numbers that look like years (1900..2100).
+            if token.count == 4, let v = Int(token), v >= 1900, v <= 2100 {
+                continue
+            }
+            let value = ProductImporter.parseDecimal(token)
+            if value > 0 { return value }
+        }
+        return 1
+    }
+
+    /// Looks for the LAST `<number> <unit>` pair on the line. In a tabular
+    /// PDF row like
+    ///     "1 Haferflocken fein Bioland 25 kg 75,000 kg 1,57 7,00 117,75"
+    /// the package size ("25 kg") sits inside the description and the
+    /// order quantity ("75,000 kg") sits in the rightmost data column —
+    /// always after the description. Picking the last match dodges the
+    /// description's embedded number reliably.
+    ///
+    /// Recognises common German units used in order PDFs.
+    private static func extractQuantityWithUnit(from line: String) -> Double? {
+        let units = ["kg", "g", "Stk", "Stück", "St\u{00fc}ck", "Stk.",
+                     "Karton", "Pkg", "Paket",
+                     "Liter", "ml", "l"]
+        let unitAlt = units.map { NSRegularExpression.escapedPattern(for: $0) }.joined(separator: "|")
+        let pattern = "([0-9]+(?:[\\.,][0-9]+)?)\\s*(?:\(unitAlt))(?:[^A-Za-z\u{00c0}-\u{017f}]|$)"
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return nil }
+        let range = NSRange(line.startIndex..., in: line)
+        let matches = regex.matches(in: line, range: range)
+        guard let match = matches.last,
+              match.numberOfRanges >= 2,
+              let numRange = Range(match.range(at: 1), in: line) else {
+            return nil
+        }
+        let token = String(line[numRange])
+        let value = ProductImporter.parseDecimal(token)
+        return value > 0 ? value : nil
+    }
+}

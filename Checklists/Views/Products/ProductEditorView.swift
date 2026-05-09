@@ -80,7 +80,7 @@ struct ProductEditorView: View {
                        selection: $selectedVendor) {
                     Text(L("vendor.none", lang)).tag(Vendor?.none)
                     ForEach(vendors) { vendor in
-                        Text(vendor.companyName ?? "").tag(Vendor?.some(vendor))
+                        Text(vendor.displayLabel).tag(Vendor?.some(vendor))
                     }
                 }
                 TextField(L("product.lotCode", lang),       text: $lotCode)
@@ -175,7 +175,7 @@ struct ProductEditorView: View {
         product.depositCode               = depositCode.trimmingCharacters(in: .whitespacesAndNewlines)
         product.productGroup              = productGroup.trimmingCharacters(in: .whitespacesAndNewlines)
         product.vendor                    = selectedVendor
-        product.manufacturer              = selectedVendor?.companyName ?? ""
+        product.manufacturer              = selectedVendor?.displayLabel ?? ""
         product.lotCode                   = lotCode.trimmingCharacters(in: .whitespacesAndNewlines)
         product.carton                    = carton.trimmingCharacters(in: .whitespacesAndNewlines)
         product.updatedAt                 = Date()

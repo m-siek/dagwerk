@@ -16,6 +16,8 @@ struct ProductListView: View {
     @State private var editingProduct: Product?
     @State private var showingNew = false
     @State private var showingImport = false
+    @State private var showingCreateOrder = false
+    @State private var showingImportPDF = false
     @State private var search: String = ""
 
     init(vendor: Vendor? = nil) {
@@ -65,6 +67,7 @@ struct ProductListView: View {
                 } label: {
                     Label(L("products.new", lang), systemImage: "plus")
                 }
+                .help(L("products.new", lang))
             }
             if vendor == nil {
                 ToolbarItem(placement: .secondaryAction) {
@@ -73,6 +76,27 @@ struct ProductListView: View {
                     } label: {
                         Label(L("products.import", lang), systemImage: "square.and.arrow.down")
                     }
+                    .help(L("products.import", lang))
+                }
+            } else if let vendor {
+                ToolbarItem(placement: .secondaryAction) {
+                    Button {
+                        showingCreateOrder = true
+                    } label: {
+                        Label(L("orders.create", lang), systemImage: "cart.badge.plus")
+                    }
+                    .disabled(!vendor.isActive)
+                    .help(L("orders.create", lang))
+                }
+                ToolbarItem(placement: .secondaryAction) {
+                    Button {
+                        showingImportPDF = true
+                    } label: {
+                        Label(L("orders.import.pdf", lang),
+                              systemImage: "doc.badge.arrow.up.fill")
+                    }
+                    .disabled(!vendor.isActive)
+                    .help(L("orders.import.pdf", lang))
                 }
             }
         }
@@ -87,11 +111,27 @@ struct ProductListView: View {
         .sheet(isPresented: $showingImport) {
             ProductImportSheet()
         }
+        .sheet(isPresented: $showingCreateOrder) {
+            if let vendor {
+                CreateOrderSheet(vendor: vendor) { _ in
+                    showingCreateOrder = false
+                }
+                .environmentObject(lang)
+            }
+        }
+        .sheet(isPresented: $showingImportPDF) {
+            if let vendor {
+                ImportOrderFromPDFSheet(vendor: vendor) { _ in
+                    showingImportPDF = false
+                }
+                .environmentObject(lang)
+            }
+        }
     }
 
     private var navigationTitle: String {
-        if let name = vendor?.companyName, !name.isEmpty {
-            return name
+        if let label = vendor?.displayLabel, !label.isEmpty {
+            return label
         }
         return L("products.title", lang)
     }

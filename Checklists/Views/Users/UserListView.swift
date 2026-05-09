@@ -53,6 +53,7 @@ struct UserListView: View {
                 } label: {
                     Label(L("users.new", lang), systemImage: "plus")
                 }
+                .help(L("users.new", lang))
             }
         }
         .sheet(isPresented: $showingNew) {

@@ -40,7 +40,12 @@ struct ItemTemplateEditorView: View {
 
             Section(L("itemTemplates.fields", lang)) {
                 ForEach($draftFields) { $field in
-                    DraftFieldRow(field: $field)
+                    DraftFieldRow(field: $field) {
+                        let id = field.id
+                        if let index = draftFields.firstIndex(where: { $0.id == id }) {
+                            draftFields.remove(at: index)
+                        }
+                    }
                 }
                 .onMove(perform: moveFields)
                 .onDelete(perform: deleteFields)
@@ -172,11 +177,23 @@ private struct DraftField: Identifiable {
 private struct DraftFieldRow: View {
     @EnvironmentObject private var lang: LanguageManager
     @Binding var field: DraftField
+    var onDelete: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            TextField(L("itemTemplates.field.labelPlaceholder", lang),
-                      text: $field.label)
+            HStack {
+                TextField(L("itemTemplates.field.labelPlaceholder", lang),
+                          text: $field.label)
+                Button(role: .destructive) {
+                    onDelete()
+                } label: {
+                    Image(systemName: "trash")
+                }
+                .buttonStyle(.borderless)
+                .foregroundStyle(.red)
+                .accessibilityLabel(L("common.delete", lang))
+                .help(L("common.delete", lang))
+            }
 
             Picker(L("item.kind", lang), selection: $field.kind) {
                 ForEach(CheckKind.selectableCases) { kind in
