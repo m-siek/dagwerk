@@ -2947,6 +2947,23 @@
         }
       }
     },
+    "sidebar.stock" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lager"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stock"
+          }
+        }
+      }
+    },
     "sidebar.templates" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2994,6 +3011,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vendors"
+          }
+        }
+      }
+    },
+    "stock.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lager"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stock"
           }
         }
       }

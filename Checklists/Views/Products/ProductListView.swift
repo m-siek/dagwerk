@@ -11,6 +11,7 @@ struct ProductListView: View {
     @EnvironmentObject private var lang: LanguageManager
 
     let vendor: Vendor?
+    let inStockOnly: Bool
     @FetchRequest private var products: FetchedResults<Product>
 
     @State private var editingProduct: Product?
@@ -20,9 +21,18 @@ struct ProductListView: View {
     @State private var showingImportPDF = false
     @State private var search: String = ""
 
-    init(vendor: Vendor? = nil) {
+    init(vendor: Vendor? = nil, inStockOnly: Bool = false) {
         self.vendor = vendor
-        let predicate = vendor.map { NSPredicate(format: "vendor == %@", $0) }
+        self.inStockOnly = inStockOnly
+
+        var preds: [NSPredicate] = []
+        if let vendor { preds.append(NSPredicate(format: "vendor == %@", vendor)) }
+        if inStockOnly { preds.append(NSPredicate(format: "orderLines.@count > 0")) }
+        let predicate: NSPredicate? = preds.isEmpty
+            ? nil
+            : (preds.count == 1 ? preds[0]
+                                : NSCompoundPredicate(andPredicateWithSubpredicates: preds))
+
         _products = FetchRequest(
             sortDescriptors: [
                 NSSortDescriptor(keyPath: \Product.designation, ascending: true),
@@ -61,42 +71,44 @@ struct ProductListView: View {
         }
         .navigationTitle(navigationTitle)
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button {
-                    showingNew = true
-                } label: {
-                    Label(L("products.new", lang), systemImage: "plus")
-                }
-                .help(L("products.new", lang))
-            }
-            if vendor == nil {
-                ToolbarItem(placement: .secondaryAction) {
+            if !inStockOnly {
+                ToolbarItem(placement: .primaryAction) {
                     Button {
-                        showingImport = true
+                        showingNew = true
                     } label: {
-                        Label(L("products.import", lang), systemImage: "square.and.arrow.down")
+                        Label(L("products.new", lang), systemImage: "plus")
                     }
-                    .help(L("products.import", lang))
+                    .help(L("products.new", lang))
                 }
-            } else if let vendor {
-                ToolbarItem(placement: .secondaryAction) {
-                    Button {
-                        showingCreateOrder = true
-                    } label: {
-                        Label(L("orders.create", lang), systemImage: "cart.badge.plus")
+                if vendor == nil {
+                    ToolbarItem(placement: .secondaryAction) {
+                        Button {
+                            showingImport = true
+                        } label: {
+                            Label(L("products.import", lang), systemImage: "square.and.arrow.down")
+                        }
+                        .help(L("products.import", lang))
                     }
-                    .disabled(!vendor.isActive)
-                    .help(L("orders.create", lang))
-                }
-                ToolbarItem(placement: .secondaryAction) {
-                    Button {
-                        showingImportPDF = true
-                    } label: {
-                        Label(L("orders.import.pdf", lang),
-                              systemImage: "doc.badge.arrow.up.fill")
+                } else if let vendor {
+                    ToolbarItem(placement: .secondaryAction) {
+                        Button {
+                            showingCreateOrder = true
+                        } label: {
+                            Label(L("orders.create", lang), systemImage: "cart.badge.plus")
+                        }
+                        .disabled(!vendor.isActive)
+                        .help(L("orders.create", lang))
                     }
-                    .disabled(!vendor.isActive)
-                    .help(L("orders.import.pdf", lang))
+                    ToolbarItem(placement: .secondaryAction) {
+                        Button {
+                            showingImportPDF = true
+                        } label: {
+                            Label(L("orders.import.pdf", lang),
+                                  systemImage: "doc.badge.arrow.up.fill")
+                        }
+                        .disabled(!vendor.isActive)
+                        .help(L("orders.import.pdf", lang))
+                    }
                 }
             }
         }
@@ -133,17 +145,18 @@ struct ProductListView: View {
         if let label = vendor?.displayLabel, !label.isEmpty {
             return label
         }
-        return L("products.title", lang)
+        return inStockOnly ? L("stock.title", lang) : L("products.title", lang)
     }
 
     private var filtered: [Product] {
-        let trimmed = search.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let trimmed = search.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return Array(products) }
+        let opts: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
         return products.filter { p in
-            (p.articleNumber ?? "").lowercased().contains(trimmed)
-                || (p.designation ?? "").lowercased().contains(trimmed)
-                || (p.ean ?? "").lowercased().contains(trimmed)
-                || (p.manufacturer ?? "").lowercased().contains(trimmed)
+            (p.articleNumber ?? "").range(of: trimmed, options: opts) != nil
+                || (p.designation ?? "").range(of: trimmed, options: opts) != nil
+                || (p.ean ?? "").range(of: trimmed, options: opts) != nil
+                || (p.manufacturer ?? "").range(of: trimmed, options: opts) != nil
         }
     }
 

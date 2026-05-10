@@ -165,11 +165,12 @@ struct CreateOrderSheet: View {
     }
 
     private func matchesSearch(_ draft: DraftLine) -> Bool {
-        let trimmed = search.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let trimmed = search.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return true }
-        return draft.designation.lowercased().contains(trimmed)
-            || draft.articleNumber.lowercased().contains(trimmed)
-            || draft.ean.lowercased().contains(trimmed)
+        let opts: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
+        return draft.designation.range(of: trimmed, options: opts) != nil
+            || draft.articleNumber.range(of: trimmed, options: opts) != nil
+            || draft.ean.range(of: trimmed, options: opts) != nil
     }
 
     private var canConfirm: Bool {

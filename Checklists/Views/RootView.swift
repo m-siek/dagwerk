@@ -7,7 +7,7 @@ import SwiftUI
 import CoreData
 
 enum SidebarSection: Hashable, Identifiable, CaseIterable {
-    case users, templates, itemTemplates, vendors, products, orders, checklists, history, settings
+    case users, templates, itemTemplates, vendors, products, orders, stock, checklists, history, settings
     var id: Self { self }
 
     var titleKey: String {
@@ -18,6 +18,7 @@ enum SidebarSection: Hashable, Identifiable, CaseIterable {
         case .vendors:       "sidebar.vendors"
         case .products:      "sidebar.products"
         case .orders:        "sidebar.orders"
+        case .stock:         "sidebar.stock"
         case .checklists:    "sidebar.checklists"
         case .history:       "sidebar.history"
         case .settings:      "sidebar.settings"
@@ -32,6 +33,7 @@ enum SidebarSection: Hashable, Identifiable, CaseIterable {
         case .vendors:       "building.2"
         case .products:      "shippingbox"
         case .orders:        "cart"
+        case .stock:         "archivebox"
         case .checklists:    "checklist"
         case .history:       "clock.arrow.circlepath"
         case .settings:      "gear"
@@ -39,11 +41,12 @@ enum SidebarSection: Hashable, Identifiable, CaseIterable {
     }
 }
 
-/// Sidebar selection. The Products node has a flat top-level entry plus
-/// per-vendor children, so a single `SidebarSection?` isn't enough.
+/// Sidebar selection. The Products and Stock nodes have a flat top-level
+/// entry plus per-vendor children, so a single `SidebarSection?` isn't enough.
 enum SidebarSelection: Hashable {
     case section(SidebarSection)
     case productsVendor(NSManagedObjectID)
+    case stockVendor(NSManagedObjectID)
 }
 
 struct RootView: View {
@@ -57,16 +60,41 @@ struct RootView: View {
         animation: .default)
     private var vendorsWithProducts: FetchedResults<Vendor>
 
+    @FetchRequest(
+        sortDescriptors: [
+            NSSortDescriptor(key: "vendor.companyName", ascending: true),
+            NSSortDescriptor(keyPath: \Product.designation, ascending: true)
+        ],
+        predicate: NSPredicate(format: "orderLines.@count > 0"),
+        animation: .default)
+    private var productsInStock: FetchedResults<Product>
+
+    private var vendorsWithStock: [Vendor] {
+        var seen = Set<NSManagedObjectID>()
+        var result: [Vendor] = []
+        for product in productsInStock {
+            guard let vendor = product.vendor else { continue }
+            if seen.insert(vendor.objectID).inserted {
+                result.append(vendor)
+            }
+        }
+        return result
+    }
+
     @State private var selection: SidebarSelection? = .section(.checklists)
     @State private var productsExpanded: Bool = false
+    @State private var stockExpanded: Bool = false
 
     var body: some View {
         NavigationSplitView {
             List(selection: $selection) {
                 ForEach(visibleSections) { section in
-                    if section == .products {
+                    switch section {
+                    case .products:
                         productsDisclosure
-                    } else {
+                    case .stock:
+                        stockDisclosure
+                    default:
                         Label(L(section.titleKey, lang),
                               systemImage: section.systemImage)
                             .tag(SidebarSelection.section(section))
@@ -119,6 +147,31 @@ struct RootView: View {
     }
 
     @ViewBuilder
+    private var stockDisclosure: some View {
+        DisclosureGroup(
+            isExpanded: $stockExpanded,
+            content: {
+                ForEach(vendorsWithStock, id: \.objectID) { vendor in
+                    Label {
+                        Text(vendor.displayLabel)
+                    } icon: {
+                        Image(systemName: "building.2.crop.circle")
+                    }
+                    .tag(SidebarSelection.stockVendor(vendor.objectID))
+                }
+            },
+            label: {
+                Label {
+                    Text(L(SidebarSection.stock.titleKey, lang))
+                } icon: {
+                    Image(systemName: SidebarSection.stock.systemImage)
+                }
+                .tag(SidebarSelection.section(.stock))
+            }
+        )
+    }
+
+    @ViewBuilder
     private var detailContent: some View {
         switch selection {
         case .section(let section):
@@ -129,6 +182,7 @@ struct RootView: View {
             case .vendors:       VendorListView()
             case .products:      ProductListView()
             case .orders:        OrderListView()
+            case .stock:         ProductListView(inStockOnly: true)
             case .checklists:    ChecklistListView()
             case .history:       HistoryView()
             case .settings:      SettingsView()
@@ -140,6 +194,15 @@ struct RootView: View {
                 ContentUnavailableView(
                     L("placeholder.selectSection", lang),
                     systemImage: "shippingbox"
+                )
+            }
+        case .stockVendor(let id):
+            if let vendor = try? viewContext.existingObject(with: id) as? Vendor {
+                ProductListView(vendor: vendor, inStockOnly: true)
+            } else {
+                ContentUnavailableView(
+                    L("placeholder.selectSection", lang),
+                    systemImage: "archivebox"
                 )
             }
         case .none:

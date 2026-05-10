@@ -66,13 +66,14 @@ struct ProductPicker: View {
     }
 
     private var filtered: [Product] {
-        let trimmed = search.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let trimmed = search.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return Array(products) }
+        let opts: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
         return products.filter { p in
-            (p.designation ?? "").lowercased().contains(trimmed)
-                || (p.ean ?? "").lowercased().contains(trimmed)
-                || (p.articleNumber ?? "").lowercased().contains(trimmed)
-                || (p.manufacturerArticleNumber ?? "").lowercased().contains(trimmed)
+            (p.designation ?? "").range(of: trimmed, options: opts) != nil
+                || (p.ean ?? "").range(of: trimmed, options: opts) != nil
+                || (p.articleNumber ?? "").range(of: trimmed, options: opts) != nil
+                || (p.manufacturerArticleNumber ?? "").range(of: trimmed, options: opts) != nil
         }
     }
 }
