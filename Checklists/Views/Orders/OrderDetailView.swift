@@ -18,6 +18,7 @@ struct OrderDetailView: View {
     @State private var showingDeleteConfirm = false
     @State private var showingEdit = false
     @State private var showingMarkSentConfirm = false
+    @State private var showingPDFPreview = false
 
     var body: some View {
         Form {
@@ -121,6 +122,15 @@ struct OrderDetailView: View {
                 }
                 .help(L("orders.createChecklist", lang))
             }
+            ToolbarItem(placement: .secondaryAction) {
+                Button {
+                    showingPDFPreview = true
+                } label: {
+                    Label(L("orders.pdf.create", lang),
+                          systemImage: "printer")
+                }
+                .help(L("orders.pdf.create", lang))
+            }
             if isAdmin {
                 ToolbarItem(placement: .destructiveAction) {
                     Button(role: .destructive) {
@@ -138,6 +148,10 @@ struct OrderDetailView: View {
         }
         .sheet(isPresented: $showingEdit) {
             CreateOrderSheet(mode: .edit(order: order)) { _ in }
+                .environmentObject(lang)
+        }
+        .sheet(isPresented: $showingPDFPreview) {
+            OrderPDFPreviewSheet(order: order, signer: signerName)
                 .environmentObject(lang)
         }
         .confirmationDialog(L("orders.markSent.confirm", lang),
@@ -167,6 +181,13 @@ struct OrderDetailView: View {
 
     private var isAdmin: Bool {
         session.currentUser(in: viewContext)?.isAdmin ?? false
+    }
+
+    private var signerName: String {
+        let user = session.currentUser(in: viewContext)
+        let display = user?.displayName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if !display.isEmpty { return display }
+        return user?.fullName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
     }
 
     private var hasRefreshableLines: Bool {

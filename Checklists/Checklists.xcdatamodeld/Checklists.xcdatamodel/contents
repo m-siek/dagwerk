@@ -47,14 +47,16 @@
         <relationship name="product" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Product" inverseName="orderLines" inverseEntity="Product"/>
     </entity>
     <entity name="Vendor" representedClassName="Vendor" syncable="YES" codeGenerationType="class">
-        <attribute name="address" optional="YES" attributeType="String" defaultValueString=""/>
+        <attribute name="city" optional="YES" attributeType="String" defaultValueString=""/>
         <attribute name="companyName" optional="YES" attributeType="String" defaultValueString=""/>
         <attribute name="createdAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
         <attribute name="displayName" optional="YES" attributeType="String" defaultValueString=""/>
         <attribute name="externalNumber" optional="YES" attributeType="String"/>
         <attribute name="id" optional="YES" attributeType="UUID" usesScalarValueType="NO"/>
         <attribute name="isActive" optional="YES" attributeType="Boolean" defaultValueString="YES" usesScalarValueType="YES"/>
+        <attribute name="streetAddress" optional="YES" attributeType="String" defaultValueString="" renamingIdentifier="address"/>
         <attribute name="vendorSince" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="zipCode" optional="YES" attributeType="String" defaultValueString=""/>
         <relationship name="certificates" optional="YES" toMany="YES" deletionRule="Cascade" destinationEntity="VendorCertificate" inverseName="vendor" inverseEntity="VendorCertificate"/>
         <relationship name="checklists" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="Checklist" inverseName="vendor" inverseEntity="Checklist"/>
         <relationship name="emails" optional="YES" toMany="YES" deletionRule="Cascade" destinationEntity="VendorContactEmail" inverseName="vendor" inverseEntity="VendorContactEmail"/>

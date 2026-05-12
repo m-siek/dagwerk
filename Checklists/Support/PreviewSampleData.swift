@@ -25,7 +25,9 @@ enum PreviewSampleData {
         let acme = Vendor(context: context)
         acme.id = UUID()
         acme.companyName = "ACME GmbH"
-        acme.address = "Hauptstraße 1, 10115 Berlin"
+        acme.streetAddress = "Hauptstraße 1"
+        acme.zipCode = "10115"
+        acme.city = "Berlin"
         acme.vendorSince = Calendar.current.date(byAdding: .year, value: -3, to: Date())
         acme.createdAt = Date()
 

@@ -22,7 +22,9 @@ struct VendorEditorView: View {
 
     @State private var companyName: String = ""
     @State private var displayName: String = ""
-    @State private var address: String = ""
+    @State private var streetAddress: String = ""
+    @State private var zipCode: String = ""
+    @State private var city: String = ""
     @State private var externalNumber: String = ""
     @State private var hasVendorSince: Bool = false
     @State private var vendorSince: Date = Date()
@@ -110,8 +112,16 @@ struct VendorEditorView: View {
                     }
                 }
             TextField(L("vendors.displayName", lang), text: $displayName)
-            TextField(L("vendors.address", lang), text: $address, axis: .vertical)
-                .lineLimit(3, reservesSpace: false)
+            TextField(L("vendors.streetAddress", lang), text: $streetAddress, axis: .vertical)
+                .lineLimit(2, reservesSpace: false)
+            HStack {
+                TextField(L("vendors.zipCode", lang), text: $zipCode)
+                    .frame(maxWidth: 120)
+                    #if os(iOS)
+                    .keyboardType(.numbersAndPunctuation)
+                    #endif
+                TextField(L("vendors.city", lang), text: $city)
+            }
             TextField(L("vendors.externalNumber", lang), text: $externalNumber)
                 .autocorrectionDisabled(true)
                 #if os(iOS)
@@ -266,7 +276,9 @@ struct VendorEditorView: View {
         companyName = vendor.companyName ?? ""
         displayName = vendor.displayName ?? ""
         if displayName.isEmpty { displayName = companyName }
-        address    = vendor.address ?? ""
+        streetAddress = vendor.streetAddress ?? ""
+        zipCode    = vendor.zipCode ?? ""
+        city       = vendor.city ?? ""
         externalNumber = vendor.externalNumber ?? ""
         isActive   = vendor.isActive
         if let since = vendor.vendorSince {
@@ -329,7 +341,9 @@ struct VendorEditorView: View {
         vendor.companyName = companyName.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedDisplay = displayName.trimmingCharacters(in: .whitespacesAndNewlines)
         vendor.displayName = trimmedDisplay.isEmpty ? nil : trimmedDisplay
-        vendor.address    = address.trimmingCharacters(in: .whitespacesAndNewlines)
+        vendor.streetAddress = streetAddress.trimmingCharacters(in: .whitespacesAndNewlines)
+        vendor.zipCode    = zipCode.trimmingCharacters(in: .whitespacesAndNewlines)
+        vendor.city       = city.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedExternal = externalNumber.trimmingCharacters(in: .whitespacesAndNewlines)
         vendor.externalNumber = trimmedExternal.isEmpty ? nil : trimmedExternal
         vendor.vendorSince = hasVendorSince ? vendorSince : nil

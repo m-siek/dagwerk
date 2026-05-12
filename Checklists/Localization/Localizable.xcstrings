@@ -16,6 +16,16 @@
     "#%@" : {
 
     },
+    "%@ %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ %2$@"
+          }
+        }
+      }
+    },
     "%@: %@" : {
       "localizations" : {
         "de" : {
@@ -1814,6 +1824,23 @@
         }
       }
     },
+    "orders.import.pdf.dropHint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDF hierher ziehen oder unten auswählen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drop a PDF here or pick one below"
+          }
+        }
+      }
+    },
     "orders.import.pdf.noMatch" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1844,23 +1871,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pick PDF"
-          }
-        }
-      }
-    },
-    "orders.import.pdf.dropHint" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "PDF hierher ziehen oder unten auswählen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Drop a PDF here or pick one below"
           }
         }
       }
@@ -2048,6 +2058,142 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mark this order as sent? It can no longer be edited afterward."
+          }
+        }
+      }
+    },
+    "orders.pdf.column.amount" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menge"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amount"
+          }
+        }
+      }
+    },
+    "orders.pdf.column.article" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Art.-Nr."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Article No."
+          }
+        }
+      }
+    },
+    "orders.pdf.column.designation" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bezeichnung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Designation"
+          }
+        }
+      }
+    },
+    "orders.pdf.create" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestell-PDF erstellen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create order PDF"
+          }
+        }
+      }
+    },
+    "orders.pdf.greeting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moin,\nwir möchten gerne die unten aufgelisteten Produkte bestellen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moin,\nwe would like to order the products listed below."
+          }
+        }
+      }
+    },
+    "orders.pdf.preview.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestellung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Order"
+          }
+        }
+      }
+    },
+    "orders.pdf.save" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDF speichern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save PDF"
+          }
+        }
+      }
+    },
+    "orders.pdf.signoff" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grüße aus Kiel,"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Greetings from Kiel,"
           }
         }
       }
@@ -2599,39 +2745,38 @@
         }
       }
     },
-    "vendors.products.import.pdf" : {
+    "products.import" : {
       "extractionState" : "manual",
       "localizations" : {
-        "de" : { "stringUnit" : { "state" : "translated", "value" : "Produkte aus PDF importieren" } },
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Import products from PDF" } }
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import"
+          }
+        }
       }
     },
-    "vendors.products.import.pdf.title" : {
+    "products.import.pdf.confirm" : {
       "extractionState" : "manual",
       "localizations" : {
-        "de" : { "stringUnit" : { "state" : "translated", "value" : "Produkte aus PDF – %@" } },
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Products from PDF – %@" } }
-      }
-    },
-    "vendors.products.import.pdf.summary" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : { "stringUnit" : { "state" : "translated", "value" : "%lld Produkte erkannt" } },
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "%lld products detected" } }
-      }
-    },
-    "products.import.pdf.willInsert" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : { "stringUnit" : { "state" : "translated", "value" : "Wird neu angelegt" } },
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Will be added" } }
-      }
-    },
-    "products.import.pdf.willUpdate" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : { "stringUnit" : { "state" : "translated", "value" : "Wird aktualisiert" } },
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Will update" } }
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import"
+          }
+        }
       }
     },
     "products.import.pdf.unreadable" : {
@@ -2651,26 +2796,36 @@
         }
       }
     },
-    "products.import.pdf.confirm" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : { "stringUnit" : { "state" : "translated", "value" : "Importieren" } },
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Import" } }
-      }
-    },
-    "products.import" : {
+    "products.import.pdf.willInsert" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Importieren"
+            "value" : "Wird neu angelegt"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Import"
+            "value" : "Will be added"
+          }
+        }
+      }
+    },
+    "products.import.pdf.willUpdate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird aktualisiert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Will update"
           }
         }
       }
@@ -3542,23 +3697,6 @@
         }
       }
     },
-    "vendors.address" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Adresse"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Address"
-          }
-        }
-      }
-    },
     "vendors.certificate.add" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3725,6 +3863,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Certificates"
+          }
+        }
+      }
+    },
+    "vendors.city" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ort"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "City"
           }
         }
       }
@@ -3967,6 +4122,57 @@
         }
       }
     },
+    "vendors.products.import.pdf" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Produkte aus PDF importieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import products from PDF"
+          }
+        }
+      }
+    },
+    "vendors.products.import.pdf.summary" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Produkte erkannt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld products detected"
+          }
+        }
+      }
+    },
+    "vendors.products.import.pdf.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Produkte aus PDF – %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Products from PDF – %@"
+          }
+        }
+      }
+    },
     "vendors.profile" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3980,6 +4186,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Profile"
+          }
+        }
+      }
+    },
+    "vendors.streetAddress" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Straße"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Street Address"
           }
         }
       }
@@ -4048,6 +4271,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Unknown"
+          }
+        }
+      }
+    },
+    "vendors.zipCode" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PLZ"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZIP code"
           }
         }
       }
