@@ -37,22 +37,30 @@
         <relationship name="vendor" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Vendor" inverseName="orders" inverseEntity="Vendor"/>
     </entity>
     <entity name="OrderLine" representedClassName="OrderLine" syncable="YES" codeGenerationType="class">
+        <attribute name="allergens" optional="YES" attributeType="String" defaultValueString=""/>
         <attribute name="amount" optional="YES" attributeType="Double" defaultValueString="0" usesScalarValueType="YES"/>
         <attribute name="articleNumber" optional="YES" attributeType="String" defaultValueString=""/>
+        <attribute name="bestBefore" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
         <attribute name="ean" optional="YES" attributeType="String" defaultValueString=""/>
         <attribute name="id" optional="YES" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="ingredients" optional="YES" attributeType="String" defaultValueString=""/>
+        <attribute name="lotCode" optional="YES" attributeType="String" defaultValueString=""/>
+        <attribute name="originCountry" optional="YES" attributeType="String" defaultValueString=""/>
+        <attribute name="plu" optional="YES" attributeType="String" defaultValueString=""/>
         <attribute name="productDesignation" optional="YES" attributeType="String" defaultValueString=""/>
         <attribute name="sortOrder" optional="YES" attributeType="Integer 16" defaultValueString="0" usesScalarValueType="YES"/>
         <relationship name="parentOrder" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Order" inverseName="lines" inverseEntity="Order"/>
         <relationship name="product" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Product" inverseName="orderLines" inverseEntity="Product"/>
     </entity>
     <entity name="Vendor" representedClassName="Vendor" syncable="YES" codeGenerationType="class">
+        <attribute name="bioCertificateNumber" optional="YES" attributeType="String" defaultValueString=""/>
         <attribute name="city" optional="YES" attributeType="String" defaultValueString=""/>
         <attribute name="companyName" optional="YES" attributeType="String" defaultValueString=""/>
         <attribute name="createdAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
         <attribute name="displayName" optional="YES" attributeType="String" defaultValueString=""/>
         <attribute name="externalNumber" optional="YES" attributeType="String"/>
         <attribute name="id" optional="YES" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="importProfile" optional="YES" attributeType="String" defaultValueString=""/>
         <attribute name="isActive" optional="YES" attributeType="Boolean" defaultValueString="YES" usesScalarValueType="YES"/>
         <attribute name="streetAddress" optional="YES" attributeType="String" defaultValueString="" renamingIdentifier="address"/>
         <attribute name="vendorSince" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
@@ -121,18 +129,23 @@
         <relationship name="template" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="ItemTemplate" inverseName="fields" inverseEntity="ItemTemplate"/>
     </entity>
     <entity name="Product" representedClassName="Product" syncable="YES" codeGenerationType="class">
+        <attribute name="allergens" optional="YES" attributeType="String" defaultValueString=""/>
         <attribute name="articleNumber" optional="YES" attributeType="String" defaultValueString=""/>
+        <attribute name="bestBefore" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
         <attribute name="carton" optional="YES" attributeType="String" defaultValueString=""/>
         <attribute name="createdAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
         <attribute name="depositCode" optional="YES" attributeType="String" defaultValueString=""/>
         <attribute name="designation" optional="YES" attributeType="String" defaultValueString=""/>
         <attribute name="ean" optional="YES" attributeType="String" defaultValueString=""/>
         <attribute name="id" optional="YES" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="ingredients" optional="YES" attributeType="String" defaultValueString=""/>
         <attribute name="listPrice" optional="YES" attributeType="Double" defaultValueString="0" usesScalarValueType="YES"/>
         <attribute name="lotCode" optional="YES" attributeType="String" defaultValueString=""/>
         <attribute name="manufacturer" optional="YES" attributeType="String" defaultValueString=""/>
         <attribute name="manufacturerArticleNumber" optional="YES" attributeType="String" defaultValueString=""/>
         <attribute name="measure" optional="YES" attributeType="String" defaultValueString=""/>
+        <attribute name="originCountry" optional="YES" attributeType="String" defaultValueString=""/>
+        <attribute name="plu" optional="YES" attributeType="String" defaultValueString=""/>
         <attribute name="productGroup" optional="YES" attributeType="String" defaultValueString=""/>
         <attribute name="purchasePrice" optional="YES" attributeType="Double" defaultValueString="0" usesScalarValueType="YES"/>
         <attribute name="salesPrice" optional="YES" attributeType="Double" defaultValueString="0" usesScalarValueType="YES"/>

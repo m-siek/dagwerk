@@ -10,6 +10,7 @@ struct ChecklistItemEditorView: View {
     @Environment(\.managedObjectContext) private var viewContext
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var lang: LanguageManager
+    @EnvironmentObject private var session: Session
 
     @ObservedObject var item: ChecklistItem
 
@@ -18,6 +19,7 @@ struct ChecklistItemEditorView: View {
     @State private var dateValue: Date = Date()
     @State private var commentValue: String = ""
     @State private var hasAnswer: Bool = false
+    @State private var showingDeleteConfirm = false
 
     @State private var compositeValues: [UUID: CompositeFieldValue] = [:]
     @State private var didHydrate: Bool = false
@@ -71,8 +73,45 @@ struct ChecklistItemEditorView: View {
                 Button(L("common.save", lang)) { save(kind: kind) }
                     .disabled(!canSave(kind: kind))
             }
+            if canDelete {
+                ToolbarItem(placement: .destructiveAction) {
+                    Button(role: .destructive) {
+                        showingDeleteConfirm = true
+                    } label: {
+                        Label(L("common.delete", lang), systemImage: "trash")
+                    }
+                    .help(L("common.delete", lang))
+                }
+            }
+        }
+        .confirmationDialog(L("checklists.item.delete.confirm", lang),
+                            isPresented: $showingDeleteConfirm,
+                            titleVisibility: .visible) {
+            Button(L("common.delete", lang), role: .destructive) {
+                deleteItem()
+            }
+            Button(L("common.cancel", lang), role: .cancel) {
+                showingDeleteConfirm = false
+            }
         }
         .onAppear { hydrate(kind: kind) }
+    }
+
+    private var canDelete: Bool {
+        guard session.currentUser(in: viewContext)?.isAdmin == true else { return false }
+        return !(item.checklist?.isDone ?? true)
+    }
+
+    private func deleteItem() {
+        let checklist = item.checklist
+        viewContext.delete(item)
+        checklist?.updatedAt = Date()
+        do {
+            try viewContext.save()
+            dismiss()
+        } catch {
+            viewContext.rollback()
+        }
     }
 
     @ViewBuilder

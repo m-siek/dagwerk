@@ -40,6 +40,12 @@ struct ProductEditorView: View {
     @State private var selectedVendor: Vendor?
     @State private var lotCode = ""
     @State private var carton = ""
+    @State private var plu = ""
+    @State private var ingredients = ""
+    @State private var allergens = ""
+    @State private var hasBestBefore = false
+    @State private var bestBefore = Date()
+    @State private var originCountry = ""
 
     @FocusState private var focusedField: Field?
     enum Field: Hashable { case articleNumber }
@@ -85,6 +91,25 @@ struct ProductEditorView: View {
                 }
                 TextField(L("product.lotCode", lang),       text: $lotCode)
                 TextField(L("product.carton", lang),        text: $carton)
+            }
+
+            Section(L("products.section.labelData", lang)) {
+                TextField(L("product.plu", lang), text: $plu)
+                TextField(L("product.ingredients", lang),
+                          text: $ingredients,
+                          axis: .vertical)
+                    .lineLimit(2...6)
+                TextField(L("product.allergens", lang),
+                          text: $allergens,
+                          axis: .vertical)
+                    .lineLimit(1...3)
+                Toggle(L("product.bestBefore.set", lang), isOn: $hasBestBefore)
+                if hasBestBefore {
+                    DatePicker(L("product.bestBefore", lang),
+                               selection: $bestBefore,
+                               displayedComponents: [.date])
+                }
+                TextField(L("product.originCountry", lang), text: $originCountry)
             }
         }
         .formStyle(.grouped)
@@ -150,6 +175,14 @@ struct ProductEditorView: View {
         selectedVendor = product.vendor
         lotCode       = product.lotCode ?? ""
         carton        = product.carton ?? ""
+        plu           = product.plu ?? ""
+        ingredients   = product.ingredients ?? ""
+        allergens     = product.allergens ?? ""
+        if let mhd = product.bestBefore {
+            bestBefore = mhd
+            hasBestBefore = true
+        }
+        originCountry = product.originCountry ?? ""
     }
 
     private func save() {
@@ -178,6 +211,11 @@ struct ProductEditorView: View {
         product.manufacturer              = selectedVendor?.displayLabel ?? ""
         product.lotCode                   = lotCode.trimmingCharacters(in: .whitespacesAndNewlines)
         product.carton                    = carton.trimmingCharacters(in: .whitespacesAndNewlines)
+        product.plu                       = plu.trimmingCharacters(in: .whitespacesAndNewlines)
+        product.ingredients               = ingredients.trimmingCharacters(in: .whitespacesAndNewlines)
+        product.allergens                 = allergens.trimmingCharacters(in: .whitespacesAndNewlines)
+        product.bestBefore                = hasBestBefore ? bestBefore : nil
+        product.originCountry             = originCountry.trimmingCharacters(in: .whitespacesAndNewlines)
         product.updatedAt                 = Date()
 
         do {

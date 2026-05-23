@@ -9,6 +9,7 @@ import CoreData
 struct ChecklistDetailView: View {
     @Environment(\.managedObjectContext) private var viewContext
     @EnvironmentObject private var lang: LanguageManager
+    @EnvironmentObject private var session: Session
 
     @ObservedObject var checklist: Checklist
 
@@ -18,11 +19,14 @@ struct ChecklistDetailView: View {
     @State private var draftTitle: String = ""
     @State private var draftNotes: String = ""
     @State private var didHydrateHeader = false
+    @State private var search: String = ""
+    @State private var hideCompleted: Bool = false
 
     var body: some View {
-        let items = sortedItems
-        let total = items.count
-        let resolved = items.filter { $0.resolvedAt != nil }.count
+        let allItems = sortedItems
+        let visibleItems = filteredItems(from: allItems)
+        let total = allItems.count
+        let resolved = allItems.filter { $0.resolvedAt != nil }.count
         let allResolved = total > 0 && resolved == total
 
         Form {
@@ -97,7 +101,7 @@ struct ChecklistDetailView: View {
             }
 
             Section {
-                ForEach(items) { item in
+                ForEach(visibleItems) { item in
                     Button {
                         if !checklist.isDone {
                             editingItem = item
@@ -108,7 +112,7 @@ struct ChecklistDetailView: View {
                     .buttonStyle(.plain)
                     .disabled(checklist.isDone)
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                        if !checklist.isDone {
+                        if !checklist.isDone, isAdmin {
                             Button(role: .destructive) {
                                 delete(item)
                             } label: {
@@ -130,11 +134,25 @@ struct ChecklistDetailView: View {
             }
         }
         .formStyle(.grouped)
+        .searchable(text: $search,
+                    prompt: Text(L("checklists.searchItems", lang)))
         .navigationTitle(checklist.title ?? "")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .toolbar {
+            ToolbarItem(placement: .secondaryAction) {
+                let key = hideCompleted
+                    ? "checklists.items.showCompleted"
+                    : "checklists.items.hideCompleted"
+                Button {
+                    hideCompleted.toggle()
+                } label: {
+                    Label(L(key, lang),
+                          systemImage: hideCompleted ? "eye" : "eye.slash")
+                }
+                .help(L(key, lang))
+            }
             if checklist.isDone {
                 ToolbarItem(placement: .primaryAction) {
                     Button(L("checklists.reopen", lang)) { reopen() }
@@ -205,9 +223,48 @@ struct ChecklistDetailView: View {
         }
     }
 
+    private var isAdmin: Bool {
+        session.currentUser(in: viewContext)?.isAdmin ?? false
+    }
+
     private var sortedItems: [ChecklistItem] {
         let set = (checklist.items as? Set<ChecklistItem>) ?? []
-        return set.sorted { $0.order < $1.order }
+        return set.sorted { lhs, rhs in
+            sortKey(for: lhs).localizedStandardCompare(sortKey(for: rhs)) == .orderedAscending
+        }
+    }
+
+    private func sortKey(for item: ChecklistItem) -> String {
+        if let designation = item.product?.designation,
+           !designation.trimmingCharacters(in: .whitespaces).isEmpty {
+            return designation
+        }
+        if let articleNumber = item.product?.articleNumber,
+           !articleNumber.trimmingCharacters(in: .whitespaces).isEmpty {
+            return articleNumber
+        }
+        return item.itemDescription ?? ""
+    }
+
+    private func filteredItems(from items: [ChecklistItem]) -> [ChecklistItem] {
+        var result = items
+        if hideCompleted {
+            result = result.filter { $0.resolvedAt == nil }
+        }
+        let trimmed = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return result }
+        let opts: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
+        return result.filter { item in
+            let fields: [String] = [
+                item.product?.designation ?? "",
+                item.product?.articleNumber ?? "",
+                item.product?.ean ?? "",
+                item.product?.manufacturerArticleNumber ?? "",
+                item.itemDescription ?? "",
+                item.comment ?? ""
+            ]
+            return fields.contains { $0.range(of: trimmed, options: opts) != nil }
+        }
     }
 
     private func markDone() {
@@ -247,8 +304,8 @@ struct ItemSummaryRow: View {
                 .foregroundStyle(item.resolvedAt != nil ? .green : .secondary)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(item.itemDescription ?? "")
-                        .font(.body)
+                    Text(titleText)
+                        .font(.body.bold())
                     if item.isAdHoc {
                         Text(L("checklists.adHoc.badge", lang))
                             .font(.caption2.bold())
@@ -258,7 +315,7 @@ struct ItemSummaryRow: View {
                     }
                 }
                 if let product = item.product {
-                    productLine(product)
+                    productMetaLine(product)
                 }
                 Text(answerSummary(kind: kind))
                     .font(.caption)
@@ -279,30 +336,37 @@ struct ItemSummaryRow: View {
         .contentShape(Rectangle())
     }
 
+    private var titleText: String {
+        if let designation = item.product?.designation,
+           !designation.trimmingCharacters(in: .whitespaces).isEmpty {
+            return designation
+        }
+        if let articleNumber = item.product?.articleNumber,
+           !articleNumber.trimmingCharacters(in: .whitespaces).isEmpty {
+            return articleNumber
+        }
+        return item.itemDescription ?? ""
+    }
+
     @ViewBuilder
-    private func productLine(_ product: Product) -> some View {
-        let designation = product.designation?.isEmpty == false
-            ? (product.designation ?? "")
-            : (product.articleNumber ?? "")
-        VStack(alignment: .leading, spacing: 1) {
-            Label(designation, systemImage: "shippingbox")
-                .labelStyle(.titleAndIcon)
-                .font(.caption.weight(.medium))
-                .foregroundStyle(.secondary)
+    private func productMetaLine(_ product: Product) -> some View {
+        let ean = product.ean ?? ""
+        let mfg = product.manufacturerArticleNumber ?? ""
+        if !ean.isEmpty || !mfg.isEmpty {
             HStack(spacing: 10) {
-                if let ean = product.ean, !ean.isEmpty {
+                if !ean.isEmpty {
                     Text(ean)
                         .font(.caption2.monospacedDigit())
                         .foregroundStyle(.tertiary)
                 }
-                if let mfg = product.manufacturerArticleNumber, !mfg.isEmpty {
+                if !mfg.isEmpty {
                     Text(mfg)
                         .font(.caption2.monospacedDigit())
                         .foregroundStyle(.tertiary)
                 }
             }
+            .padding(.top, 1)
         }
-        .padding(.top, 1)
     }
 
     private func answerSummary(kind: CheckKind) -> String {

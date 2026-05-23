@@ -26,6 +26,7 @@ struct VendorEditorView: View {
     @State private var zipCode: String = ""
     @State private var city: String = ""
     @State private var externalNumber: String = ""
+    @State private var bioCertificateNumber: String = ""
     @State private var hasVendorSince: Bool = false
     @State private var vendorSince: Date = Date()
     @State private var isActive: Bool = true
@@ -37,6 +38,8 @@ struct VendorEditorView: View {
     @State private var previewCertificate: VendorCertificate?
     @State private var showingDeleteConfirm = false
     @State private var showingImportProductsPDF = false
+    @State private var showingImportProductsCSV = false
+    @State private var importProfile: String = ""
     @FocusState private var focusedEmailID: UUID?
 
     init(mode: Mode) {
@@ -127,6 +130,19 @@ struct VendorEditorView: View {
                 #if os(iOS)
                 .textInputAutocapitalization(.never)
                 #endif
+            TextField(L("vendors.bioCertificateNumber", lang), text: $bioCertificateNumber)
+                .autocorrectionDisabled(true)
+                #if os(iOS)
+                .textInputAutocapitalization(.never)
+                #endif
+            Picker(L("vendors.importProfile", lang), selection: $importProfile) {
+                Text(L("vendors.importProfile.none", lang)).tag("")
+                ForEach(VendorCSVImporterRegistry.all.map { $0.profileID }, id: \.self) { id in
+                    if let display = VendorCSVImporterRegistry.importer(forProfile: id)?.displayName {
+                        Text(display).tag(id)
+                    }
+                }
+            }
             Toggle(L("vendors.vendorSince.set", lang), isOn: $hasVendorSince)
             if hasVendorSince {
                 DatePicker(L("vendors.vendorSince", lang),
@@ -166,11 +182,31 @@ struct VendorEditorView: View {
                       systemImage: "doc.badge.arrow.up.fill")
             }
             .help(L("vendors.products.import.pdf", lang))
+
+            Button {
+                showingImportProductsCSV = true
+            } label: {
+                Label(L("vendors.products.import.csv", lang),
+                      systemImage: "tablecells.badge.ellipsis")
+            }
+            .disabled(VendorCSVImporterRegistry.importer(forProfile: importProfile) == nil)
+            .help(L("vendors.products.import.csv", lang))
+        } footer: {
+            if VendorCSVImporterRegistry.importer(forProfile: importProfile) == nil {
+                Text(L("vendors.products.import.csv.requiresProfile", lang))
+            }
         }
         .sheet(isPresented: $showingImportProductsPDF) {
             if let id = vendorID,
                let live = try? viewContext.existingObject(with: id) as? Vendor {
                 ImportProductsFromPDFSheet(vendor: live)
+                    .environmentObject(lang)
+            }
+        }
+        .sheet(isPresented: $showingImportProductsCSV) {
+            if let id = vendorID,
+               let live = try? viewContext.existingObject(with: id) as? Vendor {
+                ImportProductsFromCSVSheet(vendor: live, profile: importProfile)
                     .environmentObject(lang)
             }
         }
@@ -280,6 +316,8 @@ struct VendorEditorView: View {
         zipCode    = vendor.zipCode ?? ""
         city       = vendor.city ?? ""
         externalNumber = vendor.externalNumber ?? ""
+        bioCertificateNumber = vendor.bioCertificateNumber ?? ""
+        importProfile = vendor.importProfile ?? ""
         isActive   = vendor.isActive
         if let since = vendor.vendorSince {
             vendorSince = since
@@ -346,6 +384,8 @@ struct VendorEditorView: View {
         vendor.city       = city.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedExternal = externalNumber.trimmingCharacters(in: .whitespacesAndNewlines)
         vendor.externalNumber = trimmedExternal.isEmpty ? nil : trimmedExternal
+        vendor.bioCertificateNumber = bioCertificateNumber.trimmingCharacters(in: .whitespacesAndNewlines)
+        vendor.importProfile = importProfile.trimmingCharacters(in: .whitespacesAndNewlines)
         vendor.vendorSince = hasVendorSince ? vendorSince : nil
         vendor.isActive    = isActive
 

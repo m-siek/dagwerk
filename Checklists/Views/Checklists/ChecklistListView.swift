@@ -20,6 +20,7 @@ struct ChecklistListView: View {
 
     @State private var selection: Checklist?
     @State private var showingNew = false
+    @State private var pendingDelete: IndexSet?
 
     var body: some View {
         Group {
@@ -33,7 +34,7 @@ struct ChecklistListView: View {
                             ChecklistRow(checklist: checklist)
                         }
                     }
-                    .onDelete(perform: delete)
+                    .onDelete { offsets in pendingDelete = offsets }
                 }
             }
         }
@@ -56,9 +57,22 @@ struct ChecklistListView: View {
                 NewChecklistSheet()
             }
         }
+        .confirmationDialog(L("checklists.delete.confirm", lang),
+                            isPresented: Binding(
+                                get: { pendingDelete != nil },
+                                set: { if !$0 { pendingDelete = nil } }),
+                            titleVisibility: .visible) {
+            Button(L("common.delete", lang), role: .destructive) {
+                if let offsets = pendingDelete { performDelete(at: offsets) }
+                pendingDelete = nil
+            }
+            Button(L("common.cancel", lang), role: .cancel) {
+                pendingDelete = nil
+            }
+        }
     }
 
-    private func delete(at offsets: IndexSet) {
+    private func performDelete(at offsets: IndexSet) {
         for index in offsets {
             viewContext.delete(active[index])
         }

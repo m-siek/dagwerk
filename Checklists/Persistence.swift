@@ -40,6 +40,15 @@ struct PersistenceController {
         container.viewContext.automaticallyMergesChangesFromParent = true
         container.viewContext.mergePolicy = NSMergeByPropertyObjectTrumpMergePolicy
 
+        // One-shot migration: legacy MHD/Haltbarkeit items were stored as
+        // free-text; new code expects them as kind=.date. Skipped for the
+        // in-memory preview store.
+        if !inMemory {
+            MainActor.assumeIsolated {
+                LegacyMHDMigration.runIfNeeded(in: container.viewContext)
+            }
+        }
+
         // Run once after schema changes to push the new record types to the
         // CloudKit development environment, then comment out again.
         // (Alternative: deploy via CloudKit Dashboard → Deploy Schema Changes.)

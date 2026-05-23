@@ -19,6 +19,8 @@ struct HistoryView: View {
         animation: .default)
     private var done: FetchedResults<Checklist>
 
+    @State private var pendingDelete: IndexSet?
+
     var body: some View {
         Group {
             if done.isEmpty {
@@ -32,7 +34,7 @@ struct HistoryView: View {
                                 HistoryRow(checklist: checklist)
                             }
                         }
-                        .onDelete(perform: deleteItems)
+                        .onDelete { offsets in pendingDelete = offsets }
                     } else {
                         ForEach(done) { checklist in
                             NavigationLink(value: checklist) {
@@ -47,13 +49,26 @@ struct HistoryView: View {
         .navigationDestination(for: Checklist.self) { checklist in
             ChecklistDetailView(checklist: checklist)
         }
+        .confirmationDialog(L("checklists.delete.confirm", lang),
+                            isPresented: Binding(
+                                get: { pendingDelete != nil },
+                                set: { if !$0 { pendingDelete = nil } }),
+                            titleVisibility: .visible) {
+            Button(L("common.delete", lang), role: .destructive) {
+                if let offsets = pendingDelete { performDelete(at: offsets) }
+                pendingDelete = nil
+            }
+            Button(L("common.cancel", lang), role: .cancel) {
+                pendingDelete = nil
+            }
+        }
     }
 
     private var isAdmin: Bool {
         session.currentUser(in: viewContext)?.isAdmin ?? false
     }
 
-    private func deleteItems(at offsets: IndexSet) {
+    private func performDelete(at offsets: IndexSet) {
         for index in offsets {
             viewContext.delete(done[index])
         }

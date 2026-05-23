@@ -19,6 +19,7 @@ struct OrderDetailView: View {
     @State private var showingEdit = false
     @State private var showingMarkSentConfirm = false
     @State private var showingPDFPreview = false
+    @State private var showingPrintLabels = false
 
     var body: some View {
         Form {
@@ -131,6 +132,15 @@ struct OrderDetailView: View {
                 }
                 .help(L("orders.pdf.create", lang))
             }
+            ToolbarItem(placement: .secondaryAction) {
+                Button {
+                    showingPrintLabels = true
+                } label: {
+                    Label(L("orders.labels.print", lang),
+                          systemImage: "tag.fill")
+                }
+                .help(L("orders.labels.print", lang))
+            }
             if isAdmin {
                 ToolbarItem(placement: .destructiveAction) {
                     Button(role: .destructive) {
@@ -152,6 +162,10 @@ struct OrderDetailView: View {
         }
         .sheet(isPresented: $showingPDFPreview) {
             OrderPDFPreviewSheet(order: order, signer: signerName)
+                .environmentObject(lang)
+        }
+        .sheet(isPresented: $showingPrintLabels) {
+            PrintLabelsSheet(order: order)
                 .environmentObject(lang)
         }
         .confirmationDialog(L("orders.markSent.confirm", lang),
@@ -200,6 +214,10 @@ struct OrderDetailView: View {
     /// `product` (orphans whose product was deleted) keep their existing
     /// snapshot. Order documents stay frozen by default; this is the
     /// explicit opt-in for catalog corrections.
+    ///
+    /// `bestBefore` and `lotCode` are intentionally NOT refreshed: those
+    /// are per-batch overrides the user typically sets at label-print time,
+    /// and pulling Product defaults back over them would erase that work.
     private func refreshLineSnapshots() {
         guard !order.isSent else { return }
         let lines = (order.lines as? Set<OrderLine>) ?? []
@@ -209,12 +227,24 @@ struct OrderDetailView: View {
             let designation = product.designation ?? ""
             let articleNumber = product.articleNumber ?? ""
             let ean = product.ean ?? ""
+            let plu = product.plu ?? ""
+            let ingredients = product.ingredients ?? ""
+            let allergens = product.allergens ?? ""
+            let originCountry = product.originCountry ?? ""
             if line.productDesignation != designation
                 || line.articleNumber != articleNumber
-                || line.ean != ean {
+                || line.ean != ean
+                || line.plu != plu
+                || line.ingredients != ingredients
+                || line.allergens != allergens
+                || line.originCountry != originCountry {
                 line.productDesignation = designation
                 line.articleNumber = articleNumber
                 line.ean = ean
+                line.plu = plu
+                line.ingredients = ingredients
+                line.allergens = allergens
+                line.originCountry = originCountry
                 changed = true
             }
         }

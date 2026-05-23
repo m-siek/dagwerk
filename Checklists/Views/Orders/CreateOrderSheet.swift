@@ -298,6 +298,12 @@ struct CreateOrderSheet: View {
         line.ean = draft.ean
         if let product = try? viewContext.existingObject(with: draft.productID) as? Product {
             line.product = product
+            line.plu = product.plu ?? ""
+            line.ingredients = product.ingredients ?? ""
+            line.allergens = product.allergens ?? ""
+            line.bestBefore = product.bestBefore
+            line.originCountry = product.originCountry ?? ""
+            line.lotCode = product.lotCode ?? ""
         }
         line.parentOrder = order
         return line

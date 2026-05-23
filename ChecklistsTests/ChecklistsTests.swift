@@ -680,4 +680,113 @@ struct ChecklistsTests {
         #expect(reloadedDigest == originalDigest)
         #expect(reloaded.byteSize == Int64(payload.count))
     }
+
+    // MARK: - SevenTea CSV importer
+
+    private func makeVendor(in context: NSManagedObjectContext,
+                            profile: String = "7Tea") -> Vendor {
+        let vendor = Vendor(context: context)
+        vendor.id = UUID()
+        vendor.companyName = "7Tea"
+        vendor.displayName = "7Tea"
+        vendor.importProfile = profile
+        vendor.isActive = true
+        vendor.createdAt = Date()
+        return vendor
+    }
+
+    /// The 7Tea CSV uses semicolons + comma-decimals + `€` suffixes +
+    /// two columns both literally named "Inhaltsstoffe". Header repeated
+    /// here verbatim from a real sample so column ordering is locked in.
+    private static let sevenTeaHeader = "Lfd. Nr.;Artikel-Nr.;GTIN;Name;Tee Art;Inhaltsstoffe;Bio;Allergene;Inhaltsstoffe;Saison;Inhalt in g;Brutto-gewicht in g;UVP brutto;UVP 100g;Abgabe-preis Vollgut;Marge Vollgut in €;Marge Vollgut in %;EK-Umsatz;Menge"
+
+    @Test func sevenTeaImporterParsesHappyPath() throws {
+        let context = makeContext()
+        let vendor = makeVendor(in: context)
+        let csv = """
+        \(Self.sevenTeaHeader)
+        16;24033;4262545510109;N°16 | Kiel - Bio;Kräutertee;Hibiskus, Zitrone;ja;keine;Hibiskusblüten*, Hagebuttenschalen*;-;50;266;7,90 €;15,80 €;5,32 €;2,07 €;28%;31,90 €;6
+        """
+        let rows = SevenTeaCSVImporter.parse(csv: csv, vendor: vendor, in: context)
+        #expect(rows.count == 1)
+        let row = try #require(rows.first)
+        #expect(row.articleNumber == "24033")
+        #expect(row.ean == "4262545510109")
+        #expect(row.designation == "N°16 | Kiel - Bio")
+        #expect(row.productGroup == "Kräutertee")
+        #expect(row.ingredients == "Hibiskusblüten*, Hagebuttenschalen*")
+        #expect(row.measure == "50")
+        #expect(row.unit == "g")
+        #expect(row.listPrice == 7.90)
+        #expect(row.purchasePrice == 5.32)
+    }
+
+    @Test func sevenTeaImporterSkipsFooterSummaryRows() throws {
+        let context = makeContext()
+        let vendor = makeVendor(in: context)
+        let csv = """
+        \(Self.sevenTeaHeader)
+        16;24033;4262545510109;N°16 | Kiel - Bio;Kräutertee;short;ja;keine;full ingredients;-;50;266;7,90 €;15,80 €;5,32 €;2,07 €;28%;31,90 €;6
+        ;;;;;;;;;;;;;;;;Summe;665,20 €;
+        ;;;;;;;;;;;;;;;;7% MwSt;46,56 €;
+        ;;;;;;;;;;;;;;;;Gesamt;711,77 €;
+        """
+        let rows = SevenTeaCSVImporter.parse(csv: csv, vendor: vendor, in: context)
+        #expect(rows.count == 1)
+        #expect(rows.first?.articleNumber == "24033")
+    }
+
+    @Test func sevenTeaImporterUsesFullIngredientsColumn() throws {
+        let context = makeContext()
+        let vendor = makeVendor(in: context)
+        // The short ingredient column (5) and the full column (8) carry
+        // distinct strings; the importer must pick column 8.
+        let csv = """
+        \(Self.sevenTeaHeader)
+        16;24033;4262545510109;N°16;Kräutertee;SHORT;ja;keine;LONG_FULL_INGREDIENTS;-;50;266;7,90 €;15,80 €;5,32 €;2,07 €;28%;31,90 €;6
+        """
+        let rows = SevenTeaCSVImporter.parse(csv: csv, vendor: vendor, in: context)
+        let row = try #require(rows.first)
+        #expect(row.ingredients == "LONG_FULL_INGREDIENTS")
+        #expect(!row.ingredients.contains("SHORT"))
+    }
+
+    @Test func sevenTeaImporterStripsCurrencySymbolsAndThousands() throws {
+        let context = makeContext()
+        let vendor = makeVendor(in: context)
+        let csv = """
+        \(Self.sevenTeaHeader)
+        16;24033-9;;N°16 1kg;Kräutertee;short;ja;keine;full;-;1.000;1.030;69,90 €;6,99 €;47,04 €;18,29 €;28%;47,04 €;1
+        """
+        let rows = SevenTeaCSVImporter.parse(csv: csv, vendor: vendor, in: context)
+        let row = try #require(rows.first)
+        #expect(row.measure == "1000")  // "1.000" → "1000"
+        #expect(row.unit == "g")
+        #expect(row.listPrice == 69.90)
+        #expect(row.purchasePrice == 47.04)
+    }
+
+    @Test func sevenTeaImporterAnnotatesExistingProducts() throws {
+        let context = makeContext()
+        let vendor = makeVendor(in: context)
+        let pre = Product(context: context)
+        pre.id = UUID()
+        pre.articleNumber = "24033"
+        pre.designation = "stale"
+        pre.vendor = vendor
+        pre.createdAt = Date()
+        try context.save()
+
+        let csv = """
+        \(Self.sevenTeaHeader)
+        16;24033;4262545510109;N°16 | Kiel - Bio;Kräutertee;short;ja;keine;full;-;50;266;7,90 €;15,80 €;5,32 €;2,07 €;28%;31,90 €;6
+        16;99999;;Brand New;Kräutertee;short;ja;keine;full;-;50;266;7,90 €;15,80 €;5,32 €;2,07 €;28%;31,90 €;6
+        """
+        let rows = SevenTeaCSVImporter.parse(csv: csv, vendor: vendor, in: context)
+        #expect(rows.count == 2)
+        let updateRow = try #require(rows.first { $0.articleNumber == "24033" })
+        let insertRow = try #require(rows.first { $0.articleNumber == "99999" })
+        #expect(updateRow.existingProductID == pre.objectID)
+        #expect(insertRow.existingProductID == nil)
+    }
 }
