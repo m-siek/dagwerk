@@ -65,8 +65,22 @@ struct ChecklistDetailView: View {
                         .foregroundStyle(.secondary)
                 }
                 LabeledContent(L("checklists.responsible", lang)) {
-                    Text(checklist.responsible?.displayName ?? L("user.unassigned", lang))
-                        .foregroundStyle(.secondary)
+                    if let responsible = checklist.responsible {
+                        Text(responsible.displayName ?? "")
+                            .foregroundStyle(.secondary)
+                    } else if canClaim {
+                        HStack(spacing: 8) {
+                            Text(L("user.unassigned", lang))
+                                .foregroundStyle(.secondary)
+                            Button(L("checklists.assignToMe", lang)) {
+                                claimResponsible()
+                            }
+                            .buttonStyle(.borderless)
+                        }
+                    } else {
+                        Text(L("user.unassigned", lang))
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 if let vendor = checklist.vendor {
                     LabeledContent(L("checklists.vendor", lang)) {
@@ -293,6 +307,23 @@ struct ChecklistDetailView: View {
 
     private var isAdmin: Bool {
         session.currentUser(in: viewContext)?.isAdmin ?? false
+    }
+
+    /// An open checklist with no responsible can be claimed by any
+    /// logged-in user (admin or not). Once claimed, the responsible-user
+    /// gate (`canProcess`) flips to true for them and the quick-resolve
+    /// buttons / mark-done affordances become available.
+    private var canClaim: Bool {
+        guard !checklist.isDone else { return false }
+        guard checklist.responsible == nil else { return false }
+        return session.currentUser(in: viewContext) != nil
+    }
+
+    private func claimResponsible() {
+        guard let me = session.currentUser(in: viewContext) else { return }
+        checklist.responsible = me
+        checklist.updatedAt = Date()
+        try? viewContext.save()
     }
 
     /// When a `responsible` user is assigned, only that user can process

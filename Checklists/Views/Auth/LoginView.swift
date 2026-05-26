@@ -27,11 +27,10 @@ struct LoginView: View {
         VStack(spacing: 0) {
             Spacer()
             VStack(spacing: 24) {
-                Image(systemName: "checkmark.shield.fill")
-                    .font(.system(size: 56))
-                    .foregroundStyle(.tint)
-                Text(L("app.title", lang))
-                    .font(.largeTitle.bold())
+                Image("VollgutLogo")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(maxWidth: 220, maxHeight: 90)
                 Form {
                     Section(L("auth.login.user", lang)) {
                         Picker(L("auth.login.user", lang),

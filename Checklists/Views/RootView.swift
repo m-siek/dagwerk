@@ -90,7 +90,7 @@ struct RootView: View {
         animation: .default)
     private var repeatingLists: FetchedResults<RepeatingTaskList>
 
-    @State private var selection: SidebarSelection? = .section(.checklists)
+    @State private var selection: SidebarSelection? = nil
     @State private var productsExpanded: Bool = false
     @State private var stockExpanded: Bool = false
     @State private var repeatingExpanded: Bool = false
@@ -114,6 +114,9 @@ struct RootView: View {
                 }
             }
             .navigationTitle(L("app.title", lang))
+            .safeAreaInset(edge: .bottom) {
+                sidebarFooter
+            }
         } detail: {
             NavigationStack {
                 detailContent
@@ -121,16 +124,50 @@ struct RootView: View {
             .id(selection)
         }
         .id(lang.current)
+        .task {
+            ensureValidSelection()
+        }
+        .onChange(of: session.isLoggedIn) { _, _ in
+            ensureValidSelection()
+        }
+    }
+
+    /// Picks a sensible default sidebar entry if the current selection is
+    /// nil or not visible for the logged-in user's role. Admins keep their
+    /// historical default (Checklists). Non-admins land on Repeating Tasks
+    /// — the only work surface they have.
+    private func ensureValidSelection() {
+        let visible = visibleSections
+        if let current = selection, isSelectionVisible(current, in: visible) {
+            return
+        }
+        let admin = session.currentUser(in: viewContext)?.isAdmin ?? false
+        let target: SidebarSection = admin ? .checklists : (visible.first ?? .settings)
+        selection = .section(target)
+    }
+
+    private func isSelectionVisible(_ sel: SidebarSelection,
+                                     in visible: [SidebarSection]) -> Bool {
+        switch sel {
+        case .section(let s):
+            return visible.contains(s)
+        case .productsVendor:
+            return visible.contains(.products)
+        case .stockVendor:
+            return visible.contains(.stock)
+        case .repeatingList:
+            return visible.contains(.repeatingTasks)
+        }
     }
 
     private var visibleSections: [SidebarSection] {
         let isAdmin = session.currentUser(in: viewContext)?.isAdmin ?? false
-        return SidebarSection.allCases.filter { section in
-            switch section {
-            case .users: return isAdmin
-            default:     return true
-            }
-        }
+        if isAdmin { return SidebarSection.allCases }
+        // Non-admin staff mode: only the surfaces they need to work and
+        // configure themselves. Everything else (Templates, Vendors,
+        // Products, Orders, Stock, the active Checklists list, Users)
+        // is admin-only.
+        return [.repeatingTasks, .history, .settings]
     }
 
     @ViewBuilder
@@ -181,6 +218,43 @@ struct RootView: View {
                 .tag(SidebarSelection.section(.stock))
             }
         )
+    }
+
+    /// Bottom-anchored sidebar footer: shows the signed-in user (with an
+    /// admin badge) and a one-tap logout. Tapping Logout clears the
+    /// session; `AppEntryView` then routes back to the login screen
+    /// automatically because its body branches on `session.isLoggedIn`.
+    @ViewBuilder
+    private var sidebarFooter: some View {
+        if let user = session.currentUser(in: viewContext) {
+            HStack(spacing: 8) {
+                Image(systemName: "person.crop.circle")
+                    .font(.title3)
+                    .foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(user.displayName ?? "")
+                        .font(.callout)
+                        .lineLimit(1)
+                    if user.isAdmin {
+                        Text(L("users.admin", lang))
+                            .font(.caption2)
+                            .foregroundStyle(.tint)
+                    }
+                }
+                Spacer()
+                Button {
+                    session.logout()
+                } label: {
+                    Image(systemName: "rectangle.portrait.and.arrow.right")
+                        .font(.body)
+                }
+                .buttonStyle(.borderless)
+                .help(L("auth.logout", lang))
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(.bar)
+        }
     }
 
     @ViewBuilder

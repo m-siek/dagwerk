@@ -488,6 +488,13 @@
         "en" : { "stringUnit" : { "state" : "translated", "value" : "The reason is appended to the checklist's notes (e.g. \"Public holiday, no cleaning\")." } }
       }
     },
+    "checklists.assignToMe" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Mir zuweisen" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Assign to me" } }
+      }
+    },
     "checklists.assignedReadOnly" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4068,13 +4075,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wiederholungen"
+            "value" : "Regelmäßige Aufgaben"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Repeating"
+            "value" : "Repeating Tasks"
           }
         }
       }
