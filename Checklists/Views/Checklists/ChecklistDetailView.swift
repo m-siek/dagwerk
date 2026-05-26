@@ -21,6 +21,10 @@ struct ChecklistDetailView: View {
     @State private var didHydrateHeader = false
     @State private var search: String = ""
     @State private var hideCompleted: Bool = false
+    @State private var showingForceResolve: Bool = false
+    @State private var forceResolveReason: String = ""
+    @State private var commentItemID: NSManagedObjectID?
+    @State private var commentDraft: String = ""
 
     var body: some View {
         let allItems = sortedItems
@@ -80,7 +84,7 @@ struct ChecklistDetailView: View {
                 vendorCertificatesSection(for: vendor)
             }
 
-            if !checklist.isDone, allResolved {
+            if !checklist.isDone, allResolved, canProcess {
                 Section {
                     Button {
                         markDone()
@@ -100,19 +104,52 @@ struct ChecklistDetailView: View {
                 }
             }
 
+            if !canProcess {
+                Section {
+                    Label(L("checklists.assignedReadOnly", lang),
+                          systemImage: "person.crop.circle.badge.exclamationmark")
+                        .foregroundStyle(.secondary)
+                }
+            }
+
             Section {
                 ForEach(visibleItems) { item in
-                    Button {
-                        if !checklist.isDone {
-                            editingItem = item
+                    HStack(spacing: 8) {
+                        Button {
+                            if !checklist.isDone, canProcess {
+                                editingItem = item
+                            }
+                        } label: {
+                            ItemSummaryRow(item: item)
                         }
-                    } label: {
-                        ItemSummaryRow(item: item)
+                        .buttonStyle(.plain)
+                        .disabled(checklist.isDone || !canProcess)
+
+                        if item.resolvedAt == nil, !checklist.isDone, canProcess {
+                            Button {
+                                quickResolve(item, comment: nil)
+                            } label: {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .font(.title3)
+                            }
+                            .buttonStyle(.borderless)
+                            .foregroundStyle(.green)
+                            .help(L("checklists.item.quickResolve", lang))
+
+                            Button {
+                                commentItemID = item.objectID
+                                commentDraft = item.comment ?? ""
+                            } label: {
+                                Image(systemName: "text.bubble")
+                                    .font(.title3)
+                            }
+                            .buttonStyle(.borderless)
+                            .foregroundStyle(.blue)
+                            .help(L("checklists.item.quickResolve.withComment", lang))
+                        }
                     }
-                    .buttonStyle(.plain)
-                    .disabled(checklist.isDone)
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                        if !checklist.isDone, isAdmin {
+                        if !checklist.isDone, isAdmin, canProcess {
                             Button(role: .destructive) {
                                 delete(item)
                             } label: {
@@ -123,7 +160,7 @@ struct ChecklistDetailView: View {
                     }
                 }
 
-                if !checklist.isDone {
+                if !checklist.isDone, canProcess {
                     Button {
                         showingAddAdHoc = true
                     } label: {
@@ -159,6 +196,37 @@ struct ChecklistDetailView: View {
                         .help(L("checklists.reopen", lang))
                 }
             }
+            if canForceResolve {
+                ToolbarItem(placement: .secondaryAction) {
+                    Button {
+                        forceResolveReason = ""
+                        showingForceResolve = true
+                    } label: {
+                        Label(L("checklists.resolveWithoutChecks", lang),
+                              systemImage: "checkmark.seal")
+                    }
+                    .help(L("checklists.resolveWithoutChecks", lang))
+                }
+            }
+        }
+        .sheet(isPresented: $showingForceResolve) {
+            ForceResolveSheet(reason: $forceResolveReason) {
+                applyForceResolve()
+            }
+            .environmentObject(lang)
+        }
+        .sheet(isPresented: Binding(
+            get: { commentItemID != nil },
+            set: { if !$0 { commentItemID = nil } }
+        )) {
+            QuickResolveCommentSheet(comment: $commentDraft) {
+                if let id = commentItemID,
+                   let item = try? viewContext.existingObject(with: id) as? ChecklistItem {
+                    quickResolve(item, comment: commentDraft)
+                }
+                commentItemID = nil
+            }
+            .environmentObject(lang)
         }
         .sheet(item: $editingItem) { item in
             NavigationStack {
@@ -227,6 +295,17 @@ struct ChecklistDetailView: View {
         session.currentUser(in: viewContext)?.isAdmin ?? false
     }
 
+    /// When a `responsible` user is assigned, only that user can process
+    /// the checklist (edit items, mark done, delete items). Admins
+    /// included — admin role intentionally does not override the
+    /// per-user assignment. If no responsible is set, anyone logged in
+    /// can process it.
+    private var canProcess: Bool {
+        guard let responsible = checklist.responsible else { return true }
+        guard let currentUser = session.currentUser(in: viewContext) else { return false }
+        return currentUser.objectID == responsible.objectID
+    }
+
     private var sortedItems: [ChecklistItem] {
         let set = (checklist.items as? Set<ChecklistItem>) ?? []
         return set.sorted { lhs, rhs in
@@ -267,6 +346,54 @@ struct ChecklistDetailView: View {
         }
     }
 
+    /// Admin override path: a repeating-task run can be marked resolved
+    /// by an admin even when not every item is ticked off — useful when
+    /// the day was a holiday and the work didn't happen. The required
+    /// reason lands in `checklist.notes` so the override is auditable.
+    /// This bypasses the responsible-user gate by design.
+    private var canForceResolve: Bool {
+        guard isAdmin else { return false }
+        guard !checklist.isDone else { return false }
+        return checklist.repeatingTaskList != nil
+    }
+
+    private func applyForceResolve() {
+        let reason = forceResolveReason.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !reason.isEmpty else { return }
+        let existing = (checklist.notes ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let separator = existing.isEmpty ? "" : "\n\n"
+        checklist.notes = "\(existing)\(separator)\(reason)"
+        markDone()
+    }
+
+    /// Quick row-action resolution. Bypasses the item editor sheet for
+    /// the common "yes, done" case. For toggle items the boolValue is
+    /// flipped to "pass"; for other kinds the item is marked resolved
+    /// with no value set (the user can still tap the row to open the
+    /// editor and fill in details). If `comment` is non-empty it lands
+    /// on `item.comment`. Auto-flips the parent checklist if every item
+    /// is now resolved.
+    private func quickResolve(_ item: ChecklistItem, comment: String?) {
+        let now = Date()
+        let kind = CheckKind(raw: item.kind)
+        if kind == .toggle {
+            item.boolValue = true
+        }
+        if let trimmed = comment?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !trimmed.isEmpty {
+            item.comment = trimmed
+        }
+        item.resolvedAt = now
+        item.checklist?.updatedAt = now
+        if let cl = item.checklist,
+           !cl.isDone,
+           ChecklistDoneEvaluator.allResolved(cl) {
+            cl.isDone = true
+            cl.completedAt = now
+        }
+        try? viewContext.save()
+    }
+
     private func markDone() {
         let now = Date()
         checklist.isDone = true
@@ -285,7 +412,15 @@ struct ChecklistDetailView: View {
     private func delete(_ item: ChecklistItem) {
         guard !checklist.isDone else { return }
         viewContext.delete(item)
-        checklist.updatedAt = Date()
+        let now = Date()
+        checklist.updatedAt = now
+        // Deleting the last unresolved item leaves the checklist fully
+        // resolved — flip it done so it doesn't sit in the active list
+        // with nothing left to do.
+        if ChecklistDoneEvaluator.allResolved(checklist) {
+            checklist.isDone = true
+            checklist.completedAt = now
+        }
         try? viewContext.save()
     }
 }
@@ -317,9 +452,16 @@ struct ItemSummaryRow: View {
                 if let product = item.product {
                     productMetaLine(product)
                 }
-                Text(answerSummary(kind: kind))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                HStack(spacing: 6) {
+                    Text(answerSummary(kind: kind))
+                    if let when = item.resolvedAt {
+                        Text("·").foregroundStyle(.tertiary)
+                        Text(when.formatted(date: .abbreviated, time: .shortened))
+                            .monospacedDigit()
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
                 if !comment.isEmpty {
                     Label(comment, systemImage: "text.bubble")
                         .labelStyle(.titleAndIcon)
@@ -410,4 +552,85 @@ struct ItemSummaryRow: View {
     }
     .environment(\.managedObjectContext, context)
     .environmentObject(LanguageManager())
+}
+
+// MARK: - Quick-resolve comment sheet
+
+private struct QuickResolveCommentSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var lang: LanguageManager
+    @Binding var comment: String
+    let onConfirm: () -> Void
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField(L("checklists.item.quickResolve.commentPlaceholder", lang),
+                              text: $comment,
+                              axis: .vertical)
+                        .lineLimit(2...6)
+                }
+            }
+            .formStyle(.grouped)
+            .navigationTitle(L("checklists.item.quickResolve.withComment", lang))
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L("common.cancel", lang)) { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(L("checklists.item.quickResolve", lang)) {
+                        onConfirm()
+                        dismiss()
+                    }
+                }
+            }
+        }
+        .frame(minWidth: 420, minHeight: 240)
+    }
+}
+
+// MARK: - Force-resolve sheet
+
+private struct ForceResolveSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var lang: LanguageManager
+    @Binding var reason: String
+    let onConfirm: () -> Void
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField(L("checklists.resolveWithoutChecks.reason", lang),
+                              text: $reason,
+                              axis: .vertical)
+                        .lineLimit(3...6)
+                } footer: {
+                    Text(L("checklists.resolveWithoutChecks.hint", lang))
+                }
+            }
+            .formStyle(.grouped)
+            .navigationTitle(L("checklists.resolveWithoutChecks", lang))
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L("common.cancel", lang)) { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(L("checklists.resolveWithoutChecks", lang)) {
+                        onConfirm()
+                        dismiss()
+                    }
+                    .disabled(reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+        }
+        .frame(minWidth: 460, minHeight: 280)
+    }
 }

@@ -46,6 +46,7 @@ struct PersistenceController {
         if !inMemory {
             MainActor.assumeIsolated {
                 LegacyMHDMigration.runIfNeeded(in: container.viewContext)
+                AutoResolveBackfill.runIfNeeded(in: container.viewContext)
             }
         }
 

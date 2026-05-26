@@ -789,4 +789,100 @@ struct ChecklistsTests {
         #expect(updateRow.existingProductID == pre.objectID)
         #expect(insertRow.existingProductID == nil)
     }
+
+    // MARK: - RepeatingTaskScheduler
+
+    private func makeRepeatingList(in context: NSManagedObjectContext,
+                                    name: String = "Daily cleaning",
+                                    kind: RepeatingTaskScheduler.Frequency,
+                                    weekdayMask: Int16 = 127,
+                                    monthDay: Int16 = 1,
+                                    timeOfDay: String,
+                                    lastFiredAt: Date? = nil) -> RepeatingTaskList {
+        let template = makeTemplate(in: context, kinds: [.toggle])
+        let list = RepeatingTaskList(context: context)
+        list.id = UUID()
+        list.name = name
+        list.isActive = true
+        list.frequencyKind = kind.rawValue
+        list.weekdayMask = weekdayMask
+        list.monthDay = monthDay
+        list.timeOfDay = timeOfDay
+        list.lastFiredAt = lastFiredAt
+        list.template = template
+        list.createdAt = Date()
+        return list
+    }
+
+    /// Builds a Date for "2026-05-23 at hour:minute" — a Saturday — using
+    /// the Gregorian calendar so tests don't depend on the host's locale.
+    private func date(_ year: Int, _ month: Int, _ day: Int,
+                       _ hour: Int = 0, _ minute: Int = 0) -> Date {
+        var components = DateComponents()
+        components.year = year
+        components.month = month
+        components.day = day
+        components.hour = hour
+        components.minute = minute
+        return Calendar(identifier: .gregorian).date(from: components)!
+    }
+
+    @Test func repeatingSchedulerDailyFiresWhenTimeHasPassed() {
+        let context = makeContext()
+        let list = makeRepeatingList(in: context, kind: .daily, timeOfDay: "09:00")
+        let now = date(2026, 5, 25, 10, 0)
+        let fire = RepeatingTaskScheduler.mostRecentMissedFire(now: now, since: nil, list: list)
+        #expect(fire == date(2026, 5, 25, 9, 0))
+    }
+
+    @Test func repeatingSchedulerDailySkipsWhenAlreadyFiredToday() {
+        let context = makeContext()
+        let list = makeRepeatingList(in: context, kind: .daily, timeOfDay: "09:00")
+        let now = date(2026, 5, 25, 10, 0)
+        let since = date(2026, 5, 25, 9, 30)
+        let fire = RepeatingTaskScheduler.mostRecentMissedFire(now: now, since: since, list: list)
+        #expect(fire == nil)
+    }
+
+    @Test func repeatingSchedulerWeeklyHonoursWeekdayMask() {
+        let context = makeContext()
+        let workdays: Int16 = 1 | 2 | 4 | 8 | 16  // Mon-Fri
+        let list = makeRepeatingList(in: context, kind: .weekly,
+                                      weekdayMask: workdays, timeOfDay: "09:30")
+        // 2026-05-23 is a Saturday; Friday was 2026-05-22 09:30.
+        let now = date(2026, 5, 23, 10, 0)
+        let fire = RepeatingTaskScheduler.mostRecentMissedFire(now: now, since: nil, list: list)
+        #expect(fire == date(2026, 5, 22, 9, 30))
+    }
+
+    @Test func repeatingSchedulerDoesNotBackfillMultiplePeriods() {
+        let context = makeContext()
+        let workdays: Int16 = 1 | 2 | 4 | 8 | 16
+        let list = makeRepeatingList(in: context, kind: .weekly,
+                                      weekdayMask: workdays, timeOfDay: "09:30")
+        // since = Monday 2026-05-18 09:30, now = Monday 2026-05-25 10:00.
+        // Expected: only the latest matching fire (Mon 05-25 09:30).
+        let since = date(2026, 5, 18, 9, 30)
+        let now = date(2026, 5, 25, 10, 0)
+        let fire = RepeatingTaskScheduler.mostRecentMissedFire(now: now, since: since, list: list)
+        #expect(fire == date(2026, 5, 25, 9, 30))
+    }
+
+    @Test func repeatingSchedulerCreatesChecklistAndStampsLastFiredAt() throws {
+        let context = makeContext()
+        let list = makeRepeatingList(in: context, kind: .daily, timeOfDay: "09:00")
+        try context.save()
+
+        let now = date(2026, 5, 25, 10, 0)
+        let created = RepeatingTaskScheduler.catchUp(now: now, in: context)
+        #expect(created == 1)
+        #expect(list.lastFiredAt == date(2026, 5, 25, 9, 0))
+
+        let request = Checklist.fetchRequest()
+        let checklists = try context.fetch(request)
+        #expect(checklists.count == 1)
+        let checklist = try #require(checklists.first)
+        #expect(checklist.repeatingTaskList?.objectID == list.objectID)
+        #expect(checklist.isDone == false)
+    }
 }

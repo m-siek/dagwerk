@@ -1,0 +1,103 @@
+//
+//  VollgutApp.swift
+//  Checklists
+//
+//  Created by Michael Siek on 04.05.26.
+//
+
+import SwiftUI
+import CoreData
+
+@main
+struct VollgutApp: App {
+    let persistenceController = PersistenceController.shared
+    @StateObject private var languageManager = LanguageManager()
+    @StateObject private var session = Session()
+
+    var body: some Scene {
+        WindowGroup {
+            AppEntryView()
+                .environment(\.managedObjectContext, persistenceController.container.viewContext)
+                .environmentObject(languageManager)
+                .environmentObject(session)
+                .environment(\.locale, languageManager.locale)
+        }
+
+        #if os(macOS)
+        Settings {
+            SettingsView()
+                .environmentObject(languageManager)
+                .environmentObject(session)
+                .environment(\.locale, languageManager.locale)
+                .frame(minWidth: 420, minHeight: 200)
+        }
+        #endif
+    }
+}
+
+/// Routes between the login / first-run / authenticated app surface based
+/// on session and on whether anyone in the store has a password yet.
+struct AppEntryView: View {
+    @Environment(\.managedObjectContext) private var viewContext
+    @Environment(\.scenePhase) private var scenePhase
+    @EnvironmentObject private var lang: LanguageManager
+    @EnvironmentObject private var session: Session
+
+    @State private var openRepeatingTasks: [Checklist] = []
+    @State private var showingRepeatingPrompt = false
+    @State private var pickedRepeatingChecklist: Checklist?
+
+    var body: some View {
+        Group {
+            if session.isLoggedIn {
+                RootView()
+            } else if session.anyUserHasPassword(in: viewContext) {
+                LoginView()
+            } else {
+                FirstRunSetupView()
+            }
+        }
+        .id(lang.current)
+        .task {
+            OrphanProductLinker.linkAll(in: viewContext)
+            runCatchUpAndPrompt()
+        }
+        .onChange(of: scenePhase) { _, newPhase in
+            if newPhase == .active {
+                runCatchUpAndPrompt()
+            }
+        }
+        .onChange(of: session.isLoggedIn) { _, loggedIn in
+            if loggedIn {
+                runCatchUpAndPrompt()
+            }
+        }
+        .sheet(isPresented: Binding(
+            get: { showingRepeatingPrompt && !openRepeatingTasks.isEmpty },
+            set: { if !$0 { showingRepeatingPrompt = false } }
+        )) {
+            OpenRepeatingTasksPrompt(openChecklists: openRepeatingTasks) { picked in
+                pickedRepeatingChecklist = picked
+            }
+            .environmentObject(lang)
+        }
+    }
+
+    private func runCatchUpAndPrompt() {
+        guard session.isLoggedIn else { return }
+        RepeatingTaskScheduler.catchUp(in: viewContext)
+        let request = Checklist.fetchRequest()
+        request.predicate = NSPredicate(format: "repeatingTaskList != nil AND isDone == NO")
+        request.sortDescriptors = [NSSortDescriptor(keyPath: \Checklist.createdAt, ascending: false)]
+        let open = (try? viewContext.fetch(request)) ?? []
+        openRepeatingTasks = open
+        // Sheet binding above re-evaluates whenever this flag flips OR
+        // openRepeatingTasks changes, so a non-empty list is required at
+        // presentation time — no empty-dialog edge case possible.
+        if !open.isEmpty {
+            showingRepeatingPrompt = true
+        } else {
+            showingRepeatingPrompt = false
+        }
+    }
+}

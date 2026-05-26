@@ -7,46 +7,50 @@ import SwiftUI
 import CoreData
 
 enum SidebarSection: Hashable, Identifiable, CaseIterable {
-    case users, templates, itemTemplates, vendors, products, orders, stock, checklists, history, settings
+    case users, templates, itemTemplates, vendors, products, orders, stock, checklists, repeatingTasks, history, settings
     var id: Self { self }
 
     var titleKey: String {
         switch self {
-        case .users:         "sidebar.users"
-        case .templates:     "sidebar.templates"
-        case .itemTemplates: "sidebar.itemTemplates"
-        case .vendors:       "sidebar.vendors"
-        case .products:      "sidebar.products"
-        case .orders:        "sidebar.orders"
-        case .stock:         "sidebar.stock"
-        case .checklists:    "sidebar.checklists"
-        case .history:       "sidebar.history"
-        case .settings:      "sidebar.settings"
+        case .users:          "sidebar.users"
+        case .templates:      "sidebar.templates"
+        case .itemTemplates:  "sidebar.itemTemplates"
+        case .vendors:        "sidebar.vendors"
+        case .products:       "sidebar.products"
+        case .orders:         "sidebar.orders"
+        case .stock:          "sidebar.stock"
+        case .checklists:     "sidebar.checklists"
+        case .repeatingTasks: "sidebar.repeating"
+        case .history:        "sidebar.history"
+        case .settings:       "sidebar.settings"
         }
     }
 
     var systemImage: String {
         switch self {
-        case .users:         "person.2"
-        case .templates:     "doc.on.doc"
-        case .itemTemplates: "rectangle.stack"
-        case .vendors:       "building.2"
-        case .products:      "shippingbox"
-        case .orders:        "cart"
-        case .stock:         "archivebox"
-        case .checklists:    "checklist"
-        case .history:       "clock.arrow.circlepath"
-        case .settings:      "gear"
+        case .users:          "person.2"
+        case .templates:      "doc.on.doc"
+        case .itemTemplates:  "rectangle.stack"
+        case .vendors:        "building.2"
+        case .products:       "shippingbox"
+        case .orders:         "cart"
+        case .stock:          "archivebox"
+        case .checklists:     "checklist"
+        case .repeatingTasks: "arrow.triangle.2.circlepath"
+        case .history:        "clock.arrow.circlepath"
+        case .settings:       "gear"
         }
     }
 }
 
-/// Sidebar selection. The Products and Stock nodes have a flat top-level
-/// entry plus per-vendor children, so a single `SidebarSection?` isn't enough.
+/// Sidebar selection. The Products, Stock, and Repeating nodes have a flat
+/// top-level entry plus per-record children, so a single `SidebarSection?`
+/// isn't enough.
 enum SidebarSelection: Hashable {
     case section(SidebarSection)
     case productsVendor(NSManagedObjectID)
     case stockVendor(NSManagedObjectID)
+    case repeatingList(NSManagedObjectID)
 }
 
 struct RootView: View {
@@ -81,9 +85,15 @@ struct RootView: View {
         return result
     }
 
+    @FetchRequest(
+        sortDescriptors: [NSSortDescriptor(keyPath: \RepeatingTaskList.name, ascending: true)],
+        animation: .default)
+    private var repeatingLists: FetchedResults<RepeatingTaskList>
+
     @State private var selection: SidebarSelection? = .section(.checklists)
     @State private var productsExpanded: Bool = false
     @State private var stockExpanded: Bool = false
+    @State private var repeatingExpanded: Bool = false
 
     var body: some View {
         NavigationSplitView {
@@ -94,6 +104,8 @@ struct RootView: View {
                         productsDisclosure
                     case .stock:
                         stockDisclosure
+                    case .repeatingTasks:
+                        repeatingDisclosure
                     default:
                         Label(L(section.titleKey, lang),
                               systemImage: section.systemImage)
@@ -172,6 +184,33 @@ struct RootView: View {
     }
 
     @ViewBuilder
+    private var repeatingDisclosure: some View {
+        DisclosureGroup(
+            isExpanded: $repeatingExpanded,
+            content: {
+                ForEach(repeatingLists, id: \.objectID) { list in
+                    Label {
+                        Text(list.name ?? "")
+                    } icon: {
+                        Image(systemName: list.isActive
+                              ? "arrow.triangle.2.circlepath"
+                              : "pause.circle")
+                    }
+                    .tag(SidebarSelection.repeatingList(list.objectID))
+                }
+            },
+            label: {
+                Label {
+                    Text(L(SidebarSection.repeatingTasks.titleKey, lang))
+                } icon: {
+                    Image(systemName: SidebarSection.repeatingTasks.systemImage)
+                }
+                .tag(SidebarSelection.section(.repeatingTasks))
+            }
+        )
+    }
+
+    @ViewBuilder
     private var detailContent: some View {
         switch selection {
         case .section(let section):
@@ -184,8 +223,18 @@ struct RootView: View {
             case .orders:        OrderListView()
             case .stock:         ProductListView(inStockOnly: true)
             case .checklists:    ChecklistListView()
+            case .repeatingTasks: RepeatingTasksOverviewView()
             case .history:       HistoryView()
             case .settings:      SettingsView()
+            }
+        case .repeatingList(let id):
+            if let list = try? viewContext.existingObject(with: id) as? RepeatingTaskList {
+                RepeatingTaskListDetailView(list: list)
+            } else {
+                ContentUnavailableView(
+                    L("placeholder.selectSection", lang),
+                    systemImage: "arrow.triangle.2.circlepath"
+                )
             }
         case .productsVendor(let id):
             if let vendor = try? viewContext.existingObject(with: id) as? Vendor {

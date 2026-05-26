@@ -49,7 +49,7 @@ struct ChecklistItemEditorView: View {
                     .lineLimit(4, reservesSpace: true)
             }
 
-            if hasAnswer {
+            if hasAnswer, canProcess {
                 Section {
                     Button(role: .destructive) {
                         clearAnswer(kind: kind)
@@ -71,7 +71,7 @@ struct ChecklistItemEditorView: View {
             }
             ToolbarItem(placement: .confirmationAction) {
                 Button(L("common.save", lang)) { save(kind: kind) }
-                    .disabled(!canSave(kind: kind))
+                    .disabled(!canSave(kind: kind) || !canProcess)
             }
             if canDelete {
                 ToolbarItem(placement: .destructiveAction) {
@@ -97,9 +97,25 @@ struct ChecklistItemEditorView: View {
         .onAppear { hydrate(kind: kind) }
     }
 
+    /// Admins can delete an item only when the checklist is open AND the
+    /// processing-eligibility rule is satisfied (no responsible assigned,
+    /// or the current user *is* the responsible — even admins can't
+    /// delete items inside a checklist assigned to someone else).
     private var canDelete: Bool {
         guard session.currentUser(in: viewContext)?.isAdmin == true else { return false }
-        return !(item.checklist?.isDone ?? true)
+        guard !(item.checklist?.isDone ?? true) else { return false }
+        return canProcess
+    }
+
+    /// When `checklist.responsible` is set, only that user can edit /
+    /// mark done / delete. Admin status doesn't override. Defence in
+    /// depth — the parent (`ChecklistDetailView`) won't open this sheet
+    /// when `canProcess == false`, but if it ever does the buttons here
+    /// stay disabled anyway.
+    private var canProcess: Bool {
+        guard let responsible = item.checklist?.responsible else { return true }
+        guard let current = session.currentUser(in: viewContext) else { return false }
+        return current.objectID == responsible.objectID
     }
 
     private func deleteItem() {
@@ -200,6 +216,14 @@ struct ChecklistItemEditorView: View {
         item.comment = trimmedComment.isEmpty ? nil : trimmedComment
         item.resolvedAt = now
         item.checklist?.updatedAt = now
+
+        // Auto-resolve the parent checklist if every item is now done.
+        if let checklist = item.checklist,
+           !checklist.isDone,
+           ChecklistDoneEvaluator.allResolved(checklist) {
+            checklist.isDone = true
+            checklist.completedAt = now
+        }
 
         do {
             try viewContext.save()

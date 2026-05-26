@@ -1,6 +1,6 @@
-# Checklists
+# vollgut
 
-Multi-platform SwiftUI app (iOS / iPadOS / macOS) for vendor-driven warehouse / inventory work at Comosoft. Backed by Core Data + `NSPersistentCloudKitContainer`. The product spec lives in [`Checklists/PRD.md`](Checklists/PRD.md).
+Multi-platform SwiftUI app (iOS / iPadOS / macOS) for vendor-driven warehouse / inventory work at vollgut. Backed by Core Data + `NSPersistentCloudKitContainer`. The product spec lives in [`Checklists/PRD.md`](Checklists/PRD.md). Internally the codebase, build targets, bundle ID, CloudKit container, and Core Data model are all still named `Checklists` — that's intentional so existing user data carries over untouched; only the user-facing identity is `vollgut`.
 
 ## Build / test
 

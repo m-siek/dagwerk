@@ -9,6 +9,7 @@ import CoreData
 struct ChecklistListView: View {
     @Environment(\.managedObjectContext) private var viewContext
     @EnvironmentObject private var lang: LanguageManager
+    @EnvironmentObject private var session: Session
 
     @FetchRequest(
         sortDescriptors: [
@@ -34,7 +35,7 @@ struct ChecklistListView: View {
                             ChecklistRow(checklist: checklist)
                         }
                     }
-                    .onDelete { offsets in pendingDelete = offsets }
+                    .onDelete(perform: isAdmin ? { offsets in pendingDelete = offsets } : nil)
                 }
             }
         }
@@ -70,6 +71,10 @@ struct ChecklistListView: View {
                 pendingDelete = nil
             }
         }
+    }
+
+    private var isAdmin: Bool {
+        session.currentUser(in: viewContext)?.isAdmin ?? false
     }
 
     private func performDelete(at offsets: IndexSet) {

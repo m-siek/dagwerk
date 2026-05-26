@@ -9,6 +9,7 @@
         <attribute name="passwordHash" optional="YES" attributeType="Binary"/>
         <attribute name="passwordSalt" optional="YES" attributeType="Binary"/>
         <relationship name="responsibleFor" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="Checklist" inverseName="responsible" inverseEntity="Checklist"/>
+        <relationship name="responsibleForRepeatingTaskLists" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="RepeatingTaskList" inverseName="responsible" inverseEntity="RepeatingTaskList"/>
     </entity>
     <entity name="Checklist" representedClassName="Checklist" syncable="YES" codeGenerationType="class">
         <attribute name="completedAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
@@ -22,6 +23,7 @@
         <relationship name="defaultItemTemplate" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="ItemTemplate" inverseName="defaultForChecklists" inverseEntity="ItemTemplate"/>
         <relationship name="items" optional="YES" toMany="YES" deletionRule="Cascade" destinationEntity="ChecklistItem" inverseName="checklist" inverseEntity="ChecklistItem"/>
         <relationship name="order" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Order" inverseName="checklists" inverseEntity="Order"/>
+        <relationship name="repeatingTaskList" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="RepeatingTaskList" inverseName="generatedChecklists" inverseEntity="RepeatingTaskList"/>
         <relationship name="responsible" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="AppUser" inverseName="responsibleFor" inverseEntity="AppUser"/>
         <relationship name="template" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Template" inverseName="checklists" inverseEntity="Template"/>
         <relationship name="vendor" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Vendor" inverseName="checklists" inverseEntity="Vendor"/>
@@ -156,6 +158,21 @@
         <relationship name="orderLines" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="OrderLine" inverseName="product" inverseEntity="OrderLine"/>
         <relationship name="vendor" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Vendor" inverseName="products" inverseEntity="Vendor"/>
     </entity>
+    <entity name="RepeatingTaskList" representedClassName="RepeatingTaskList" syncable="YES" codeGenerationType="class">
+        <attribute name="createdAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="frequencyKind" optional="YES" attributeType="String" defaultValueString="daily"/>
+        <attribute name="id" optional="YES" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="isActive" optional="YES" attributeType="Boolean" defaultValueString="YES" usesScalarValueType="YES"/>
+        <attribute name="lastFiredAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="monthDay" optional="YES" attributeType="Integer 16" defaultValueString="1" usesScalarValueType="YES"/>
+        <attribute name="name" optional="YES" attributeType="String" defaultValueString=""/>
+        <attribute name="timeOfDay" optional="YES" attributeType="String" defaultValueString="09:00"/>
+        <attribute name="updatedAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="weekdayMask" optional="YES" attributeType="Integer 16" defaultValueString="127" usesScalarValueType="YES"/>
+        <relationship name="generatedChecklists" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="Checklist" inverseName="repeatingTaskList" inverseEntity="Checklist"/>
+        <relationship name="responsible" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="AppUser" inverseName="responsibleForRepeatingTaskLists" inverseEntity="AppUser"/>
+        <relationship name="template" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Template" inverseName="repeatingTaskLists" inverseEntity="Template"/>
+    </entity>
     <entity name="Template" representedClassName="Template" syncable="YES" codeGenerationType="class">
         <attribute name="createdAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
         <attribute name="id" optional="YES" attributeType="UUID" usesScalarValueType="NO"/>
@@ -164,6 +181,7 @@
         <relationship name="checklists" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="Checklist" inverseName="template" inverseEntity="Checklist"/>
         <relationship name="defaultItemTemplate" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="ItemTemplate" inverseName="defaultForTemplates" inverseEntity="ItemTemplate"/>
         <relationship name="items" optional="YES" toMany="YES" deletionRule="Cascade" destinationEntity="TemplateItem" inverseName="template" inverseEntity="TemplateItem"/>
+        <relationship name="repeatingTaskLists" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="RepeatingTaskList" inverseName="template" inverseEntity="RepeatingTaskList"/>
     </entity>
     <entity name="TemplateItem" representedClassName="TemplateItem" syncable="YES" codeGenerationType="class">
         <attribute name="id" optional="YES" attributeType="UUID" usesScalarValueType="NO"/>
