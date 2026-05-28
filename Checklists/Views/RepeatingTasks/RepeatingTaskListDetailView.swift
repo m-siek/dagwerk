@@ -56,7 +56,8 @@ struct RepeatingTaskListDetailView: View {
                             HistoryRow(checklist: checklist)
                         }
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                            if isAdmin {
+                            // Processed runs are immutable history.
+                            if isAdmin, !checklist.isDone {
                                 Button(role: .destructive) {
                                     pendingDeleteRun = checklist
                                 } label: {
@@ -65,7 +66,7 @@ struct RepeatingTaskListDetailView: View {
                             }
                         }
                         .contextMenu {
-                            if isAdmin {
+                            if isAdmin, !checklist.isDone {
                                 Button(role: .destructive) {
                                     pendingDeleteRun = checklist
                                 } label: {
