@@ -18,6 +18,7 @@ struct RepeatingTasksOverviewView: View {
 
     @State private var showingNew = false
     @State private var pendingDelete: IndexSet?
+    @State private var showingBulkConfirm = false
 
     var body: some View {
         Group {
@@ -38,6 +39,15 @@ struct RepeatingTasksOverviewView: View {
         .navigationTitle(L("sidebar.repeating", lang))
         .toolbar {
             if isAdmin {
+                ToolbarItem(placement: .secondaryAction) {
+                    Button {
+                        showingBulkConfirm = true
+                    } label: {
+                        Label(L("repeating.bulkResolve", lang),
+                              systemImage: "checkmark.circle.badge.questionmark")
+                    }
+                    .help(L("repeating.bulkResolve", lang))
+                }
                 ToolbarItem(placement: .primaryAction) {
                     Button {
                         showingNew = true
@@ -74,6 +84,18 @@ struct RepeatingTasksOverviewView: View {
             Button(L("common.cancel", lang), role: .cancel) {
                 pendingDelete = nil
             }
+        }
+        .confirmationDialog(L("repeating.bulkResolve.confirm", lang),
+                            isPresented: $showingBulkConfirm,
+                            titleVisibility: .visible) {
+            Button(L("repeating.bulkResolve.action", lang), role: .destructive) {
+                let me = session.currentUser(in: viewContext)
+                _ = RepeatingTaskScheduler.bulkResolveOpenRuns(in: viewContext,
+                                                                assignTo: me)
+            }
+            Button(L("common.cancel", lang), role: .cancel) { }
+        } message: {
+            Text(L("repeating.bulkResolve.hint", lang))
         }
     }
 

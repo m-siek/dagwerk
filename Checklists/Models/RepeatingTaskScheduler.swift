@@ -85,6 +85,73 @@ enum RepeatingTaskScheduler {
         return created
     }
 
+    /// Bulk admin backfill: marks every currently-open run (Checklist
+    /// linked to a RepeatingTaskList with isDone == NO) as done, with
+    /// `completedAt` set to the run's schedule time on its due-date
+    /// (date portion of `createdAt`). Every unresolved item inside each
+    /// run gets `resolvedAt` stamped at the same instant; toggle-kind
+    /// items also flip to `boolValue = true` (pass).
+    ///
+    /// When `assignTo` is supplied, runs that are currently unassigned
+    /// (`responsible == nil`) get that user stamped as responsible so
+    /// History rows show an author rather than a blank. Existing
+    /// assignments are preserved.
+    ///
+    /// Use case: the app was introduced while staff were already doing
+    /// the routine work manually — this records those historical runs
+    /// as completed without making the admin re-tap each one.
+    @discardableResult
+    static func bulkResolveOpenRuns(in context: NSManagedObjectContext,
+                                     assignTo responsible: AppUser? = nil) -> Int {
+        let request = Checklist.fetchRequest()
+        request.predicate = NSPredicate(format: "repeatingTaskList != nil AND isDone == NO")
+        guard let runs = try? context.fetch(request) else { return 0 }
+
+        var resolved = 0
+        let now = Date()
+        for run in runs {
+            guard let due = run.createdAt else { continue }
+            let stamp = resolutionTimestamp(for: run.repeatingTaskList, on: due)
+
+            if let items = run.items as? Set<ChecklistItem> {
+                for item in items where item.resolvedAt == nil {
+                    if CheckKind(raw: item.kind) == .toggle {
+                        item.boolValue = true
+                    }
+                    item.resolvedAt = stamp
+                }
+            }
+            if run.responsible == nil, let responsible {
+                run.responsible = responsible
+            }
+            run.isDone = true
+            run.completedAt = stamp
+            run.updatedAt = now
+            resolved += 1
+        }
+        if resolved > 0 {
+            try? context.save()
+        }
+        return resolved
+    }
+
+    /// Compose a Date at the list's `timeOfDay` on the given calendar
+    /// day. Falls back to 09:45 if the list or its timeOfDay is missing
+    /// / unparseable.
+    private static func resolutionTimestamp(for list: RepeatingTaskList?, on day: Date) -> Date {
+        let cal = Calendar(identifier: .gregorian)
+        let fallback = cal.date(bySettingHour: 9, minute: 45, second: 0, of: day) ?? day
+        guard let raw = list?.timeOfDay,
+              let parsed = parseTimeOfDay(raw),
+              let composed = cal.date(bySettingHour: parsed.hour,
+                                       minute: parsed.minute,
+                                       second: 0,
+                                       of: day) else {
+            return fallback
+        }
+        return composed
+    }
+
     /// Creates a single Checklist instance for the given list and date
     /// without touching `lastFiredAt`. Use this for backdated entries
     /// (e.g. recording cleaning shifts that happened before the app was

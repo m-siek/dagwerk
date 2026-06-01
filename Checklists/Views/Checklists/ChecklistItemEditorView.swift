@@ -37,19 +37,27 @@ struct ChecklistItemEditorView: View {
                 CompositeItemEditor(item: item,
                                     values: $compositeValues,
                                     hasAnswer: $hasAnswer)
+                    .disabled(!isEditable)
             } else {
                 Section {
                     singleFieldEditor(for: kind)
+                        .disabled(!isEditable)
                 }
             }
 
             Section(L("item.comment", lang)) {
-                TextField(L("item.commentPlaceholder", lang),
-                          text: $commentValue, axis: .vertical)
-                    .lineLimit(4, reservesSpace: true)
+                if isEditable {
+                    TextField(L("item.commentPlaceholder", lang),
+                              text: $commentValue, axis: .vertical)
+                        .lineLimit(4, reservesSpace: true)
+                } else {
+                    Text(commentValue.isEmpty ? "—" : commentValue)
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
 
-            if hasAnswer, canProcess {
+            if hasAnswer, isEditable {
                 Section {
                     Button(role: .destructive) {
                         clearAnswer(kind: kind)
@@ -67,11 +75,15 @@ struct ChecklistItemEditorView: View {
         #endif
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button(L("common.cancel", lang)) { dismiss() }
+                Button(L(isEditable ? "common.cancel" : "common.done", lang)) {
+                    dismiss()
+                }
             }
-            ToolbarItem(placement: .confirmationAction) {
-                Button(L("common.save", lang)) { save(kind: kind) }
-                    .disabled(!canSave(kind: kind) || !canProcess)
+            if isEditable {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(L("common.save", lang)) { save(kind: kind) }
+                        .disabled(!canSave(kind: kind))
+                }
             }
             if canDelete {
                 ToolbarItem(placement: .destructiveAction) {
@@ -108,14 +120,20 @@ struct ChecklistItemEditorView: View {
     }
 
     /// When `checklist.responsible` is set, only that user can edit /
-    /// mark done / delete. Admin status doesn't override. Defence in
-    /// depth — the parent (`ChecklistDetailView`) won't open this sheet
-    /// when `canProcess == false`, but if it ever does the buttons here
-    /// stay disabled anyway.
+    /// mark done / delete. Admin status doesn't override.
     private var canProcess: Bool {
         guard let responsible = item.checklist?.responsible else { return true }
         guard let current = session.currentUser(in: viewContext) else { return false }
         return current.objectID == responsible.objectID
+    }
+
+    /// True when the user is allowed to modify the item. False when the
+    /// parent checklist is done (immutable history) OR a different
+    /// responsible is assigned. The editor opens in either case so the
+    /// user can view + copy content; inputs are just disabled.
+    private var isEditable: Bool {
+        guard !(item.checklist?.isDone ?? true) else { return false }
+        return canProcess
     }
 
     private func deleteItem() {
@@ -153,12 +171,18 @@ struct ChecklistItemEditorView: View {
             .pickerStyle(.segmented)
             #endif
         case .text:
-            TextField(L("item.answer.textPlaceholder", lang),
-                      text: $textValue, axis: .vertical)
-                .lineLimit(5, reservesSpace: true)
-                .onChange(of: textValue) { _, newValue in
-                    hasAnswer = !newValue.trimmingCharacters(in: .whitespaces).isEmpty
-                }
+            if isEditable {
+                TextField(L("item.answer.textPlaceholder", lang),
+                          text: $textValue, axis: .vertical)
+                    .lineLimit(5, reservesSpace: true)
+                    .onChange(of: textValue) { _, newValue in
+                        hasAnswer = !newValue.trimmingCharacters(in: .whitespaces).isEmpty
+                    }
+            } else {
+                Text(textValue.isEmpty ? "—" : textValue)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
         case .date:
             DatePicker(L("item.answer.datePlaceholder", lang),
                        selection: $dateValue,

@@ -3481,6 +3481,34 @@
         "en" : { "stringUnit" : { "state" : "translated", "value" : "For runs that weren't recorded automatically (e.g. before the app was in use)." } }
       }
     },
+    "repeating.bulkResolve" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Offene Durchgänge nachtragen" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Backfill open runs" } }
+      }
+    },
+    "repeating.bulkResolve.action" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Alle nachtragen" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Backfill all" } }
+      }
+    },
+    "repeating.bulkResolve.confirm" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Alle offenen Durchgänge nachtragen?" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Backfill every open run?" } }
+      }
+    },
+    "repeating.bulkResolve.hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Jeder offene Durchgang wird mit dem geplanten Zeitpunkt seines Fälligkeitstags als erledigt markiert. Unbeantwortete Ja/Nein-Punkte werden als „bestanden\" gesetzt. Diese Aktion ist nicht rückgängig zu machen." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Every open run will be marked done at its scheduled time on its due date. Unanswered yes/no items are set to \"pass\". This action cannot be undone." } }
+      }
+    },
     "repeating.delete.confirm" : {
       "extractionState" : "manual",
       "localizations" : {

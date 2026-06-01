@@ -130,14 +130,15 @@ struct ChecklistDetailView: View {
                 ForEach(visibleItems) { item in
                     HStack(spacing: 8) {
                         Button {
-                            if !checklist.isDone, canProcess {
-                                editingItem = item
-                            }
+                            // Always allow opening — the editor itself
+                            // goes read-only when the checklist is done
+                            // or the current user isn't the responsible.
+                            // View + copy stays available after completion.
+                            editingItem = item
                         } label: {
                             ItemSummaryRow(item: item)
                         }
                         .buttonStyle(.plain)
-                        .disabled(checklist.isDone || !canProcess)
 
                         if item.resolvedAt == nil, !checklist.isDone, canProcess {
                             Button {
