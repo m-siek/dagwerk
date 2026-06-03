@@ -25,6 +25,11 @@ struct CompositeItemEditor: View {
     @ObservedObject var item: ChecklistItem
     @Binding var values: [UUID: CompositeFieldValue]
     @Binding var hasAnswer: Bool
+    /// When true (read-only), text-kind sub-fields render as selectable
+    /// `Text` instead of a `TextField` so macOS users can copy values
+    /// out of a done / non-process-able checklist. Defaults to false
+    /// (editable) for backwards compatibility with existing call sites.
+    var isReadOnly: Bool = false
 
     var body: some View {
         ForEach(sortedFields, id: \.objectID) { field in
@@ -53,18 +58,32 @@ struct CompositeItemEditor: View {
         let kind = CheckKind(raw: field.kind)
         switch kind {
         case .text:
-            TextField(L("item.answer.textPlaceholder", lang),
-                      text: textBinding(for: id),
-                      axis: .vertical)
-                .lineLimit(5, reservesSpace: true)
+            if isReadOnly {
+                let raw = values[id]?.text ?? ""
+                // Plain Text + textSelection deliberately not wrapped in
+                // a .disabled() — macOS disables text selection on
+                // disabled subtrees. The parent passes isReadOnly here
+                // and refrains from applying .disabled to keep this
+                // selectable.
+                Text(raw.isEmpty ? "—" : raw)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                TextField(L("item.answer.textPlaceholder", lang),
+                          text: textBinding(for: id),
+                          axis: .vertical)
+                    .lineLimit(5, reservesSpace: true)
+            }
         case .date:
             VStack(alignment: .leading, spacing: 8) {
                 Toggle(L("vendors.vendorSince.set", lang),
                        isOn: dateActiveBinding(for: id))
+                    .disabled(isReadOnly)
                 if values[id]?.dateActive ?? false {
                     DatePicker(L("item.answer.datePlaceholder", lang),
                                selection: dateBinding(for: id),
                                displayedComponents: [.date])
+                        .disabled(isReadOnly)
                 }
             }
         case .toggle:
@@ -77,6 +96,7 @@ struct CompositeItemEditor: View {
             #if os(iOS)
             .pickerStyle(.segmented)
             #endif
+            .disabled(isReadOnly)
         case .composite, .unknown:
             Text(L("kind.unknown", lang))
                 .foregroundStyle(.secondary)

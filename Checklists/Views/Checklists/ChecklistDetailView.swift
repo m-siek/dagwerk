@@ -186,6 +186,7 @@ struct ChecklistDetailView: View {
             }
         }
         .formStyle(.grouped)
+        .textSelection(.enabled)
         .searchable(text: $search,
                     prompt: Text(L("checklists.searchItems", lang)))
         .navigationTitle(checklist.title ?? "")

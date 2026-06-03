@@ -79,6 +79,7 @@ struct RepeatingTaskListDetailView: View {
             }
         }
         .formStyle(.grouped)
+        .textSelection(.enabled)
         .navigationTitle(list.name ?? "")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)

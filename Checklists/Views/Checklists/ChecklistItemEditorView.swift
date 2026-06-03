@@ -34,10 +34,14 @@ struct ChecklistItemEditorView: View {
             }
 
             if kind == .composite {
+                // No outer .disabled() — that would suppress text
+                // selection on macOS even on the read-only Text views.
+                // CompositeItemEditor disables its own input controls
+                // internally based on isReadOnly.
                 CompositeItemEditor(item: item,
                                     values: $compositeValues,
-                                    hasAnswer: $hasAnswer)
-                    .disabled(!isEditable)
+                                    hasAnswer: $hasAnswer,
+                                    isReadOnly: !isEditable)
             } else {
                 Section {
                     singleFieldEditor(for: kind)
@@ -69,6 +73,7 @@ struct ChecklistItemEditorView: View {
             }
         }
         .formStyle(.grouped)
+        .textSelection(.enabled)
         .navigationTitle(L("item.description", lang))
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
