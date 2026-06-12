@@ -261,11 +261,29 @@ struct ImportProductsFromCSVSheet: View {
     }
 
     /// 7Tea and similar German exports are UTF-8 (with BOM). Fall back to
-    /// Windows-1252 if UTF-8 decoding fails so we don't reject legacy files.
+    /// Windows-1252 if UTF-8 decoding fails so we don't reject legacy
+    /// files. The final unmangle step undoes Excel-on-Mac's habit of
+    /// saving UTF-8 content tagged as Latin-1 — without this, "Räucher"
+    /// arrives as "RÃ¤ucher" through the parser.
     private func decodeCSVText(_ data: Data) -> String {
-        if let s = String(data: data, encoding: .utf8) { return s }
-        if let s = String(data: data, encoding: .windowsCP1252) { return s }
-        return String(data: data, encoding: .isoLatin1) ?? ""
+        let raw: String
+        if let s = String(data: data, encoding: .utf8) { raw = s }
+        else if let s = String(data: data, encoding: .windowsCP1252) { raw = s }
+        else { raw = String(data: data, encoding: .isoLatin1) ?? "" }
+        return Self.unmangleDoubleEncodedUTF8(raw)
+    }
+
+    /// If every char in `raw` fits in Latin-1 AND those bytes are valid
+    /// UTF-8, the input was double-encoded — return the recovered form.
+    /// Strings containing characters beyond Latin-1 (legitimate UTF-8
+    /// with multi-byte glyphs, emoji, …) fail the round-trip and we
+    /// return the original. ASCII strings round-trip identically.
+    private static func unmangleDoubleEncodedUTF8(_ raw: String) -> String {
+        guard let latin1Bytes = raw.data(using: .isoLatin1, allowLossyConversion: false),
+              let recovered = String(data: latin1Bytes, encoding: .utf8) else {
+            return raw
+        }
+        return recovered
     }
 
     // MARK: - Persist

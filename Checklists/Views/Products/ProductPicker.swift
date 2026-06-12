@@ -23,7 +23,11 @@ struct ProductPicker: View {
     init(vendor: Vendor?, selection: Binding<Product?>) {
         self.vendor = vendor
         self._selection = selection
-        let predicate = vendor.map { NSPredicate(format: "vendor == %@", $0) }
+        var preds: [NSPredicate] = [NSPredicate(format: "isArchived == NO")]
+        if let vendor { preds.append(NSPredicate(format: "vendor == %@", vendor)) }
+        let predicate: NSPredicate = preds.count == 1
+            ? preds[0]
+            : NSCompoundPredicate(andPredicateWithSubpredicates: preds)
         _products = FetchRequest(
             sortDescriptors: [
                 NSSortDescriptor(keyPath: \Product.designation, ascending: true),

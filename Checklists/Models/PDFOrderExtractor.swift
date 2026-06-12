@@ -33,16 +33,31 @@ enum PDFOrderExtractor {
         var matchedProductID: NSManagedObjectID?
         var matchConfidence: Confidence
         var amount: Double
+        /// Article number captured from the source line, even when no
+        /// vendor catalog match was found. Vendor-specific PDF importers
+        /// populate this; the generic extractor leaves it empty.
+        var articleNumber: String
+        /// Per-line unit token ("kg", "Stck", ...). Vendor-specific only.
+        var unit: String
+        /// `Charge:` lot code lifted from a continuation line. Propagated
+        /// to `OrderLine.lotCode` on commit when non-empty.
+        var lotCode: String
 
         init(rawText: String,
              matchedProductID: NSManagedObjectID? = nil,
              matchConfidence: Confidence = .none,
-             amount: Double = 1) {
+             amount: Double = 1,
+             articleNumber: String = "",
+             unit: String = "",
+             lotCode: String = "") {
             self.id = UUID()
             self.rawText = rawText
             self.matchedProductID = matchedProductID
             self.matchConfidence = matchConfidence
             self.amount = amount
+            self.articleNumber = articleNumber
+            self.unit = unit
+            self.lotCode = lotCode
         }
     }
 
@@ -63,6 +78,11 @@ enum PDFOrderExtractor {
                 return nil
             }
             raw = ocrText
+        }
+        // Per-vendor parser takes precedence when one is registered;
+        // generic extraction is the no-profile fallback.
+        if let importer = VendorPDFOrderImporterRegistry.importer(for: vendor) {
+            return importer.extract(text: raw, vendor: vendor, in: context)
         }
         return extractFromText(raw, vendor: vendor)
     }

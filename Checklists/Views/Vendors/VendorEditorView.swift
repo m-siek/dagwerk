@@ -137,10 +137,8 @@ struct VendorEditorView: View {
                 #endif
             Picker(L("vendors.importProfile", lang), selection: $importProfile) {
                 Text(L("vendors.importProfile.none", lang)).tag("")
-                ForEach(VendorCSVImporterRegistry.all.map { $0.profileID }, id: \.self) { id in
-                    if let display = VendorCSVImporterRegistry.importer(forProfile: id)?.displayName {
-                        Text(display).tag(id)
-                    }
+                ForEach(availableImportProfiles, id: \.id) { profile in
+                    Text(profile.displayName).tag(profile.id)
                 }
             }
             Toggle(L("vendors.vendorSince.set", lang), isOn: $hasVendorSince)
@@ -303,6 +301,27 @@ struct VendorEditorView: View {
         case .create: L("vendors.new", lang)
         case .edit:   L("common.edit", lang)
         }
+    }
+
+    private struct ImportProfileOption: Hashable {
+        let id: String
+        let displayName: String
+    }
+
+    /// Union of CSV product importers and PDF order importers, keyed by
+    /// `profileID`. CSV displayName wins on collisions; profiles ordered
+    /// alphabetically by display name so the Picker is stable.
+    private var availableImportProfiles: [ImportProfileOption] {
+        var byID: [String: String] = [:]
+        for type in VendorCSVImporterRegistry.all {
+            byID[type.profileID] = type.displayName
+        }
+        for type in VendorPDFOrderImporterRegistry.all where byID[type.profileID] == nil {
+            byID[type.profileID] = type.displayName
+        }
+        return byID
+            .map { ImportProfileOption(id: $0.key, displayName: $0.value) }
+            .sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
     }
 
     private func hydrate() {

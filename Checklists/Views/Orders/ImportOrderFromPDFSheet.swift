@@ -363,6 +363,7 @@ struct ImportOrderFromPDFSheet: View {
             row.productDesignation = product.designation ?? ""
             row.articleNumber = product.articleNumber ?? ""
             row.ean = product.ean ?? ""
+            if !line.lotCode.isEmpty { row.lotCode = line.lotCode }
             row.product = product
             row.parentOrder = order
             sort += 1

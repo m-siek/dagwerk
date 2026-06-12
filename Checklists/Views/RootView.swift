@@ -69,7 +69,7 @@ struct RootView: View {
             NSSortDescriptor(key: "vendor.companyName", ascending: true),
             NSSortDescriptor(keyPath: \Product.designation, ascending: true)
         ],
-        predicate: NSPredicate(format: "orderLines.@count > 0"),
+        predicate: NSPredicate(format: "orderLines.@count > 0 AND isArchived == NO"),
         animation: .default)
     private var productsInStock: FetchedResults<Product>
 

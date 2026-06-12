@@ -36,19 +36,22 @@ struct CreateOrderSheet: View {
     init(mode: Mode, onCreated: @escaping (Order) -> Void) {
         self.mode = mode
         self.onCreated = onCreated
-        let predicate: NSPredicate
+        let archivedFilter = NSPredicate(format: "isArchived == NO")
+        let vendorPredicate: NSPredicate
         switch mode {
         case .create(let v):
-            predicate = NSPredicate(format: "vendor == %@", v)
+            vendorPredicate = NSPredicate(format: "vendor == %@", v)
         case .edit(let order):
             if let v = order.vendor {
-                predicate = NSPredicate(format: "vendor == %@", v)
+                vendorPredicate = NSPredicate(format: "vendor == %@", v)
             } else {
                 // Vendor was nullified — show no products. (Real-world:
                 // edit shouldn't run on a vendor-less order.)
-                predicate = NSPredicate(value: false)
+                vendorPredicate = NSPredicate(value: false)
             }
         }
+        let predicate = NSCompoundPredicate(
+            andPredicateWithSubpredicates: [archivedFilter, vendorPredicate])
         _products = FetchRequest(
             sortDescriptors: [
                 NSSortDescriptor(keyPath: \Product.designation, ascending: true),

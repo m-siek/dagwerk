@@ -9,6 +9,7 @@ import CoreData
 struct ProductListView: View {
     @Environment(\.managedObjectContext) private var viewContext
     @EnvironmentObject private var lang: LanguageManager
+    @EnvironmentObject private var session: Session
 
     let vendor: Vendor?
     let inStockOnly: Bool
@@ -20,18 +21,18 @@ struct ProductListView: View {
     @State private var showingCreateOrder = false
     @State private var showingImportPDF = false
     @State private var search: String = ""
+    @State private var pendingArchive: Product?
 
     init(vendor: Vendor? = nil, inStockOnly: Bool = false) {
         self.vendor = vendor
         self.inStockOnly = inStockOnly
 
-        var preds: [NSPredicate] = []
+        var preds: [NSPredicate] = [NSPredicate(format: "isArchived == NO")]
         if let vendor { preds.append(NSPredicate(format: "vendor == %@", vendor)) }
         if inStockOnly { preds.append(NSPredicate(format: "orderLines.@count > 0")) }
-        let predicate: NSPredicate? = preds.isEmpty
-            ? nil
-            : (preds.count == 1 ? preds[0]
-                                : NSCompoundPredicate(andPredicateWithSubpredicates: preds))
+        let predicate: NSPredicate? = preds.count == 1
+            ? preds[0]
+            : NSCompoundPredicate(andPredicateWithSubpredicates: preds)
 
         _products = FetchRequest(
             sortDescriptors: [
@@ -57,13 +58,26 @@ struct ProductListView: View {
                             row(for: product)
                         }
                         .buttonStyle(.plain)
-                    }
-                    .onDelete { offsets in
-                        let visible = filtered
-                        for index in offsets {
-                            viewContext.delete(visible[index])
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            if isAdmin {
+                                Button(role: .destructive) {
+                                    pendingArchive = product
+                                } label: {
+                                    Label(L("products.archive", lang),
+                                          systemImage: "trash")
+                                }
+                            }
                         }
-                        try? viewContext.save()
+                        .contextMenu {
+                            if isAdmin {
+                                Button(role: .destructive) {
+                                    pendingArchive = product
+                                } label: {
+                                    Label(L("products.archive", lang),
+                                          systemImage: "trash")
+                                }
+                            }
+                        }
                     }
                 }
                 .searchable(text: $search, prompt: Text(L("products.search", lang)))
@@ -139,6 +153,29 @@ struct ProductListView: View {
                 .environmentObject(lang)
             }
         }
+        .confirmationDialog(L("products.archive.confirm", lang),
+                            isPresented: Binding(
+                                get: { pendingArchive != nil },
+                                set: { if !$0 { pendingArchive = nil } }),
+                            titleVisibility: .visible) {
+            Button(L("products.archive.action", lang), role: .destructive) {
+                if let target = pendingArchive {
+                    target.isArchived = true
+                    target.updatedAt = Date()
+                    try? viewContext.save()
+                }
+                pendingArchive = nil
+            }
+            Button(L("common.cancel", lang), role: .cancel) {
+                pendingArchive = nil
+            }
+        } message: {
+            Text(L("products.archive.hint", lang))
+        }
+    }
+
+    private var isAdmin: Bool {
+        session.currentUser(in: viewContext)?.isAdmin ?? false
     }
 
     private var navigationTitle: String {

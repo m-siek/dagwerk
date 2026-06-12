@@ -70,7 +70,9 @@ protocol VendorCSVProductImporter {
 enum VendorCSVImporterRegistry {
     /// Registered importers. Adding a new vendor parser is one line here.
     static let all: [any VendorCSVProductImporter.Type] = [
-        SevenTeaCSVImporter.self
+        SevenTeaCSVImporter.self,
+        SomatofuCSVImporter.self,
+        ZielerCSVImporter.self
     ]
 
     static func importer(forProfile id: String?) -> (any VendorCSVProductImporter.Type)? {
