@@ -93,11 +93,16 @@ struct AppEntryView: View {
         openRepeatingTasks = open
         // Sheet binding above re-evaluates whenever this flag flips OR
         // openRepeatingTasks changes, so a non-empty list is required at
-        // presentation time — no empty-dialog edge case possible.
-        if !open.isEmpty {
-            showingRepeatingPrompt = true
-        } else {
+        // presentation time — no empty-dialog edge case possible. The gate
+        // limits presentation to once per calendar day, per user; the flag
+        // is marked only when the prompt is actually shown.
+        guard !open.isEmpty,
+              let userID = session.currentUser(in: viewContext)?.id,
+              RepeatingPromptGate.shouldShow(for: userID) else {
             showingRepeatingPrompt = false
+            return
         }
+        showingRepeatingPrompt = true
+        RepeatingPromptGate.markShown(for: userID)
     }
 }

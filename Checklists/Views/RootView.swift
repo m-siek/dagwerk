@@ -60,9 +60,8 @@ struct RootView: View {
 
     @FetchRequest(
         sortDescriptors: [NSSortDescriptor(keyPath: \Vendor.companyName, ascending: true)],
-        predicate: NSPredicate(format: "products.@count > 0"),
         animation: .default)
-    private var vendorsWithProducts: FetchedResults<Vendor>
+    private var allVendors: FetchedResults<Vendor>
 
     @FetchRequest(
         sortDescriptors: [
@@ -175,7 +174,7 @@ struct RootView: View {
         DisclosureGroup(
             isExpanded: $productsExpanded,
             content: {
-                ForEach(vendorsWithProducts, id: \.objectID) { vendor in
+                ForEach(allVendors, id: \.objectID) { vendor in
                     Label {
                         Text(vendor.displayLabel)
                     } icon: {

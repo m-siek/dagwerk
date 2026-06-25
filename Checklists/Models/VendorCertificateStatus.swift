@@ -41,6 +41,9 @@ enum VendorCertificateEvaluator {
     static func evaluate(vendor: Vendor,
                          now: Date = Date(),
                          calendar: Calendar = .current) -> VendorCertificateStatus {
+        // Per-vendor opt-out: when the admin has disabled the requirement,
+        // the cert state is irrelevant for ordering purposes.
+        if !vendor.bioCertificateRequired { return .ok }
         let certs = (vendor.certificates as? Set<VendorCertificate>) ?? []
         guard !certs.isEmpty else { return .missing }
 

@@ -16,6 +16,7 @@ struct VendorEditorView: View {
     @Environment(\.managedObjectContext) private var viewContext
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var lang: LanguageManager
+    @EnvironmentObject private var session: Session
 
     let mode: Mode
     private let vendorID: NSManagedObjectID?
@@ -27,6 +28,8 @@ struct VendorEditorView: View {
     @State private var city: String = ""
     @State private var externalNumber: String = ""
     @State private var bioCertificateNumber: String = ""
+    @State private var bioCertificateRequired: Bool = true
+    @State private var pendingCertificateDelete: DraftCertificate?
     @State private var hasVendorSince: Bool = false
     @State private var vendorSince: Date = Date()
     @State private var isActive: Bool = true
@@ -135,6 +138,10 @@ struct VendorEditorView: View {
                 #if os(iOS)
                 .textInputAutocapitalization(.never)
                 #endif
+            if isAdmin {
+                Toggle(L("vendors.profile.bioCertRequired", lang),
+                       isOn: $bioCertificateRequired)
+            }
             Picker(L("vendors.importProfile", lang), selection: $importProfile) {
                 Text(L("vendors.importProfile.none", lang)).tag("")
                 ForEach(availableImportProfiles, id: \.id) { profile in
@@ -258,9 +265,26 @@ struct VendorEditorView: View {
                         certificateRow(draft)
                     }
                     .buttonStyle(.plain)
-                }
-                .onDelete { offsets in
-                    deleteCertificates(at: offsets)
+                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                        if isAdmin {
+                            Button(role: .destructive) {
+                                pendingCertificateDelete = draft
+                            } label: {
+                                Label(L("vendors.certificate.delete", lang),
+                                      systemImage: "trash")
+                            }
+                        }
+                    }
+                    .contextMenu {
+                        if isAdmin {
+                            Button(role: .destructive) {
+                                pendingCertificateDelete = draft
+                            } label: {
+                                Label(L("vendors.certificate.delete", lang),
+                                      systemImage: "trash")
+                            }
+                        }
+                    }
                 }
             }
 
@@ -270,6 +294,27 @@ struct VendorEditorView: View {
                 Label(L("vendors.certificate.add", lang), systemImage: "doc.badge.plus")
             }
         }
+        .confirmationDialog(L("vendors.certificate.delete.confirm", lang),
+                            isPresented: Binding(
+                                get: { pendingCertificateDelete != nil },
+                                set: { if !$0 { pendingCertificateDelete = nil } }),
+                            titleVisibility: .visible) {
+            Button(L("vendors.certificate.delete", lang), role: .destructive) {
+                if let target = pendingCertificateDelete {
+                    delete(certificate: target)
+                }
+                pendingCertificateDelete = nil
+            }
+            Button(L("common.cancel", lang), role: .cancel) {
+                pendingCertificateDelete = nil
+            }
+        } message: {
+            Text(L("vendors.certificate.delete.message", lang))
+        }
+    }
+
+    private var isAdmin: Bool {
+        session.currentUser(in: viewContext)?.isAdmin ?? false
     }
 
     @ViewBuilder
@@ -336,6 +381,7 @@ struct VendorEditorView: View {
         city       = vendor.city ?? ""
         externalNumber = vendor.externalNumber ?? ""
         bioCertificateNumber = vendor.bioCertificateNumber ?? ""
+        bioCertificateRequired = vendor.bioCertificateRequired
         importProfile = vendor.importProfile ?? ""
         isActive   = vendor.isActive
         if let since = vendor.vendorSince {
@@ -375,14 +421,11 @@ struct VendorEditorView: View {
         }
     }
 
-    private func deleteCertificates(at offsets: IndexSet) {
-        for index in offsets {
-            let draft = certificates[index]
-            if let existing = draft.existingObject(in: viewContext) {
-                viewContext.delete(existing)
-            }
+    private func delete(certificate draft: DraftCertificate) {
+        if let existing = draft.existingObject(in: viewContext) {
+            viewContext.delete(existing)
         }
-        certificates.remove(atOffsets: offsets)
+        certificates.removeAll { $0.id == draft.id }
     }
 
     private func save() {
@@ -404,6 +447,7 @@ struct VendorEditorView: View {
         let trimmedExternal = externalNumber.trimmingCharacters(in: .whitespacesAndNewlines)
         vendor.externalNumber = trimmedExternal.isEmpty ? nil : trimmedExternal
         vendor.bioCertificateNumber = bioCertificateNumber.trimmingCharacters(in: .whitespacesAndNewlines)
+        vendor.bioCertificateRequired = bioCertificateRequired
         vendor.importProfile = importProfile.trimmingCharacters(in: .whitespacesAndNewlines)
         vendor.vendorSince = hasVendorSince ? vendorSince : nil
         vendor.isActive    = isActive

@@ -4819,6 +4819,27 @@
         }
       }
     },
+    "vendors.certificate.delete" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Zertifikat entfernen" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Delete certificate" } }
+      }
+    },
+    "vendors.certificate.delete.confirm" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Dieses Zertifikat entfernen?" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Delete this certificate?" } }
+      }
+    },
+    "vendors.certificate.delete.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Das Zertifikat wird dauerhaft gelöscht." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "The certificate will be permanently removed." } }
+      }
+    },
     "vendors.certificate.empty" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5395,6 +5416,13 @@
             "value" : "Profile"
           }
         }
+      }
+    },
+    "vendors.profile.bioCertRequired" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Bio-Zertifikat erforderlich" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Bio certificate required" } }
       }
     },
     "vendors.streetAddress" : {

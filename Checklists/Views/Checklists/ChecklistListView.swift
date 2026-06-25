@@ -18,7 +18,6 @@ struct ChecklistListView: View {
         animation: .default)
     private var checklists: FetchedResults<Checklist>
 
-    @State private var selection: Checklist?
     @State private var showingNew = false
     @State private var showDone = false
     @State private var pendingDelete: Checklist?
@@ -29,7 +28,7 @@ struct ChecklistListView: View {
                 ContentUnavailableView(L("checklists.empty", lang),
                                        systemImage: "checklist")
             } else {
-                List(selection: $selection) {
+                List {
                     ForEach(displayed) { checklist in
                         NavigationLink(value: checklist) {
                             ChecklistRow(checklist: checklist)
