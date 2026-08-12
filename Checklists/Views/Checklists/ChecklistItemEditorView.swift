@@ -50,7 +50,7 @@ struct ChecklistItemEditorView: View {
             }
 
             Section(L("item.comment", lang)) {
-                if isEditable {
+                if isCommentEditable {
                     TextField(L("item.commentPlaceholder", lang),
                               text: $commentValue, axis: .vertical)
                         .lineLimit(4, reservesSpace: true)
@@ -80,7 +80,7 @@ struct ChecklistItemEditorView: View {
         #endif
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button(L(isEditable ? "common.cancel" : "common.done", lang)) {
+                Button(L((isEditable || isCommentEditable) ? "common.cancel" : "common.done", lang)) {
                     dismiss()
                 }
             }
@@ -88,6 +88,13 @@ struct ChecklistItemEditorView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(L("common.save", lang)) { save(kind: kind) }
                         .disabled(!canSave(kind: kind))
+                }
+            } else if isCommentEditable {
+                // Decisions are locked once done, but the comment can still
+                // be added or amended without re-stamping the resolution.
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(L("common.save", lang)) { saveCommentOnly() }
+                        .disabled(!commentChanged)
                 }
             }
             if canDelete {
@@ -139,6 +146,18 @@ struct ChecklistItemEditorView: View {
     private var isEditable: Bool {
         guard !(item.checklist?.isDone ?? true) else { return false }
         return canProcess
+    }
+
+    /// The comment stays editable even after the checklist is done —
+    /// decisions are frozen history, notes are not. Still respects the
+    /// responsible gate (a checklist assigned to someone else is read-only).
+    private var isCommentEditable: Bool {
+        canProcess
+    }
+
+    private var commentChanged: Bool {
+        let current = (item.comment ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return commentValue.trimmingCharacters(in: .whitespacesAndNewlines) != current
     }
 
     private func deleteItem() {
@@ -254,6 +273,20 @@ struct ChecklistItemEditorView: View {
             checklist.completedAt = now
         }
 
+        do {
+            try viewContext.save()
+            dismiss()
+        } catch {
+            viewContext.rollback()
+        }
+    }
+
+    /// Persists only the comment, leaving the decision, `resolvedAt`, and
+    /// the parent checklist's done state untouched. Used after completion.
+    private func saveCommentOnly() {
+        let trimmed = commentValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        item.comment = trimmed.isEmpty ? nil : trimmed
+        item.checklist?.updatedAt = Date()
         do {
             try viewContext.save()
             dismiss()

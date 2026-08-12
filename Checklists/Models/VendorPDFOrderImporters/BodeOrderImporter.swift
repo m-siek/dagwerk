@@ -37,7 +37,7 @@ enum BodeOrderImporter: VendorOrderImporter {
     static func extract(text: String,
                         vendor: Vendor,
                         in context: NSManagedObjectContext) -> PDFOrderExtractor.ExtractedOrder {
-        let productByArticle = catalogIndex(vendor: vendor)
+        let catalog = PDFOrderExtractor.catalogIndex(for: vendor)
 
         // Strip the object-replacement characters Apple Mail leaves where
         // inline images sat, then keep non-empty logical lines.
@@ -88,12 +88,11 @@ enum BodeOrderImporter: VendorOrderImporter {
             index = j
 
             let (measure, unit) = splitPack(size)
-            let key = article.lowercased()
-            let matchedID = productByArticle[key]
+            let matched = PDFOrderExtractor.match(articleNumber: article, in: catalog)
             candidates.append(PDFOrderExtractor.CandidateLine(
                 rawText: rawParts.joined(separator: "\n"),
-                matchedProductID: matchedID,
-                matchConfidence: matchedID != nil ? .articleNumber : .none,
+                matchedProductID: matched.id,
+                matchConfidence: matched.confidence,
                 amount: amount > 0 ? amount : 1,
                 articleNumber: article,
                 unit: unit,
@@ -157,19 +156,5 @@ enum BodeOrderImporter: VendorOrderImporter {
             return (trimmed, "")
         }
         return (String(trimmed[..<r.lowerBound]), String(trimmed[r]))
-    }
-
-    // MARK: - Vendor catalog
-
-    private static func catalogIndex(vendor: Vendor) -> [String: NSManagedObjectID] {
-        guard let products = vendor.products as? Set<Product> else { return [:] }
-        var map: [String: NSManagedObjectID] = [:]
-        for product in products {
-            let key = (product.articleNumber ?? "")
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-                .lowercased()
-            if !key.isEmpty { map[key] = product.objectID }
-        }
-        return map
     }
 }

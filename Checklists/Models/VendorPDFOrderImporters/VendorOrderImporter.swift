@@ -33,7 +33,8 @@ enum VendorOrderImporterRegistry {
     /// Registered importers. Adding a new vendor parser is one line here.
     static let all: [any VendorOrderImporter.Type] = [
         ZielerOrderPDFImporter.self,
-        BodeOrderImporter.self
+        BodeOrderImporter.self,
+        RieckensOrderPDFImporter.self
     ]
 
     static func importer(forProfile id: String?) -> (any VendorOrderImporter.Type)? {

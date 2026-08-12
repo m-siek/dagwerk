@@ -862,6 +862,79 @@ struct ChecklistsTests {
         #expect(second.matchedProductID == nil)  // unmatched → quick-create candidate
     }
 
+    // Rieckens "Lieferschein" PDF (flattened). Rows anchored by
+    // <Pos> <5-digit article>; the trailing integer is the Menge. Two rows
+    // wrap (description spills, Menge lands on its own line); the footer is
+    // excluded.
+    @Test func rieckensOrderImporterParsesLieferschein() throws {
+        let context = makeContext()
+        let vendor = makeVendor(in: context, profile: "Rieckens")
+        let known = Product(context: context)
+        known.id = UUID()
+        known.articleNumber = "10601"
+        known.designation = "Pfandflasche"
+        known.vendor = vendor
+
+        let text = """
+        Lieferschein Datum: 28.07.2026
+        Bestellnr.: 018325 Kundennr.: 20472
+        Pos. Artikelnr. Bezeichnung Chargennr. Menge
+        1 10601 Pfandflasche 1 l Vollmilch 2
+        6 30039 Pfandbecher 500 g Holunder-
+        Zitronenjoghurt
+        1
+        11 99015 → Milchkiste groß 0
+        Alle Artikel stammen aus kontrolliert biologischem Anbau.
+        landmilch GmbH.
+        """
+        let extracted = RieckensOrderPDFImporter.extract(text: text, vendor: vendor, in: context)
+
+        #expect(extracted.orderNumber == "018325")
+        #expect(extracted.customerNumber == "20472")
+        #expect(extracted.orderDate != nil)
+        #expect(extracted.lines.count == 3)   // footer excluded
+
+        let first = try #require(extracted.lines.first { $0.articleNumber == "10601" })
+        #expect(first.designation == "Pfandflasche 1 l Vollmilch")
+        #expect(first.amount == 2)
+        #expect(first.matchedProductID != nil)
+
+        // Wrapped description rejoined across the hyphenated line break.
+        let wrapped = try #require(extracted.lines.first { $0.articleNumber == "30039" })
+        #expect(wrapped.designation == "Pfandbecher 500 g Holunder-Zitronenjoghurt")
+        #expect(wrapped.amount == 1)
+
+        // Zero-quantity deposit line is kept (dropped only at commit).
+        let zero = try #require(extracted.lines.first { $0.articleNumber == "99015" })
+        #expect(zero.amount == 0)
+    }
+
+    // Order matching: article number is strong; when it misses, fall back to
+    // the manufacturer article number (a weaker, confirm-me match).
+    @Test func orderMatchFallsBackToManufacturerArticleNumber() {
+        let context = makeContext()
+        let vendor = makeVendor(in: context, profile: "Bode")
+        let product = Product(context: context)
+        product.id = UUID()
+        product.articleNumber = "CATALOG-1"
+        product.manufacturerArticleNumber = "75066"
+        product.vendor = vendor
+
+        let index = PDFOrderExtractor.catalogIndex(for: vendor)
+
+        let strong = PDFOrderExtractor.match(articleNumber: "CATALOG-1", in: index)
+        #expect(strong.id == product.objectID)
+        #expect(strong.confidence == .articleNumber)
+
+        let fallback = PDFOrderExtractor.match(articleNumber: "75066", in: index)
+        #expect(fallback.id == product.objectID)
+        #expect(fallback.confidence == .mfgArticleNumber)
+
+        let miss = PDFOrderExtractor.match(articleNumber: "does-not-exist", in: index)
+        #expect(miss.id == nil)
+        #expect(miss.confidence == .none)
+    }
+
     @Test func sevenTeaImporterUsesFullIngredientsColumn() throws {
         let context = makeContext()
         let vendor = makeVendor(in: context)

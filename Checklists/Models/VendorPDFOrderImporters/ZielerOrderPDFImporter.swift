@@ -43,7 +43,7 @@ enum ZielerOrderPDFImporter: VendorOrderImporter {
                         vendor: Vendor,
                         in context: NSManagedObjectContext) -> PDFOrderExtractor.ExtractedOrder {
 
-        let productByArticle = catalogIndex(vendor: vendor)
+        let catalog = PDFOrderExtractor.catalogIndex(for: vendor)
 
         let lines = text
             .split(whereSeparator: { $0.isNewline })
@@ -66,7 +66,7 @@ enum ZielerOrderPDFImporter: VendorOrderImporter {
                 }
                 pushIfFinished(current: &current,
                                into: &out,
-                               productByArticle: productByArticle)
+                               catalog: catalog)
 
                 var newBlock = PartialBlock(articleNumber: articleNumber,
                                             rawText: line)
@@ -100,7 +100,7 @@ enum ZielerOrderPDFImporter: VendorOrderImporter {
         }
         pushIfFinished(current: &current,
                        into: &out,
-                       productByArticle: productByArticle)
+                       catalog: catalog)
         return PDFOrderExtractor.ExtractedOrder(lines: out)
     }
 
@@ -207,17 +207,16 @@ enum ZielerOrderPDFImporter: VendorOrderImporter {
     /// Muster row — user-confirmed not to be imported).
     private static func pushIfFinished(current: inout PartialBlock?,
                                        into out: inout [PDFOrderExtractor.CandidateLine],
-                                       productByArticle: [String: NSManagedObjectID]) {
+                                       catalog: PDFOrderExtractor.CatalogIndex) {
         guard let pending = current else { return }
         defer { current = nil }
         guard pending.hasData, pending.amount > 0 else { return }
 
-        let key = pending.articleNumber.lowercased()
-        let matchedID = productByArticle[key]
+        let matched = PDFOrderExtractor.match(articleNumber: pending.articleNumber, in: catalog)
         out.append(PDFOrderExtractor.CandidateLine(
             rawText: pending.rawText,
-            matchedProductID: matchedID,
-            matchConfidence: matchedID != nil ? .articleNumber : .none,
+            matchedProductID: matched.id,
+            matchConfidence: matched.confidence,
             amount: pending.amount,
             articleNumber: pending.articleNumber,
             unit: pending.unit,
@@ -247,17 +246,4 @@ enum ZielerOrderPDFImporter: VendorOrderImporter {
         unitTokens.contains(s.lowercased())
     }
 
-    // MARK: - Vendor catalog
-
-    private static func catalogIndex(vendor: Vendor) -> [String: NSManagedObjectID] {
-        guard let products = vendor.products as? Set<Product> else { return [:] }
-        var map: [String: NSManagedObjectID] = [:]
-        for product in products {
-            let key = (product.articleNumber ?? "")
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-                .lowercased()
-            if !key.isEmpty { map[key] = product.objectID }
-        }
-        return map
-    }
 }

@@ -45,6 +45,13 @@ struct OrderDetailView: View {
                             .foregroundStyle(.secondary)
                     }
                 }
+                if let fileName = order.importFileName, !fileName.isEmpty {
+                    LabeledContent(L("orders.importedFile", lang)) {
+                        Text(fileName)
+                            .foregroundStyle(.secondary)
+                            .textSelection(.enabled)
+                    }
+                }
                 if order.isSent, let sentAt = order.sentAt {
                     LabeledContent(L("orders.sent", lang)) {
                         Label(

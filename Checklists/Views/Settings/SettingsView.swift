@@ -12,6 +12,7 @@ struct SettingsView: View {
     @EnvironmentObject private var session: Session
 
     @State private var showingChangePassword = false
+    @State private var showingDuplicates = false
 
     var body: some View {
         Form {
@@ -58,10 +59,27 @@ struct SettingsView: View {
                         .environmentObject(lang)
                         .environmentObject(session)
                 }
+
+                if user.isAdmin {
+                    Section(L("settings.maintenance", lang)) {
+                        Button {
+                            showingDuplicates = true
+                        } label: {
+                            Label(L("maintenance.duplicates", lang),
+                                  systemImage: "square.on.square.dashed")
+                        }
+                        .help(L("maintenance.duplicates", lang))
+                    }
+                }
             }
         }
         .navigationTitle(L("settings.title", lang))
         .formStyle(.grouped)
+        .sheet(isPresented: $showingDuplicates) {
+            DuplicateProductsView()
+                .environmentObject(lang)
+                .environment(\.managedObjectContext, viewContext)
+        }
     }
 }
 

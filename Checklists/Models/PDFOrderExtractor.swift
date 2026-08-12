@@ -133,6 +133,47 @@ enum PDFOrderExtractor {
         return attributed.string
     }
 
+    // MARK: - Vendor catalog matching (article number, manufacturer fallback)
+
+    /// Article-number lookup tables for one vendor's catalog.
+    struct CatalogIndex {
+        var byArticle: [String: NSManagedObjectID] = [:]
+        var byManufacturer: [String: NSManagedObjectID] = [:]
+    }
+
+    static func catalogIndex(for vendor: Vendor) -> CatalogIndex {
+        var index = CatalogIndex()
+        guard let products = vendor.products as? Set<Product> else { return index }
+        for product in products {
+            let article = (product.articleNumber ?? "")
+                .trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            if !article.isEmpty, index.byArticle[article] == nil {
+                index.byArticle[article] = product.objectID
+            }
+            let manufacturer = (product.manufacturerArticleNumber ?? "")
+                .trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            if !manufacturer.isEmpty, index.byManufacturer[manufacturer] == nil {
+                index.byManufacturer[manufacturer] = product.objectID
+            }
+        }
+        return index
+    }
+
+    /// Matches an order line's article number against a vendor's catalog:
+    /// first the product article number (strong), then the manufacturer
+    /// article number (fallback). The fallback fires when the vendor's order
+    /// number is stored on the catalog product as its manufacturer article
+    /// number — the display names then usually differ, so the review UI
+    /// treats it as a suggestion for the user to confirm.
+    static func match(articleNumber: String,
+                      in index: CatalogIndex) -> (id: NSManagedObjectID?, confidence: Confidence) {
+        let key = articleNumber.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !key.isEmpty else { return (nil, .none) }
+        if let id = index.byArticle[key] { return (id, .articleNumber) }
+        if let id = index.byManufacturer[key] { return (id, .mfgArticleNumber) }
+        return (nil, .none)
+    }
+
     /// Pure-text variant — useful for unit tests and for the OCR pipeline.
     static func extractFromText(_ raw: String,
                                 vendor: Vendor) -> [CandidateLine] {

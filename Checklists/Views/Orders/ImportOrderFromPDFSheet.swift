@@ -26,6 +26,7 @@ struct ImportOrderFromPDFSheet: View {
     @State private var orderNumber: String = ""
     @State private var orderDate: Date? = nil
     @State private var customerNumber: String = ""
+    @State private var createdDate: Date = Date()
     @State private var didExtract: Bool = false
     @State private var includes: [UUID: Bool] = [:]
     @State private var pickerLineID: UUID?
@@ -179,7 +180,7 @@ struct ImportOrderFromPDFSheet: View {
             Form {
                 Section {
                     if let pickedFileName {
-                        LabeledContent("PDF") {
+                        LabeledContent(L("orders.import.file", lang)) {
                             Text(pickedFileName)
                                 .foregroundStyle(.secondary)
                         }
@@ -188,6 +189,9 @@ struct ImportOrderFromPDFSheet: View {
                                 matchedCount, lines.count))
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                    DatePicker(L("orders.import.createdDate", lang),
+                               selection: $createdDate,
+                               displayedComponents: [.date])
                     Button(L("orders.import.pdf.replaceFile", lang)) {
                         didExtract = false
                         pickedFileName = nil
@@ -292,7 +296,9 @@ struct ImportOrderFromPDFSheet: View {
 
     private func defaultIncluded(for id: UUID) -> Bool {
         guard let line = lines.first(where: { $0.id == id }) else { return false }
-        return line.matchedProductID != nil
+        // Only strong matches (article number / EAN) are pre-selected.
+        // Manufacturer-article fallbacks need the user to confirm.
+        return line.matchedProductID != nil && line.matchConfidence >= .articleNumber
     }
 
     private func liveProduct(for line: PDFOrderExtractor.CandidateLine) -> Product? {
@@ -359,6 +365,9 @@ struct ImportOrderFromPDFSheet: View {
                 self.orderNumber = extracted?.orderNumber ?? ""
                 self.orderDate = extracted?.orderDate
                 self.customerNumber = extracted?.customerNumber ?? ""
+                // Default the created date to the order date from the file,
+                // falling back to today when the file has none.
+                self.createdDate = extracted?.orderDate ?? Date()
                 self.includes = [:]
                 self.didExtract = true
                 self.isProcessing = false
@@ -371,13 +380,14 @@ struct ImportOrderFromPDFSheet: View {
     private func performImport() {
         let order = Order(context: viewContext)
         order.id = UUID()
-        order.createdAt = Date()
+        order.createdAt = createdDate
         order.notes = ""
         order.isSent = false
         order.vendor = vendor
         order.orderNumber = orderNumber
         order.orderDate = orderDate
         order.customerNumber = customerNumber
+        order.importFileName = pickedFileName ?? ""
 
         var sort: Int16 = 0
         var added = false
@@ -456,16 +466,40 @@ private struct ImportLineRow: View {
             }
 
             if let product = matchedProduct {
-                Button(action: onPickProduct) {
-                    HStack {
-                        ProductSummaryRow(product: product)
-                        Spacer()
-                        Image(systemName: "chevron.right")
-                            .font(.caption)
-                            .foregroundStyle(.tertiary)
+                VStack(alignment: .leading, spacing: 6) {
+                    Button(action: onPickProduct) {
+                        HStack {
+                            ProductSummaryRow(product: product)
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.caption)
+                                .foregroundStyle(.tertiary)
+                        }
+                    }
+                    .buttonStyle(.plain)
+
+                    // Fallback match via manufacturer article number: the
+                    // catalog and order names usually differ, so show both
+                    // and let the user confirm (tick) or create a new article.
+                    if line.matchConfidence < .articleNumber {
+                        Label(L("orders.import.matchedByMfg", lang),
+                              systemImage: "questionmark.circle")
+                            .font(.caption.bold())
+                            .foregroundStyle(.orange)
+                        if !line.designation.isEmpty {
+                            Text("\(L("orders.import.orderName", lang)) \(line.designation)")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        HStack {
+                            Spacer()
+                            Button(L("orders.import.addToCatalog", lang),
+                                   action: onCreateProduct)
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                        }
                     }
                 }
-                .buttonStyle(.plain)
                 .padding(.leading, 32)
             } else {
                 VStack(alignment: .leading, spacing: 6) {

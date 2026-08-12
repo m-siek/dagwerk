@@ -16,6 +16,16 @@
     "#%@" : {
 
     },
+    "%@ · %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$@"
+          }
+        }
+      }
+    },
     "%@ %@" : {
       "localizations" : {
         "de" : {
@@ -416,6 +426,40 @@
         }
       }
     },
+    "checklists.assignedReadOnly" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Checkliste ist einer anderen Person zugewiesen und kann nur von ihr bearbeitet werden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This checklist is assigned to someone else and can only be processed by them."
+          }
+        }
+      }
+    },
+    "checklists.assignToMe" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mir zuweisen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Assign to me"
+          }
+        }
+      }
+    },
     "checklists.composite.progress" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -467,74 +511,21 @@
         }
       }
     },
-    "checklists.resolveWithoutChecks" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : { "stringUnit" : { "state" : "translated", "value" : "Ohne Prüfung abschließen" } },
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Resolve without checks" } }
-      }
-    },
-    "checklists.resolveWithoutChecks.reason" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : { "stringUnit" : { "state" : "translated", "value" : "Grund" } },
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Reason" } }
-      }
-    },
-    "checklists.resolveWithoutChecks.hint" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : { "stringUnit" : { "state" : "translated", "value" : "Der Grund wird zu den Notizen der Checkliste hinzugefügt (z. B. „Feiertag, keine Reinigung“)." } },
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "The reason is appended to the checklist's notes (e.g. \"Public holiday, no cleaning\")." } }
-      }
-    },
-    "checklists.assignToMe" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : { "stringUnit" : { "state" : "translated", "value" : "Mir zuweisen" } },
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Assign to me" } }
-      }
-    },
     "checklists.hideProcessed" : {
       "extractionState" : "manual",
       "localizations" : {
-        "de" : { "stringUnit" : { "state" : "translated", "value" : "Erledigte ausblenden" } },
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Hide processed" } }
-      }
-    },
-    "checklists.showProcessed" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : { "stringUnit" : { "state" : "translated", "value" : "Erledigte einblenden" } },
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Show processed" } }
-      }
-    },
-    "checklists.assignedReadOnly" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : { "stringUnit" : { "state" : "translated", "value" : "Diese Checkliste ist einer anderen Person zugewiesen und kann nur von ihr bearbeitet werden." } },
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "This checklist is assigned to someone else and can only be processed by them." } }
-      }
-    },
-    "checklists.item.quickResolve" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : { "stringUnit" : { "state" : "translated", "value" : "Erledigt" } },
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Done" } }
-      }
-    },
-    "checklists.item.quickResolve.withComment" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : { "stringUnit" : { "state" : "translated", "value" : "Erledigt mit Kommentar" } },
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Done with comment" } }
-      }
-    },
-    "checklists.item.quickResolve.commentPlaceholder" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : { "stringUnit" : { "state" : "translated", "value" : "Kommentar" } },
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Comment" } }
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erledigte ausblenden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hide processed"
+          }
+        }
       }
     },
     "checklists.item.delete.confirm" : {
@@ -550,6 +541,57 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Delete this item from the checklist?"
+          }
+        }
+      }
+    },
+    "checklists.item.quickResolve" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erledigt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done"
+          }
+        }
+      }
+    },
+    "checklists.item.quickResolve.commentPlaceholder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kommentar"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comment"
+          }
+        }
+      }
+    },
+    "checklists.item.quickResolve.withComment" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erledigt mit Kommentar"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done with comment"
           }
         }
       }
@@ -673,6 +715,57 @@
         }
       }
     },
+    "checklists.resolveWithoutChecks" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ohne Prüfung abschließen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resolve without checks"
+          }
+        }
+      }
+    },
+    "checklists.resolveWithoutChecks.hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Grund wird zu den Notizen der Checkliste hinzugefügt (z. B. „Feiertag, keine Reinigung“)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The reason is appended to the checklist's notes (e.g. \"Public holiday, no cleaning\")."
+          }
+        }
+      }
+    },
+    "checklists.resolveWithoutChecks.reason" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grund"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reason"
+          }
+        }
+      }
+    },
     "checklists.responsible" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -703,6 +796,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Search items"
+          }
+        }
+      }
+    },
+    "checklists.showProcessed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erledigte einblenden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show processed"
           }
         }
       }
@@ -1648,6 +1758,200 @@
         }
       }
     },
+    "maintenance.duplicates" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Doppelte Produkte"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duplicate products"
+          }
+        }
+      }
+    },
+    "maintenance.duplicates.archived" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "archiviert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "archived"
+          }
+        }
+      }
+    },
+    "maintenance.duplicates.delete" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d löschen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete %d"
+          }
+        }
+      }
+    },
+    "maintenance.duplicates.delete.confirm" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unreferenzierte Duplikate löschen?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete unreferenced duplicates?"
+          }
+        }
+      }
+    },
+    "maintenance.duplicates.delete.hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die ausgewählten Produkte werden endgültig gelöscht."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The selected products will be permanently deleted."
+          }
+        }
+      }
+    },
+    "maintenance.duplicates.noVendorArticle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "ohne Hersteller-Artikelnr." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "no manufacturer article no." } }
+      }
+    },
+    "maintenance.duplicates.delete.refsWarning" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Achtung: %d ausgewählte Produkte sind in Bestellungen oder Checklisten referenziert. Deren Verknüpfung wird entfernt (die Belege bleiben erhalten)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warning: %d selected products are referenced in orders or checklists. Their link will be removed (the records themselves are kept)."
+          }
+        }
+      }
+    },
+    "maintenance.duplicates.none" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Duplikate gefunden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No duplicates found"
+          }
+        }
+      }
+    },
+    "maintenance.duplicates.refs" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d in Bestellungen · %d in Checklisten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d in orders · %d in checklists"
+          }
+        }
+      }
+    },
+    "maintenance.duplicates.summary" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d Gruppen · %d ausgewählt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d groups · %d selected"
+          }
+        }
+      }
+    },
+    "maintenance.duplicates.willDelete" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "löschen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "delete"
+          }
+        }
+      }
+    },
+    "maintenance.duplicates.willKeep" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "behalten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "keep"
+          }
+        }
+      }
+    },
     "orders.amount" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1954,6 +2258,40 @@
         }
       }
     },
+    "orders.import" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestellung importieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import order"
+          }
+        }
+      }
+    },
+    "orders.import.addToCatalog" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zum Katalog hinzufügen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add to catalog"
+          }
+        }
+      }
+    },
     "orders.import.csv.dropHint" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2005,38 +2343,59 @@
         }
       }
     },
-    "orders.import" : {
+    "orders.import.createdDate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Erstelldatum" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Created date" } }
+      }
+    },
+    "orders.importedFile" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bestellung importieren"
+            "value" : "Importierte Datei"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Import order"
+            "value" : "Imported file"
           }
         }
       }
     },
-    "orders.import.addToCatalog" : {
+    "orders.import.file" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zum Katalog hinzufügen"
+            "value" : "Datei"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Add to catalog"
+            "value" : "File"
           }
         }
+      }
+    },
+    "orders.import.matchedByMfg" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Über Hersteller-Artikelnr. gefunden – Namen weichen ab. Bitte bestätigen oder neu anlegen." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Matched by manufacturer article no. – names differ. Confirm or create new." } }
+      }
+    },
+    "orders.import.orderName" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Bestellung:" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "From order:" } }
       }
     },
     "orders.import.pdf" : {
@@ -2113,13 +2472,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "PDF auswählen"
+            "value" : "Datei auswählen"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pick PDF"
+            "value" : "Pick file"
           }
         }
       }
@@ -2130,13 +2489,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "PDF wird verarbeitet …"
+            "value" : "Datei wird verarbeitet …"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Processing PDF…"
+            "value" : "Processing file…"
           }
         }
       }
@@ -2181,13 +2540,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bestellung aus PDF – %@"
+            "value" : "Bestellung aus Datei – %@"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Order from PDF – %@"
+            "value" : "Order from file – %@"
           }
         }
       }
@@ -2198,13 +2557,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "PDF enthält keinen lesbaren Text. Wähle eine andere Datei oder erfasse die Bestellung manuell."
+            "value" : "Die Datei enthält keinen lesbaren Text. Wähle eine andere Datei oder erfasse die Bestellung manuell."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "PDF contains no extractable text. Pick another file or enter the order manually."
+            "value" : "The file contains no extractable text. Pick another file or enter the order manually."
           }
         }
       }
@@ -2447,40 +2806,6 @@
         }
       }
     },
-    "orders.orderDate" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bestelldatum"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Order date"
-          }
-        }
-      }
-    },
-    "orders.orderNumber" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Auftragsnummer"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Order number"
-          }
-        }
-      }
-    },
     "orders.markSent" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2511,6 +2836,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mark this order as sent? It can no longer be edited afterward."
+          }
+        }
+      }
+    },
+    "orders.orderDate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestelldatum"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Order date"
+          }
+        }
+      }
+    },
+    "orders.orderNumber" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auftragsnummer"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Order number"
           }
         }
       }
@@ -3286,29 +3645,69 @@
     "products.archive" : {
       "extractionState" : "manual",
       "localizations" : {
-        "de" : { "stringUnit" : { "state" : "translated", "value" : "Aus Katalog entfernen" } },
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Remove from catalog" } }
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus Katalog entfernen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove from catalog"
+          }
+        }
       }
     },
     "products.archive.action" : {
       "extractionState" : "manual",
       "localizations" : {
-        "de" : { "stringUnit" : { "state" : "translated", "value" : "Entfernen" } },
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Remove" } }
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entfernen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove"
+          }
+        }
       }
     },
     "products.archive.confirm" : {
       "extractionState" : "manual",
       "localizations" : {
-        "de" : { "stringUnit" : { "state" : "translated", "value" : "Dieses Produkt aus dem Katalog entfernen?" } },
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Remove this product from the catalog?" } }
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Produkt aus dem Katalog entfernen?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove this product from the catalog?"
+          }
+        }
       }
     },
     "products.archive.hint" : {
       "extractionState" : "manual",
       "localizations" : {
-        "de" : { "stringUnit" : { "state" : "translated", "value" : "Bestehende Bestellungen und Checklisten bleiben unverändert. Das Produkt wird in Auswahllisten nicht mehr angeboten." } },
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Existing orders and checklists are kept untouched. The product won't appear in pickers anymore." } }
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestehende Bestellungen und Checklisten bleiben unverändert. Das Produkt wird in Auswahllisten nicht mehr angeboten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Existing orders and checklists are kept untouched. The product won't appear in pickers anymore."
+          }
+        }
       }
     },
     "products.empty" : {
@@ -3368,13 +3767,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "PDF enthält keinen lesbaren Text. Wähle eine andere Datei oder erfasse die Produkte manuell."
+            "value" : "Die Datei enthält keinen lesbaren Text. Wähle eine andere Datei oder erfasse die Bestellung manuell."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "PDF contains no extractable text. Pick another file or enter the products manually."
+            "value" : "The file contains no extractable text. Pick another file or enter the order manually."
           }
         }
       }
@@ -3552,57 +3951,137 @@
     "repeating.addManual" : {
       "extractionState" : "manual",
       "localizations" : {
-        "de" : { "stringUnit" : { "state" : "translated", "value" : "Manuell hinzufügen" } },
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Add manually" } }
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manuell hinzufügen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add manually"
+          }
+        }
       }
     },
     "repeating.addManual.create" : {
       "extractionState" : "manual",
       "localizations" : {
-        "de" : { "stringUnit" : { "state" : "translated", "value" : "Anlegen" } },
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Create" } }
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anlegen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create"
+          }
+        }
       }
     },
     "repeating.addManual.date" : {
       "extractionState" : "manual",
       "localizations" : {
-        "de" : { "stringUnit" : { "state" : "translated", "value" : "Datum & Uhrzeit" } },
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Date & time" } }
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datum & Uhrzeit"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Date & time"
+          }
+        }
       }
     },
     "repeating.addManual.hint" : {
       "extractionState" : "manual",
       "localizations" : {
-        "de" : { "stringUnit" : { "state" : "translated", "value" : "Für Durchgänge, die nicht automatisch erfasst wurden (z. B. vor Einführung der App)." } },
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "For runs that weren't recorded automatically (e.g. before the app was in use)." } }
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für Durchgänge, die nicht automatisch erfasst wurden (z. B. vor Einführung der App)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For runs that weren't recorded automatically (e.g. before the app was in use)."
+          }
+        }
       }
     },
     "repeating.bulkResolve" : {
       "extractionState" : "manual",
       "localizations" : {
-        "de" : { "stringUnit" : { "state" : "translated", "value" : "Offene Durchgänge nachtragen" } },
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Backfill open runs" } }
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offene Durchgänge nachtragen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backfill open runs"
+          }
+        }
       }
     },
     "repeating.bulkResolve.action" : {
       "extractionState" : "manual",
       "localizations" : {
-        "de" : { "stringUnit" : { "state" : "translated", "value" : "Alle nachtragen" } },
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Backfill all" } }
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle nachtragen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backfill all"
+          }
+        }
       }
     },
     "repeating.bulkResolve.confirm" : {
       "extractionState" : "manual",
       "localizations" : {
-        "de" : { "stringUnit" : { "state" : "translated", "value" : "Alle offenen Durchgänge nachtragen?" } },
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Backfill every open run?" } }
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle offenen Durchgänge nachtragen?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backfill every open run?"
+          }
+        }
       }
     },
     "repeating.bulkResolve.hint" : {
       "extractionState" : "manual",
       "localizations" : {
-        "de" : { "stringUnit" : { "state" : "translated", "value" : "Jeder offene Durchgang wird mit dem geplanten Zeitpunkt seines Fälligkeitstags als erledigt markiert. Unbeantwortete Ja/Nein-Punkte werden als „bestanden\" gesetzt. Diese Aktion ist nicht rückgängig zu machen." } },
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Every open run will be marked done at its scheduled time on its due date. Unanswered yes/no items are set to \"pass\". This action cannot be undone." } }
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeder offene Durchgang wird mit dem geplanten Zeitpunkt seines Fälligkeitstags als erledigt markiert. Unbeantwortete Ja/Nein-Punkte werden als „bestanden\" gesetzt. Diese Aktion ist nicht rückgängig zu machen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every open run will be marked done at its scheduled time on its due date. Unanswered yes/no items are set to \"pass\". This action cannot be undone."
+          }
+        }
       }
     },
     "repeating.delete.confirm" : {
@@ -3727,8 +4206,18 @@
     "repeating.frequency.workdays" : {
       "extractionState" : "manual",
       "localizations" : {
-        "de" : { "stringUnit" : { "state" : "translated", "value" : "Werktage (Mo–Sa)" } },
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Workdays (Mon–Sat)" } }
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Werktage (Mo–Sa)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Workdays (Mon–Sat)"
+          }
+        }
       }
     },
     "repeating.lastFired" : {
@@ -4084,6 +4573,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Language"
+          }
+        }
+      }
+    },
+    "settings.maintenance" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wartung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maintenance"
           }
         }
       }
@@ -4890,22 +5396,52 @@
     "vendors.certificate.delete" : {
       "extractionState" : "manual",
       "localizations" : {
-        "de" : { "stringUnit" : { "state" : "translated", "value" : "Zertifikat entfernen" } },
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Delete certificate" } }
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zertifikat entfernen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete certificate"
+          }
+        }
       }
     },
     "vendors.certificate.delete.confirm" : {
       "extractionState" : "manual",
       "localizations" : {
-        "de" : { "stringUnit" : { "state" : "translated", "value" : "Dieses Zertifikat entfernen?" } },
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Delete this certificate?" } }
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Zertifikat entfernen?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete this certificate?"
+          }
+        }
       }
     },
     "vendors.certificate.delete.message" : {
       "extractionState" : "manual",
       "localizations" : {
-        "de" : { "stringUnit" : { "state" : "translated", "value" : "Das Zertifikat wird dauerhaft gelöscht." } },
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "The certificate will be permanently removed." } }
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Zertifikat wird dauerhaft gelöscht."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The certificate will be permanently removed."
+          }
+        }
       }
     },
     "vendors.certificate.empty" : {
@@ -5299,23 +5835,6 @@
         }
       }
     },
-    "vendors.orderImportProfile" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bestell-Import-Profil"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Order import profile"
-          }
-        }
-      }
-    },
     "vendors.inactive" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5346,6 +5865,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "New Vendor"
+          }
+        }
+      }
+    },
+    "vendors.orderImportProfile" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestell-Import-Profil"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Order import profile"
           }
         }
       }
@@ -5506,8 +6042,18 @@
     "vendors.profile.bioCertRequired" : {
       "extractionState" : "manual",
       "localizations" : {
-        "de" : { "stringUnit" : { "state" : "translated", "value" : "Bio-Zertifikat erforderlich" } },
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Bio certificate required" } }
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bio-Zertifikat erforderlich"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bio certificate required"
+          }
+        }
       }
     },
     "vendors.streetAddress" : {

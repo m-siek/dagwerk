@@ -204,17 +204,14 @@ struct ProductListView: View {
                 Text(product.designation?.isEmpty == false ? (product.designation ?? "") : (product.articleNumber ?? ""))
                     .font(.headline)
                 HStack(spacing: 8) {
-                    if let nr = product.articleNumber, !nr.isEmpty {
-                        Text(nr)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
+                    Text("\(L("product.articleNumber", lang)): \(dashed(product.articleNumber))")
+                    Text("\(L("product.manufacturerArticleNumber", lang)): \(dashed(product.manufacturerArticleNumber))")
                     if let mfg = product.manufacturer, !mfg.isEmpty {
                         Text("· \(mfg)")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
                     }
                 }
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
             Spacer()
             if product.salesPrice > 0 {
@@ -224,6 +221,12 @@ struct ProductListView: View {
             }
         }
         .contentShape(Rectangle())
+    }
+
+    /// Trimmed field value, or an en dash when empty.
+    private func dashed(_ value: String?) -> String {
+        let trimmed = (value ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? "–" : trimmed
     }
 
     private func formatPrice(_ value: Double) -> String {

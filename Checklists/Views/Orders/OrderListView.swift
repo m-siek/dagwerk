@@ -88,6 +88,12 @@ private struct OrderRow: View {
             }
             .font(.caption)
             .foregroundStyle(.secondary)
+            if let fileName = order.importFileName, !fileName.isEmpty {
+                Label(fileName, systemImage: "doc")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
         }
         .padding(.vertical, 2)
     }
