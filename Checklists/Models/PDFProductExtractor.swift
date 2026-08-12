@@ -61,7 +61,12 @@ enum PDFProductExtractor {
             }
             raw = ocrText
         }
-        let rows = extractFromText(raw)
+        let rows: [CandidateRow]
+        if let importer = VendorPDFProductImporterRegistry.importer(for: vendor) {
+            rows = importer.extract(text: raw, vendor: vendor, in: context)
+        } else {
+            rows = extractFromText(raw)
+        }
         return await annotateExistingProducts(rows, vendor: vendor, in: context)
     }
 

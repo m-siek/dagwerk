@@ -736,6 +736,132 @@ struct ChecklistsTests {
         #expect(rows.first?.articleNumber == "24033")
     }
 
+    // Real PDFKit linearization fragments from the Gut Rosenkrantz price
+    // list: a top-clumped article run with a wrapped 2-line description, an
+    // oil line with three products concatenated together, and a per-piece
+    // price. Locks in the per-section zip + multi-price split.
+    @Test func gutRosenkrantzImporterHandlesClumpsWrapsAndConcatenation() throws {
+        let context = makeContext()
+        let vendor = makeVendor(in: context, profile: "GutRosenkrantz")
+        let text = """
+        Flocken, Müsli und Pops
+        Art. Nr. Beschreibung Gebinde Preis
+        in EUR/kg Herkunft Verpackung Kunststoff
+        10523 Haferflocken fein BIOLAND 25 kg 1,50 EU 2- lagiger Papiersack keiner
+        18249 11539 11541 10315 Cornflakes ungesüßt Bio 7 kg 5,89 EU Papiersack keiner
+        Früchte Müsli Bio
+        (4 x 2,5 kg) 10 kg 7,99 EU/nicht EU Beutel im Karton PE/PA
+        Schoko Müsli Bio
+        (4 x 2,5 kg) 10 kg 7,99 EU/nicht EU Beutel im Karton PE/PA
+        Amaranth gepoppt Bio 15 kg 5,78 IN PE Beutel PE
+        Öle, Fette und Essig
+        Art. Nr. Beschreibung Gebinde Preis
+        in EUR/kg Herkunft Verpackung Kunststoff
+        15018 15028 15062
+        Leinöl nativ Bio 5 l 4,98 EU Kanister Weißblech Olivenöl extra virgin Bio 5 l 6,99 EU Nicht EU Kanister Kunststoff Rapsöl mild gedämpft Bio 10 l 2,98 EU Nicht EU bag-in-box (Karton) LLDPE/EVOH/LLDPE
+        Backmittel
+        Art. Nr. Beschreibung Gebinde Preis
+        in EUR/kg Herkunft Verpackung Kunststoff
+        13997 BIOREAL Trockenhefe Bio 500 g 20,82/Stück EU Tüte PET/PE/Aluminium
+        """
+        let rows = GutRosenkrantzPDFImporter.extract(text: text, vendor: vendor, in: context)
+        #expect(rows.count == 9)
+
+        func row(_ article: String) throws -> PDFProductExtractor.CandidateRow {
+            try #require(rows.first { $0.articleNumber == article })
+        }
+
+        // Top-clumped article, single-line row.
+        #expect(try row("18249").designation == "Cornflakes ungesüßt Bio")
+
+        // Wrapped description reassembled; article from the clump, in order.
+        let fruechte = try row("11539")
+        #expect(fruechte.designation == "Früchte Müsli Bio (4 x 2,5 kg)")
+        #expect(fruechte.purchasePrice == 7.99)
+        #expect(fruechte.unit == "kg")
+        #expect(fruechte.productGroup == "Flocken, Müsli und Pops")
+
+        // Three products concatenated on one physical line, split into three
+        // clean rows with previous-row trailing columns stripped.
+        #expect(try row("15028").designation == "Olivenöl extra virgin Bio")
+        #expect(try row("15062").designation == "Rapsöl mild gedämpft Bio")
+        #expect(try row("15028").purchasePrice == 6.99)
+
+        // Per-piece price.
+        let hefe = try row("13997")
+        #expect(hefe.purchasePrice == 20.82)
+        #expect(hefe.unit == "Stück")
+    }
+
+    // Bode Naturkost mail order-confirmation (RTFD → flattened text). The
+    // ￼ (U+FFFC) marks the inline product image and must be stripped; the
+    // Rabatt block and footer carry no article number and are excluded.
+    @Test func bodeOrderImporterParsesConfirmation() throws {
+        let context = makeContext()
+        let vendor = makeVendor(in: context, profile: "Bode")
+        let known = Product(context: context)   // 75066 is in the catalog…
+        known.id = UUID()
+        known.articleNumber = "75066"
+        known.designation = "Aprikosen"
+        known.vendor = vendor                   // …41648 is not.
+
+        let text = """
+        Kundennummer:150529
+        Auftragsnummer:550551
+        herzlichen Dank für Ihre Bestellung vom 16.07.2026, 11:39 Uhr, deren Erhalt wir bestätigen.
+        Produkt-Nr.
+        Produktbild
+        Bezeichnung
+        Menge
+        Preis
+        Summe
+        75066
+        \u{FFFC}
+        Aprikosen bio 1kg
+        Size: 1kg
+        1
+        19,04 €
+        19,04 €
+        41648
+        \u{FFFC}
+        Sesamsaat ungeschält bio 5kg
+        Size: 5kg
+        2
+        32,05 €
+        64,10 €
+        Rabatt (10%)
+        NEWSLETTER10
+        1
+        -9,51 €
+        -9,51 €
+        Versandkosten: 0,00 €
+        Gesamtkosten Brutto: 73,58 €
+        """
+        let extracted = BodeOrderImporter.extract(text: text, vendor: vendor, in: context)
+
+        // Header metadata.
+        #expect(extracted.orderNumber == "550551")
+        #expect(extracted.customerNumber == "150529")
+        #expect(extracted.orderDate != nil)
+
+        // Two product lines; Rabatt + footer excluded.
+        #expect(extracted.lines.count == 2)
+
+        let first = try #require(extracted.lines.first { $0.articleNumber == "75066" })
+        #expect(first.designation == "Aprikosen bio 1kg")
+        #expect(first.amount == 1)
+        #expect(first.measure == "1")
+        #expect(first.unit == "kg")
+        #expect(first.unitPrice == 19.04)
+        #expect(first.matchedProductID != nil)   // matched to the catalog
+
+        let second = try #require(extracted.lines.first { $0.articleNumber == "41648" })
+        #expect(second.amount == 2)
+        #expect(second.measure == "5")
+        #expect(second.unit == "kg")
+        #expect(second.matchedProductID == nil)  // unmatched → quick-create candidate
+    }
+
     @Test func sevenTeaImporterUsesFullIngredientsColumn() throws {
         let context = makeContext()
         let vendor = makeVendor(in: context)

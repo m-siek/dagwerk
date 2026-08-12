@@ -2005,6 +2005,40 @@
         }
       }
     },
+    "orders.import" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestellung importieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import order"
+          }
+        }
+      }
+    },
+    "orders.import.addToCatalog" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zum Katalog hinzufügen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add to catalog"
+          }
+        }
+      }
+    },
     "orders.import.pdf" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2045,13 +2079,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "PDF hierher ziehen oder unten auswählen"
+            "value" : "PDF oder Rich-Text-Datei hierher ziehen oder unten auswählen"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Drop a PDF here or pick one below"
+            "value" : "Drop a PDF or rich-text file here, or pick one below"
           }
         }
       }
@@ -2409,6 +2443,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Linked checklists"
+          }
+        }
+      }
+    },
+    "orders.orderDate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestelldatum"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Order date"
+          }
+        }
+      }
+    },
+    "orders.orderNumber" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auftragsnummer"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Order number"
           }
         }
       }
@@ -5227,6 +5295,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No profile"
+          }
+        }
+      }
+    },
+    "vendors.orderImportProfile" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestell-Import-Profil"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Order import profile"
           }
         }
       }

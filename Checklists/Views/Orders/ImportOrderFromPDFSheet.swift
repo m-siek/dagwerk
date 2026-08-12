@@ -23,6 +23,9 @@ struct ImportOrderFromPDFSheet: View {
     @State private var pickerPresented: Bool = false
     @State private var pickedFileName: String?
     @State private var lines: [PDFOrderExtractor.CandidateLine] = []
+    @State private var orderNumber: String = ""
+    @State private var orderDate: Date? = nil
+    @State private var customerNumber: String = ""
     @State private var didExtract: Bool = false
     @State private var includes: [UUID: Bool] = [:]
     @State private var pickerLineID: UUID?
@@ -51,7 +54,7 @@ struct ImportOrderFromPDFSheet: View {
                     }
                 }
                 .fileImporter(isPresented: $pickerPresented,
-                              allowedContentTypes: [.pdf]) { result in
+                              allowedContentTypes: [.pdf, .rtf, .rtfd]) { result in
                     handlePicked(result)
                 }
                 .alert(L("import.error", lang),
@@ -122,7 +125,7 @@ struct ImportOrderFromPDFSheet: View {
                 .foregroundStyle(Color.accentColor)
                 .scaleEffect(isDropTargeted ? 1.1 : 1)
                 .animation(.easeInOut(duration: 0.15), value: isDropTargeted)
-            Text(L("orders.import.pdf", lang))
+            Text(L("orders.import", lang))
                 .font(.headline)
             Text(L("orders.import.pdf.dropHint", lang))
                 .font(.callout)
@@ -158,7 +161,7 @@ struct ImportOrderFromPDFSheet: View {
         }
         .dropDestination(for: URL.self) { urls, _ in
             guard let url = urls.first(where: {
-                $0.pathExtension.lowercased() == "pdf"
+                ["pdf", "rtf", "rtfd"].contains($0.pathExtension.lowercased())
             }) else { return false }
             processURL(url)
             return true
@@ -201,7 +204,8 @@ struct ImportOrderFromPDFSheet: View {
                             included: bindingForIncluded(line.id),
                             amount: bindingForAmount(line.id),
                             matchedProduct: liveProduct(for: line),
-                            onPickProduct: { pickerLineID = line.id }
+                            onPickProduct: { pickerLineID = line.id },
+                            onCreateProduct: { createProduct(for: line) }
                         )
                     }
                 }
@@ -304,6 +308,28 @@ struct ImportOrderFromPDFSheet: View {
         if product != nil { includes[lineID] = true }
     }
 
+    /// Creates a minimal catalog `Product` for an unmatched line and binds
+    /// it, so the line can be imported. Details are editable later in the
+    /// Products view.
+    private func createProduct(for line: PDFOrderExtractor.CandidateLine) {
+        let product = Product(context: viewContext)
+        product.id = UUID()
+        product.createdAt = Date()
+        product.vendor = vendor
+        product.articleNumber = line.articleNumber
+        product.designation = line.designation
+        product.measure = line.measure
+        product.unit = line.unit
+        if line.unitPrice > 0 { product.purchasePrice = line.unitPrice }
+        do {
+            try viewContext.save()
+            bindProduct(product, to: line.id)
+        } catch {
+            viewContext.rollback()
+            importError = error.localizedDescription
+        }
+    }
+
     // MARK: - File handling
 
     private func handlePicked(_ result: Result<URL, Error>) {
@@ -329,7 +355,10 @@ struct ImportOrderFromPDFSheet: View {
                 in: viewContext
             )
             await MainActor.run {
-                self.lines = extracted ?? []
+                self.lines = extracted?.lines ?? []
+                self.orderNumber = extracted?.orderNumber ?? ""
+                self.orderDate = extracted?.orderDate
+                self.customerNumber = extracted?.customerNumber ?? ""
                 self.includes = [:]
                 self.didExtract = true
                 self.isProcessing = false
@@ -346,6 +375,9 @@ struct ImportOrderFromPDFSheet: View {
         order.notes = ""
         order.isSent = false
         order.vendor = vendor
+        order.orderNumber = orderNumber
+        order.orderDate = orderDate
+        order.customerNumber = customerNumber
 
         var sort: Int16 = 0
         var added = false
@@ -363,6 +395,11 @@ struct ImportOrderFromPDFSheet: View {
             row.productDesignation = product.designation ?? ""
             row.articleNumber = product.articleNumber ?? ""
             row.ean = product.ean ?? ""
+            row.plu = product.plu ?? ""
+            row.ingredients = product.ingredients ?? ""
+            row.allergens = product.allergens ?? ""
+            row.originCountry = product.originCountry ?? ""
+            row.bestBefore = product.bestBefore
             if !line.lotCode.isEmpty { row.lotCode = line.lotCode }
             row.product = product
             row.parentOrder = order
@@ -394,6 +431,7 @@ private struct ImportLineRow: View {
     @Binding var amount: Double
     let matchedProduct: Product?
     var onPickProduct: () -> Void
+    var onCreateProduct: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -417,8 +455,8 @@ private struct ImportLineRow: View {
                     .disabled(matchedProduct == nil || !included)
             }
 
-            Button(action: onPickProduct) {
-                if let product = matchedProduct {
+            if let product = matchedProduct {
+                Button(action: onPickProduct) {
                     HStack {
                         ProductSummaryRow(product: product)
                         Spacer()
@@ -426,21 +464,36 @@ private struct ImportLineRow: View {
                             .font(.caption)
                             .foregroundStyle(.tertiary)
                     }
-                } else {
-                    HStack {
+                }
+                .buttonStyle(.plain)
+                .padding(.leading, 32)
+            } else {
+                VStack(alignment: .leading, spacing: 6) {
+                    if !line.designation.isEmpty {
+                        Text(line.designation)
+                            .font(.callout)
+                            .foregroundStyle(.primary)
+                    }
+                    HStack(spacing: 12) {
                         Label(L("orders.import.pdf.noMatch", lang),
                               systemImage: "questionmark.circle")
                             .font(.caption.bold())
                             .foregroundStyle(.orange)
                         Spacer()
-                        Image(systemName: "chevron.right")
-                            .font(.caption)
-                            .foregroundStyle(.tertiary)
+                        Button(L("orders.import.addToCatalog", lang),
+                               action: onCreateProduct)
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                        Button(action: onPickProduct) {
+                            Image(systemName: "magnifyingglass")
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .help(L("orders.import.pdf.noMatch", lang))
                     }
                 }
+                .padding(.leading, 32)
             }
-            .buttonStyle(.plain)
-            .padding(.leading, 32)
         }
         .padding(.vertical, 2)
     }

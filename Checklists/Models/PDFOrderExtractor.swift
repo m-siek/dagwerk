@@ -6,6 +6,11 @@
 import Foundation
 import CoreData
 import PDFKit
+#if canImport(AppKit)
+import AppKit
+#elseif canImport(UIKit)
+import UIKit
+#endif
 
 /// Pulls plain text out of a vendor's order-confirmation PDF and maps each
 /// candidate line to the strongest-matching `Product` from the vendor's
@@ -42,6 +47,14 @@ enum PDFOrderExtractor {
         /// `Charge:` lot code lifted from a continuation line. Propagated
         /// to `OrderLine.lotCode` on commit when non-empty.
         var lotCode: String
+        /// Product name captured from the source line. Lets the review UI
+        /// show unmatched lines and drives inline "add to catalog".
+        var designation: String
+        /// Pack size captured from the source line ("1kg", "6x400g", ...).
+        var measure: String
+        /// Unit price captured from the source line; seeds a quick-created
+        /// product's purchase price. 0 when not available.
+        var unitPrice: Double
 
         init(rawText: String,
              matchedProductID: NSManagedObjectID? = nil,
@@ -49,7 +62,10 @@ enum PDFOrderExtractor {
              amount: Double = 1,
              articleNumber: String = "",
              unit: String = "",
-             lotCode: String = "") {
+             lotCode: String = "",
+             designation: String = "",
+             measure: String = "",
+             unitPrice: Double = 0) {
             self.id = UUID()
             self.rawText = rawText
             self.matchedProductID = matchedProductID
@@ -58,33 +74,63 @@ enum PDFOrderExtractor {
             self.articleNumber = articleNumber
             self.unit = unit
             self.lotCode = lotCode
+            self.designation = designation
+            self.measure = measure
+            self.unitPrice = unitPrice
         }
     }
 
-    /// Returns nil if the PDF has no extractable text (image-only / scanned).
-    /// Returns an empty array if the PDF has text but nothing that looks like
-    /// an order line.
+    /// A parsed order: header metadata plus the candidate line items. Header
+    /// fields are empty/nil when the importer (or the generic fallback)
+    /// doesn't capture them.
+    struct ExtractedOrder {
+        var orderNumber: String = ""
+        var orderDate: Date? = nil
+        var customerNumber: String = ""
+        var lines: [CandidateLine]
+    }
+
+    /// Extracts an order from a vendor's confirmation file. Supports PDF
+    /// (`PDFDocument.string`, with Vision OCR fallback for image-only PDFs)
+    /// and rich text (`.rtf` / `.rtfd`, read via `NSAttributedString`).
     ///
-    /// When `PDFDocument.string` returns nothing (image-only PDF), falls back
-    /// to on-device Vision OCR via `PDFOCRFallback`.
+    /// Returns nil when the file yields no usable text; an `ExtractedOrder`
+    /// with an empty `lines` array when there's text but nothing order-like.
     static func extract(_ url: URL,
                         vendor: Vendor,
-                        in context: NSManagedObjectContext) async -> [CandidateLine]? {
-        guard let document = PDFDocument(url: url) else { return nil }
-        var raw = document.string ?? ""
-        if raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            // Image-only / scanned PDF — try OCR.
-            guard let ocrText = await PDFOCRFallback.recognize(document: document) else {
-                return nil
+                        in context: NSManagedObjectContext) async -> ExtractedOrder? {
+        let raw: String
+        switch url.pathExtension.lowercased() {
+        case "rtf", "rtfd":
+            guard let text = readRichText(url) else { return nil }
+            raw = text
+        default:
+            guard let document = PDFDocument(url: url) else { return nil }
+            var text = document.string ?? ""
+            if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                // Image-only / scanned PDF — try OCR.
+                guard let ocrText = await PDFOCRFallback.recognize(document: document) else {
+                    return nil
+                }
+                text = ocrText
             }
-            raw = ocrText
+            raw = text
         }
         // Per-vendor parser takes precedence when one is registered;
         // generic extraction is the no-profile fallback.
-        if let importer = VendorPDFOrderImporterRegistry.importer(for: vendor) {
+        if let importer = VendorOrderImporterRegistry.importer(for: vendor) {
             return importer.extract(text: raw, vendor: vendor, in: context)
         }
-        return extractFromText(raw, vendor: vendor)
+        return ExtractedOrder(lines: extractFromText(raw, vendor: vendor))
+    }
+
+    /// Flattens a rich-text file (`.rtf` bundle or `.rtfd` package) to plain
+    /// text. The image cells Apple Mail embeds surface as U+FFFC object
+    /// replacement characters; importers strip those.
+    private static func readRichText(_ url: URL) -> String? {
+        guard let attributed = try? NSAttributedString(
+            url: url, options: [:], documentAttributes: nil) else { return nil }
+        return attributed.string
     }
 
     /// Pure-text variant — useful for unit tests and for the OCR pipeline.

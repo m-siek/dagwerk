@@ -43,6 +43,7 @@ struct VendorEditorView: View {
     @State private var showingImportProductsPDF = false
     @State private var showingImportProductsCSV = false
     @State private var importProfile: String = ""
+    @State private var orderImportProfile: String = ""
     @FocusState private var focusedEmailID: UUID?
 
     init(mode: Mode) {
@@ -145,6 +146,12 @@ struct VendorEditorView: View {
             Picker(L("vendors.importProfile", lang), selection: $importProfile) {
                 Text(L("vendors.importProfile.none", lang)).tag("")
                 ForEach(availableImportProfiles, id: \.id) { profile in
+                    Text(profile.displayName).tag(profile.id)
+                }
+            }
+            Picker(L("vendors.orderImportProfile", lang), selection: $orderImportProfile) {
+                Text(L("vendors.importProfile.none", lang)).tag("")
+                ForEach(availableOrderImportProfiles, id: \.id) { profile in
                     Text(profile.displayName).tag(profile.id)
                 }
             }
@@ -356,16 +363,25 @@ struct VendorEditorView: View {
     /// Union of CSV product importers and PDF order importers, keyed by
     /// `profileID`. CSV displayName wins on collisions; profiles ordered
     /// alphabetically by display name so the Picker is stable.
+    /// Product-list import profiles (CSV + PDF product importers). Order
+    /// confirmations use their own field / registry (`orderImportProfile`).
     private var availableImportProfiles: [ImportProfileOption] {
         var byID: [String: String] = [:]
         for type in VendorCSVImporterRegistry.all {
             byID[type.profileID] = type.displayName
         }
-        for type in VendorPDFOrderImporterRegistry.all where byID[type.profileID] == nil {
+        for type in VendorPDFProductImporterRegistry.all where byID[type.profileID] == nil {
             byID[type.profileID] = type.displayName
         }
         return byID
             .map { ImportProfileOption(id: $0.key, displayName: $0.value) }
+            .sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
+    }
+
+    /// Order-confirmation import profiles.
+    private var availableOrderImportProfiles: [ImportProfileOption] {
+        VendorOrderImporterRegistry.all
+            .map { ImportProfileOption(id: $0.profileID, displayName: $0.displayName) }
             .sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
     }
 
@@ -383,6 +399,7 @@ struct VendorEditorView: View {
         bioCertificateNumber = vendor.bioCertificateNumber ?? ""
         bioCertificateRequired = vendor.bioCertificateRequired
         importProfile = vendor.importProfile ?? ""
+        orderImportProfile = vendor.orderImportProfile ?? ""
         isActive   = vendor.isActive
         if let since = vendor.vendorSince {
             vendorSince = since
@@ -449,6 +466,7 @@ struct VendorEditorView: View {
         vendor.bioCertificateNumber = bioCertificateNumber.trimmingCharacters(in: .whitespacesAndNewlines)
         vendor.bioCertificateRequired = bioCertificateRequired
         vendor.importProfile = importProfile.trimmingCharacters(in: .whitespacesAndNewlines)
+        vendor.orderImportProfile = orderImportProfile.trimmingCharacters(in: .whitespacesAndNewlines)
         vendor.vendorSince = hasVendorSince ? vendorSince : nil
         vendor.isActive    = isActive
 

@@ -29,7 +29,7 @@ import CoreData
 /// stream. Attach to the current block if it's priced; otherwise fall
 /// back to the most recent priced block — but never overwrite an
 /// already-set lot, so a Muster's later Charge can't clobber a real one.
-enum ZielerOrderPDFImporter: VendorPDFOrderImporter {
+enum ZielerOrderPDFImporter: VendorOrderImporter {
     static let profileID = "Zieler"
     static let displayName = "Zieler"
 
@@ -41,7 +41,7 @@ enum ZielerOrderPDFImporter: VendorPDFOrderImporter {
 
     static func extract(text: String,
                         vendor: Vendor,
-                        in context: NSManagedObjectContext) -> [PDFOrderExtractor.CandidateLine] {
+                        in context: NSManagedObjectContext) -> PDFOrderExtractor.ExtractedOrder {
 
         let productByArticle = catalogIndex(vendor: vendor)
 
@@ -101,7 +101,7 @@ enum ZielerOrderPDFImporter: VendorPDFOrderImporter {
         pushIfFinished(current: &current,
                        into: &out,
                        productByArticle: productByArticle)
-        return out
+        return PDFOrderExtractor.ExtractedOrder(lines: out)
     }
 
     // MARK: - Block accumulator

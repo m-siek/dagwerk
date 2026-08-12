@@ -117,11 +117,11 @@ struct ProductListView: View {
                         Button {
                             showingImportPDF = true
                         } label: {
-                            Label(L("orders.import.pdf", lang),
+                            Label(L("orders.import", lang),
                                   systemImage: "doc.badge.arrow.up.fill")
                         }
                         .disabled(!vendor.isActive)
-                        .help(L("orders.import.pdf", lang))
+                        .help(L("orders.import", lang))
                     }
                 }
             }

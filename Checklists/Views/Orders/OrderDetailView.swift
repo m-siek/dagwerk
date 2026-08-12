@@ -28,6 +28,17 @@ struct OrderDetailView: View {
                     Text(order.vendor?.displayLabel ?? "—")
                         .foregroundStyle(.secondary)
                 }
+                if let orderNumber = order.orderNumber, !orderNumber.isEmpty {
+                    LabeledContent(L("orders.orderNumber", lang)) {
+                        Text(orderNumber).foregroundStyle(.secondary)
+                    }
+                }
+                if let orderDate = order.orderDate {
+                    LabeledContent(L("orders.orderDate", lang)) {
+                        Text(orderDate.formatted(date: .abbreviated, time: .omitted))
+                            .foregroundStyle(.secondary)
+                    }
+                }
                 if let createdAt = order.createdAt {
                     LabeledContent(L("orders.createdAt", lang)) {
                         Text(createdAt.formatted(date: .abbreviated, time: .shortened))

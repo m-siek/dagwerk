@@ -47,6 +47,7 @@ struct PersistenceController {
             MainActor.assumeIsolated {
                 LegacyMHDMigration.runIfNeeded(in: container.viewContext)
                 AutoResolveBackfill.runIfNeeded(in: container.viewContext)
+                OrderImportProfileMigration.runIfNeeded(in: container.viewContext)
             }
         }
 
