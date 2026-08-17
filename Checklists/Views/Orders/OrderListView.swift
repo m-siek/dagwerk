@@ -16,6 +16,8 @@ struct OrderListView: View {
         animation: .default)
     private var orders: FetchedResults<Order>
 
+    @State private var startMode: StartOrderMode?
+
     var body: some View {
         Group {
             if orders.isEmpty {
@@ -43,6 +45,31 @@ struct OrderListView: View {
         .navigationTitle(L("orders.title", lang))
         .navigationDestination(for: Order.self) { order in
             OrderDetailView(order: order)
+        }
+        .toolbar {
+            if isAdmin {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        startMode = .create
+                    } label: {
+                        Label(L("orders.create", lang), systemImage: "cart.badge.plus")
+                    }
+                    .help(L("orders.create", lang))
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        startMode = .importFile
+                    } label: {
+                        Label(L("orders.import", lang), systemImage: "doc.badge.arrow.up.fill")
+                    }
+                    .help(L("orders.import", lang))
+                }
+            }
+        }
+        .sheet(item: $startMode) { mode in
+            StartOrderFlow(mode: mode)
+                .environmentObject(lang)
+                .environment(\.managedObjectContext, viewContext)
         }
     }
 
