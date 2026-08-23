@@ -6,6 +6,7 @@
 //
 
 import CoreData
+import CloudKit
 
 struct PersistenceController {
     static let shared = PersistenceController()
@@ -25,6 +26,17 @@ struct PersistenceController {
         if let description = container.persistentStoreDescriptions.first {
             if inMemory {
                 description.url = URL(fileURLWithPath: "/dev/null")
+            } else {
+                // Sync to the CloudKit *public* database so every install —
+                // regardless of the signed-in Apple ID — reads/writes the one
+                // shared company dataset. Access is gated by the in-app PIN
+                // login (AppUser records), not by iCloud identity. Without an
+                // explicit options object the container would default to the
+                // per-Apple-ID *private* database, which cannot be shared.
+                let options = NSPersistentCloudKitContainerOptions(
+                    containerIdentifier: "iCloud.AnkerwerkChecklists")
+                options.databaseScope = .public
+                description.cloudKitContainerOptions = options
             }
             description.setOption(true as NSNumber,
                                   forKey: NSPersistentHistoryTrackingKey)
