@@ -1952,6 +1952,57 @@
         }
       }
     },
+    "orderDoc.deliveryBill" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lieferschein"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delivery bill"
+          }
+        }
+      }
+    },
+    "orderDoc.invoice" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechnung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice"
+          }
+        }
+      }
+    },
+    "orderDoc.orderConfirmation" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestellbestätigung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Order confirmation"
+          }
+        }
+      }
+    },
     "orders.amount" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5824,13 +5875,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Import-Profil"
+            "value" : "Produktlisten-Import-Profil"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Import profile"
+            "value" : "Product list import profile"
           }
         }
       }

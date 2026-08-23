@@ -935,6 +935,69 @@ struct ChecklistsTests {
         #expect(miss.confidence == .none)
     }
 
+    // Kornkraft mail order-confirmation (RTF table → NSAttributedString puts
+    // each cell on its own line). Columns: ArtNr / Beschreibung / Einzelpreis
+    // / Gebinde / Anzahl / Preis. Anzahl is the ordered quantity (not Preis).
+    @Test func kornkraftOrderImporterParsesFlattenedTable() throws {
+        let context = makeContext()
+        let vendor = makeVendor(in: context, profile: "Kornkraft")
+        let text = """
+        Bestellung vom 17.08.2026 15:12:43
+        Kundennummer
+        011259
+        ArtNr
+        Beschreibung
+        Einzelpreis
+        Gebinde
+        Anzahl
+        Preis
+        20165
+        Quinoa, Kornkraft Hausmarke
+        Bolivien / EG-Bio-Verordnung
+        5,59 €
+        5 kg
+        1
+        27,95 €
+        61888
+        Geschirrspülmittel Sensitiv, Sonett
+        Deutschland / Wasch-, Putz- und Reinigungsmittel
+        19,36 €
+        1 x 10 l
+        1
+        19,36 €
+        28961
+        Dinkel-Spirelli hell lose, Naturata
+        Deutschland / Demeter
+        4,39 €
+        5 kg
+        2
+        43,90 €
+        Nettowarenwert
+        19
+        519,33 €
+        Lieferung
+        """
+        let extracted = KornkraftOrderImporter.extract(text: text, vendor: vendor, in: context)
+
+        #expect(extracted.customerNumber == "011259")
+        #expect(extracted.orderDate != nil)
+        #expect(extracted.lines.count == 3)   // footer excluded
+
+        let quinoa = try #require(extracted.lines.first { $0.articleNumber == "20165" })
+        #expect(quinoa.designation == "Quinoa, Kornkraft Hausmarke")
+        #expect(quinoa.amount == 1)            // Anzahl, not the 27,95 total
+        #expect(quinoa.measure == "5")
+        #expect(quinoa.unit == "kg")
+        #expect(quinoa.unitPrice == 5.59)
+
+        // Multi-pack Gebinde and Anzahl > 1.
+        let spirelli = try #require(extracted.lines.first { $0.articleNumber == "28961" })
+        #expect(spirelli.amount == 2)
+        let soap = try #require(extracted.lines.first { $0.articleNumber == "61888" })
+        #expect(soap.measure == "1 x 10")
+        #expect(soap.unit == "l")
+    }
+
     @Test func sevenTeaImporterUsesFullIngredientsColumn() throws {
         let context = makeContext()
         let vendor = makeVendor(in: context)

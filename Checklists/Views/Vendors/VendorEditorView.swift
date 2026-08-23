@@ -378,10 +378,15 @@ struct VendorEditorView: View {
             .sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
     }
 
-    /// Order-confirmation import profiles.
+    /// Order-import profiles, labelled "Vendor - <document type>" (localized),
+    /// e.g. "Kornkraft Naturkost - Bestellbestätigung".
     private var availableOrderImportProfiles: [ImportProfileOption] {
         VendorOrderImporterRegistry.all
-            .map { ImportProfileOption(id: $0.profileID, displayName: $0.displayName) }
+            .map { type in
+                ImportProfileOption(
+                    id: type.profileID,
+                    displayName: "\(type.displayName) - \(L(type.documentKind.localizationKey, lang))")
+            }
             .sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
     }
 

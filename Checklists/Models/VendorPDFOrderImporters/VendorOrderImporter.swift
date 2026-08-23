@@ -6,6 +6,23 @@
 import Foundation
 import CoreData
 
+/// The kind of document an order importer consumes. Shown (localized) in the
+/// vendor's order-import profile picker, since the same vendor may send a
+/// usable order confirmation, delivery bill, or invoice.
+enum OrderDocumentKind {
+    case orderConfirmation
+    case deliveryBill
+    case invoice
+
+    var localizationKey: String {
+        switch self {
+        case .orderConfirmation: return "orderDoc.orderConfirmation"
+        case .deliveryBill: return "orderDoc.deliveryBill"
+        case .invoice: return "orderDoc.invoice"
+        }
+    }
+}
+
 /// Per-vendor order-confirmation importer. Each conformer parses one
 /// vendor's confirmation layout — regardless of source format (PDF text or
 /// rich-text/HTML-table mail exports, both already flattened to plain text
@@ -20,8 +37,13 @@ protocol VendorOrderImporter {
     /// Stable identifier matched against `Vendor.orderImportProfile`.
     static var profileID: String { get }
 
-    /// Human-readable label shown in the Vendor editor's order-profile Picker.
+    /// Vendor label shown in the order-profile Picker (the document kind is
+    /// appended, localized, by the picker).
     static var displayName: String { get }
+
+    /// The document type this importer parses (order confirmation / delivery
+    /// bill / invoice), shown after the vendor label in the picker.
+    static var documentKind: OrderDocumentKind { get }
 
     static func extract(text: String,
                         vendor: Vendor,
@@ -34,7 +56,8 @@ enum VendorOrderImporterRegistry {
     static let all: [any VendorOrderImporter.Type] = [
         ZielerOrderPDFImporter.self,
         BodeOrderImporter.self,
-        RieckensOrderPDFImporter.self
+        RieckensOrderPDFImporter.self,
+        KornkraftOrderImporter.self
     ]
 
     static func importer(forProfile id: String?) -> (any VendorOrderImporter.Type)? {

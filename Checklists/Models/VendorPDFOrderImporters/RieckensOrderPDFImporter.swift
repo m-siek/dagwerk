@@ -25,6 +25,7 @@ import CoreData
 enum RieckensOrderPDFImporter: VendorOrderImporter {
     static let profileID = "Rieckens"
     static let displayName = "Rieckens Landmilch"
+    static let documentKind: OrderDocumentKind = .deliveryBill
 
     private static let footerPrefixes = [
         "Alle Artikel", "Die gelieferte", "landmilch GmbH", "Sie möchten",

@@ -28,6 +28,7 @@ import CoreData
 enum BodeOrderImporter: VendorOrderImporter {
     static let profileID = "Bode"
     static let displayName = "Bode Naturkost"
+    static let documentKind: OrderDocumentKind = .orderConfirmation
 
     private static let stopPrefixes = [
         "Rabatt", "Versandkosten:", "Gesamtkosten", "Bestellkommentar",

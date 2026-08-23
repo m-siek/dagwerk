@@ -32,6 +32,7 @@ import CoreData
 enum ZielerOrderPDFImporter: VendorOrderImporter {
     static let profileID = "Zieler"
     static let displayName = "Zieler"
+    static let documentKind: OrderDocumentKind = .orderConfirmation
 
     /// Tokens accepted as the VE / unit column. Case-insensitive.
     private static let unitTokens: Set<String> = [

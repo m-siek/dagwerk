@@ -264,8 +264,8 @@ struct ImportOrderFromPDFSheet: View {
     private var canImport: Bool {
         guard !certStatus.blocksOrder else { return false }
         return lines.contains { line in
-            let isOn = includes[line.id] ?? (line.matchedProductID != nil)
-            return isOn && line.matchedProductID != nil && line.amount > 0
+            let isOn = includes[line.id] ?? (line.amount > 0)
+            return isOn && line.amount > 0
         }
     }
 
@@ -295,10 +295,12 @@ struct ImportOrderFromPDFSheet: View {
     }
 
     private func defaultIncluded(for id: UUID) -> Bool {
+        // Every line with a real quantity is imported by default so the
+        // order mirrors the document — matched lines link to their product,
+        // unmatched ones import as a snapshot. Zero-quantity lines (e.g.
+        // deposit/return rows) stay unchecked.
         guard let line = lines.first(where: { $0.id == id }) else { return false }
-        // Only strong matches (article number / EAN) are pre-selected.
-        // Manufacturer-article fallbacks need the user to confirm.
-        return line.matchedProductID != nil && line.matchConfidence >= .articleNumber
+        return line.amount > 0
     }
 
     private func liveProduct(for line: PDFOrderExtractor.CandidateLine) -> Product? {
@@ -392,26 +394,30 @@ struct ImportOrderFromPDFSheet: View {
         var sort: Int16 = 0
         var added = false
         for line in lines {
-            let isIncluded = includes[line.id] ?? (line.matchedProductID != nil)
-            guard isIncluded,
-                  line.amount > 0,
-                  let productID = line.matchedProductID,
-                  let product = try? viewContext.existingObject(with: productID) as? Product
-            else { continue }
+            let isIncluded = includes[line.id] ?? (line.amount > 0)
+            guard isIncluded, line.amount > 0 else { continue }
             let row = OrderLine(context: viewContext)
             row.id = UUID()
             row.sortOrder = sort
             row.amount = line.amount
-            row.productDesignation = product.designation ?? ""
-            row.articleNumber = product.articleNumber ?? ""
-            row.ean = product.ean ?? ""
-            row.plu = product.plu ?? ""
-            row.ingredients = product.ingredients ?? ""
-            row.allergens = product.allergens ?? ""
-            row.originCountry = product.originCountry ?? ""
-            row.bestBefore = product.bestBefore
             if !line.lotCode.isEmpty { row.lotCode = line.lotCode }
-            row.product = product
+            if let productID = line.matchedProductID,
+               let product = try? viewContext.existingObject(with: productID) as? Product {
+                // Matched: link the product and snapshot its fields.
+                row.product = product
+                row.productDesignation = product.designation ?? ""
+                row.articleNumber = product.articleNumber ?? ""
+                row.ean = product.ean ?? ""
+                row.plu = product.plu ?? ""
+                row.ingredients = product.ingredients ?? ""
+                row.allergens = product.allergens ?? ""
+                row.originCountry = product.originCountry ?? ""
+                row.bestBefore = product.bestBefore
+            } else {
+                // Unmatched: snapshot from the parsed line, no catalog link.
+                row.productDesignation = line.designation.isEmpty ? line.rawText : line.designation
+                row.articleNumber = line.articleNumber
+            }
             row.parentOrder = order
             sort += 1
             added = true
