@@ -1147,4 +1147,68 @@ struct ChecklistsTests {
         #expect(checklist.repeatingTaskList?.objectID == list.objectID)
         #expect(checklist.isDone == false)
     }
+
+    // Backup round-trip: export a graph from one in-memory store, restore it
+    // into a second, and confirm counts, a relationship, and a large binary
+    // blob (certificate PDF) all survive.
+    @Test func backupRoundTripPreservesGraphAndBlobs() throws {
+        let source = PersistenceController(inMemory: true).container.viewContext
+        let now = Date()
+
+        let user = AppUser(context: source)
+        user.id = UUID(); user.displayName = "Cora"; user.createdAt = now
+
+        let vendor = Vendor(context: source)
+        vendor.id = UUID(); vendor.companyName = "Kornkraft"; vendor.createdAt = now
+
+        let cert = VendorCertificate(context: source)
+        cert.id = UUID(); cert.name = "Bio"; cert.addedAt = now
+        let pdfBytes = Data(repeating: 0xAB, count: 5000)   // > blob threshold
+        cert.pdfData = pdfBytes
+        cert.vendor = vendor
+
+        let product = Product(context: source)
+        product.id = UUID(); product.articleNumber = "20165"
+        product.designation = "Quinoa"; product.createdAt = now; product.vendor = vendor
+
+        let order = Order(context: source)
+        order.id = UUID(); order.createdAt = now; order.vendor = vendor
+
+        let line = OrderLine(context: source)
+        line.id = UUID(); line.amount = 1; line.product = product; line.parentOrder = order
+
+        let checklist = Checklist(context: source)
+        checklist.id = UUID(); checklist.title = "Wareneingang"; checklist.responsible = user
+        let item = ChecklistItem(context: source)
+        item.id = UUID(); item.itemDescription = "Temperatur"; item.checklist = checklist
+
+        try source.save()
+
+        // Export → restore into a fresh store.
+        let archive = try BackupService.makeArchive(in: source)
+        let wrapper = BackupService.fileWrapper(for: archive)
+        let target = PersistenceController(inMemory: true).container.viewContext
+        let counts = try BackupService.restore(from: wrapper, into: target)
+
+        #expect(counts["Vendor"] == 1)
+        #expect(counts["Product"] == 1)
+        #expect(counts["OrderLine"] == 1)
+        #expect(counts["VendorCertificate"] == 1)
+        #expect(counts["Checklist"] == 1)
+
+        // Relationship survived.
+        let lineReq = OrderLine.fetchRequest()
+        let restoredLine = try #require((try target.fetch(lineReq)).first)
+        #expect(restoredLine.product?.designation == "Quinoa")
+        #expect(restoredLine.product?.vendor?.companyName == "Kornkraft")
+
+        let clReq = Checklist.fetchRequest()
+        let restoredChecklist = try #require((try target.fetch(clReq)).first)
+        #expect(restoredChecklist.responsible?.displayName == "Cora")
+
+        // Large binary blob round-tripped byte-for-byte.
+        let certReq = VendorCertificate.fetchRequest()
+        let restoredCert = try #require((try target.fetch(certReq)).first)
+        #expect(restoredCert.pdfData == pdfBytes)
+    }
 }

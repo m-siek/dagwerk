@@ -222,6 +222,69 @@
         }
       }
     },
+    "backup.explain" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Sichert alle Daten (Lieferanten, Produkte, Bestellungen, Checklisten, Nutzer) in eine Datei. iCloud ist Synchronisation, kein Backup – bewahre die Sicherung außerhalb des Geräts auf, z. B. in iCloud Drive." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Backs up all data (vendors, products, orders, checklists, users) to a file. iCloud is sync, not backup — keep the file off-device, e.g. in iCloud Drive." } }
+      }
+    },
+    "backup.export" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Backup exportieren" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Export backup" } }
+      }
+    },
+    "backup.restore" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Aus Backup wiederherstellen" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Restore from backup" } }
+      }
+    },
+    "backup.restore.confirm.action" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Alles ersetzen" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Replace everything" } }
+      }
+    },
+    "backup.restore.confirm.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Wiederherstellen?" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Restore?" } }
+      }
+    },
+    "backup.restore.warning" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Ersetzt ALLE aktuellen Daten auf diesem Gerät und – über iCloud – auf allen Geräten. Dieser Schritt kann nicht rückgängig gemacht werden." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Replaces ALL current data on this device and — via iCloud — on every device. This cannot be undone." } }
+      }
+    },
+    "backup.result" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "%d Datensätze wiederhergestellt. Bitte neu anmelden." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%d records restored. Please sign in again." } }
+      }
+    },
+    "backup.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Backup & Wiederherstellung" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Backup & restore" } }
+      }
+    },
+    "backup.working" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Wird wiederhergestellt …" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Restoring…" } }
+      }
+    },
     "checklists.addItem" : {
       "extractionState" : "manual",
       "localizations" : {

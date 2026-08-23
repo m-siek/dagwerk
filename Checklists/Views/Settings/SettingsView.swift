@@ -13,6 +13,7 @@ struct SettingsView: View {
 
     @State private var showingChangePassword = false
     @State private var showingDuplicates = false
+    @State private var showingBackup = false
 
     var body: some View {
         Form {
@@ -69,6 +70,13 @@ struct SettingsView: View {
                                   systemImage: "square.on.square.dashed")
                         }
                         .help(L("maintenance.duplicates", lang))
+                        Button {
+                            showingBackup = true
+                        } label: {
+                            Label(L("backup.title", lang),
+                                  systemImage: "externaldrive.badge.timemachine")
+                        }
+                        .help(L("backup.title", lang))
                     }
                 }
             }
@@ -78,6 +86,12 @@ struct SettingsView: View {
         .sheet(isPresented: $showingDuplicates) {
             DuplicateProductsView()
                 .environmentObject(lang)
+                .environment(\.managedObjectContext, viewContext)
+        }
+        .sheet(isPresented: $showingBackup) {
+            BackupRestoreView()
+                .environmentObject(lang)
+                .environmentObject(session)
                 .environment(\.managedObjectContext, viewContext)
         }
     }
