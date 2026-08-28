@@ -418,6 +418,12 @@ struct ImportOrderFromPDFSheet: View {
                 row.productDesignation = line.designation.isEmpty ? line.rawText : line.designation
                 row.articleNumber = line.articleNumber
             }
+            // Per-batch origin from the document wins over the product
+            // snapshot — the delivered batch is what the invoice documents.
+            if !line.originCountry.isEmpty { row.originCountry = line.originCountry }
+            if !line.originClassification.isEmpty {
+                row.originClassification = line.originClassification
+            }
             row.parentOrder = order
             sort += 1
             added = true

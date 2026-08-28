@@ -47,6 +47,15 @@ enum PDFOrderExtractor {
         /// `Charge:` lot code lifted from a continuation line. Propagated
         /// to `OrderLine.lotCode` on commit when non-empty.
         var lotCode: String
+        /// Country of origin captured from the source line (ISO code, e.g.
+        /// "IT"). Propagated to `OrderLine.originCountry` on commit when
+        /// non-empty. Vendor-specific importers populate this.
+        var originCountry: String
+        /// EU-organic origin classification captured or derived from the
+        /// source line ("EU-Landwirtschaft", "Nicht EU-Landwirtschaft",
+        /// "EU-/Nicht EU-Landwirtschaft"). Propagated to
+        /// `OrderLine.originClassification` on commit when non-empty.
+        var originClassification: String
         /// Product name captured from the source line. Lets the review UI
         /// show unmatched lines and drives inline "add to catalog".
         var designation: String
@@ -63,6 +72,8 @@ enum PDFOrderExtractor {
              articleNumber: String = "",
              unit: String = "",
              lotCode: String = "",
+             originCountry: String = "",
+             originClassification: String = "",
              designation: String = "",
              measure: String = "",
              unitPrice: Double = 0) {
@@ -74,6 +85,8 @@ enum PDFOrderExtractor {
             self.articleNumber = articleNumber
             self.unit = unit
             self.lotCode = lotCode
+            self.originCountry = originCountry
+            self.originClassification = originClassification
             self.designation = designation
             self.measure = measure
             self.unitPrice = unitPrice

@@ -138,6 +138,11 @@ private struct LabelCard: View {
             let label = L("orders.labels.column.origin", lang)
             parts.append("\(label) \(origin)")
         }
+        // EU-organic classification ("EU-Landwirtschaft" etc.) is
+        // self-descriptive — append it without a label prefix.
+        if let originClass = line.originClassification, !originClass.isEmpty {
+            parts.append(originClass)
+        }
         if !bioCert.isEmpty {
             let label = L("orders.labels.column.bioCert", lang)
             parts.append("\(label) \(bioCert)")

@@ -51,6 +51,7 @@
         <attribute name="id" optional="YES" attributeType="UUID" usesScalarValueType="NO"/>
         <attribute name="ingredients" optional="YES" attributeType="String" defaultValueString=""/>
         <attribute name="lotCode" optional="YES" attributeType="String" defaultValueString=""/>
+        <attribute name="originClassification" optional="YES" attributeType="String" defaultValueString=""/>
         <attribute name="originCountry" optional="YES" attributeType="String" defaultValueString=""/>
         <attribute name="plu" optional="YES" attributeType="String" defaultValueString=""/>
         <attribute name="productDesignation" optional="YES" attributeType="String" defaultValueString=""/>

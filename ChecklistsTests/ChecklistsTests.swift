@@ -998,6 +998,99 @@ struct ChecklistsTests {
         #expect(soap.unit == "l")
     }
 
+    // Gut Rosenkrantz invoice (Ausgangsrechnung): three-line item blocks with a
+    // wrapped description (item 1), inline amounts, a `Charge: <lot>; <origin>`
+    // line, and a surcharge row without a Chargennr. Verifies lot = the Charge
+    // value, and origin split into country + derived EU-organic classification.
+    @Test func gutRosenkrantzOrderImporterParsesInvoice() throws {
+        let context = makeContext()
+        let vendor = makeVendor(in: context, profile: "GutRosenkrantz")
+        for (art, name) in [("10535", "4-Kornflocken"), ("11539", "Früchte Müsli Bio"),
+                            ("18647", "Pasta Gramigna"), ("12526", "Walnussbruch hell Bio")] {
+            let p = Product(context: context)
+            p.id = UUID(); p.articleNumber = art; p.designation = name; p.vendor = vendor
+        }
+
+        let text = """
+        Belegnummer Datum Seite
+        3199665 06.08.2026 1 / 3
+        Kundennummer
+        103571
+        Beschreibung Menge ME Preis MwSt Gesamt EUR
+        Grünkern und Haferkleine sind leider nicht verfügbar.
+        Basierend auf Lieferschein 2168692 vom 04.08.2026. Lieferdatum 06.08.2026.
+        1 4-Kornflocken (Hafer/Gersten/Roggen/Weizenfl.)
+        Bioland 20 kg
+        20,000 kg 1,88 7,00 37,60
+        Artikelnr.: 10535 Lieferdatum 06.08.2026
+        Chargennr. GR 9022249.2 20,000 Charge: 13.02.2027; EU
+        2 Früchte Müsli Bio 10 kg (4 x 2,5 kg) 10,000 kg 7,99 7,00 79,90
+        Artikelnr.: 11539 Lieferdatum 06.08.2026
+        Chargennr. GR 137256 10,000 Charge: 926862; EU/nicht EU
+        4 Pasta Gramigna (Gabelspaghetti) Semola Bio 4 x 3 kg 12,000 kg 1,70 7,00 20,40
+        Artikelnr.: 18647 Lieferdatum 06.08.2026
+        Chargennr. GR 135116 12,000 Charge: L26M444917; IT
+        6 Walnussbruch hell Bio 10 kg 10,000 kg 8,38 7,00 83,80
+        Artikelnr.: 12526 Lieferdatum 06.08.2026
+        Chargennr. GR 135670 10,000 Charge: UA2112250122; UA
+        19 Dieselzuschlag / Diesel surcharge 1,000 Stk 15,00 7,00 15,00
+        Artikelnr.: 81007 Lieferdatum 06.08.2026
+        Nettobetrag 744,79
+        """
+
+        let extracted = GutRosenkrantzOrderImporter.extract(text: text, vendor: vendor, in: context)
+
+        #expect(extracted.orderNumber == "3199665")
+        #expect(extracted.customerNumber == "103571")
+        #expect(extracted.orderDate != nil)
+        #expect(extracted.lines.count == 5)
+
+        func line(_ art: String) throws -> PDFOrderExtractor.CandidateLine {
+            try #require(extracted.lines.first { $0.articleNumber == art })
+        }
+
+        // Wrapped description; classification token "EU"; lot = Charge value.
+        let korn = try line("10535")
+        #expect(korn.amount == 20)
+        #expect(korn.unit == "kg")
+        #expect(korn.unitPrice == 1.88)
+        #expect(korn.designation == "4-Kornflocken (Hafer/Gersten/Roggen/Weizenfl.) Bioland 20 kg")
+        #expect(korn.lotCode == "13.02.2027")
+        #expect(korn.originCountry == "")
+        #expect(korn.originClassification == "EU-Landwirtschaft")
+        #expect(korn.matchConfidence == .articleNumber)
+
+        // Mixed classification token.
+        let fruechte = try line("11539")
+        #expect(fruechte.amount == 10)
+        #expect(fruechte.lotCode == "926862")
+        #expect(fruechte.originCountry == "")
+        #expect(fruechte.originClassification == "EU-/Nicht EU-Landwirtschaft")
+
+        // Country code IT → EU member → derived classification.
+        let pasta = try line("18647")
+        #expect(pasta.amount == 12)
+        #expect(pasta.lotCode == "L26M444917")
+        #expect(pasta.originCountry == "IT")
+        #expect(pasta.originClassification == "EU-Landwirtschaft")
+
+        // Country code UA → non-EU → derived classification.
+        let walnuss = try line("12526")
+        #expect(walnuss.amount == 10)
+        #expect(walnuss.lotCode == "UA2112250122")
+        #expect(walnuss.originCountry == "UA")
+        #expect(walnuss.originClassification == "Nicht EU-Landwirtschaft")
+
+        // Surcharge row: no Chargennr → empty lot/origin, still imported.
+        let diesel = try line("81007")
+        #expect(diesel.amount == 1)
+        #expect(diesel.unit == "Stk")
+        #expect(diesel.lotCode == "")
+        #expect(diesel.originCountry == "")
+        #expect(diesel.originClassification == "")
+        #expect(diesel.matchedProductID == nil)
+    }
+
     @Test func sevenTeaImporterUsesFullIngredientsColumn() throws {
         let context = makeContext()
         let vendor = makeVendor(in: context)
