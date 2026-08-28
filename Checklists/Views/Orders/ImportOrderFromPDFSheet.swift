@@ -455,6 +455,22 @@ private struct ImportLineRow: View {
     var onPickProduct: () -> Void
     var onCreateProduct: () -> Void
 
+    /// Per-line batch data parsed from the document (lot / country / origin
+    /// classification), shown so the user can verify the import before commit.
+    private var metaLine: String {
+        var parts: [String] = []
+        if !line.lotCode.isEmpty {
+            parts.append("\(L("orders.labels.column.lot", lang)) \(line.lotCode)")
+        }
+        if !line.originCountry.isEmpty {
+            parts.append("\(L("orders.labels.column.origin", lang)) \(line.originCountry)")
+        }
+        if !line.originClassification.isEmpty {
+            parts.append(line.originClassification)
+        }
+        return parts.joined(separator: " · ")
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .top, spacing: 12) {
@@ -539,6 +555,15 @@ private struct ImportLineRow: View {
                     }
                 }
                 .padding(.leading, 32)
+            }
+
+            if !metaLine.isEmpty {
+                Text(metaLine)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.leading, 32)
+                    .textSelection(.enabled)
             }
         }
         .padding(.vertical, 2)
