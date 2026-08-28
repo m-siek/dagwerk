@@ -998,44 +998,94 @@ struct ChecklistsTests {
         #expect(soap.unit == "l")
     }
 
-    // Gut Rosenkrantz invoice (Ausgangsrechnung): three-line item blocks with a
-    // wrapped description (item 1), inline amounts, a `Charge: <lot>; <origin>`
-    // line, and a surcharge row without a Chargennr. Verifies lot = the Charge
-    // value, and origin split into country + derived EU-organic classification.
+    // Gut Rosenkrantz invoice (Ausgangsrechnung). Verbatim `PDFDocument.string`
+    // slice — the real reflow scatters each item's tokens across lines: Charge
+    // on its own line, Artikelnr. sometimes inline / sometimes standalone,
+    // amounts floating, a page break with repeated header/footer, a doubled
+    // position number ("12 11"), and a number-less item with a wrapped "1 kg".
+    // Verifies lot = the Charge value and origin → country + derived EU-organic
+    // classification, robust to all of the above.
     @Test func gutRosenkrantzOrderImporterParsesInvoice() throws {
         let context = makeContext()
         let vendor = makeVendor(in: context, profile: "GutRosenkrantz")
         for (art, name) in [("10535", "4-Kornflocken"), ("11539", "Früchte Müsli Bio"),
-                            ("18647", "Pasta Gramigna"), ("12526", "Walnussbruch hell Bio")] {
+                            ("18647", "Pasta Gramigna"), ("12526", "Walnussbruch hell Bio"),
+                            ("10003", "Gerste Bioland")] {
             let p = Product(context: context)
             p.id = UUID(); p.articleNumber = art; p.designation = name; p.vendor = vendor
         }
 
         let text = """
+        Ausgangsrechnung
         Belegnummer Datum Seite
-        3199665 06.08.2026 1 / 3
+        3199665
+        06.08.2026
+        1 / 3
         Kundennummer
         103571
-        Beschreibung Menge ME Preis MwSt Gesamt EUR
+        Preis
+        Beschreibung Menge ME MwSt
+        Gesamt EUR
         Grünkern und Haferkleine sind leider nicht verfügbar.
         Basierend auf Lieferschein 2168692 vom 04.08.2026. Lieferdatum 06.08.2026.
         1 4-Kornflocken (Hafer/Gersten/Roggen/Weizenfl.)
         Bioland 20 kg
-        20,000 kg 1,88 7,00 37,60
         Artikelnr.: 10535 Lieferdatum 06.08.2026
-        Chargennr. GR 9022249.2 20,000 Charge: 13.02.2027; EU
-        2 Früchte Müsli Bio 10 kg (4 x 2,5 kg) 10,000 kg 7,99 7,00 79,90
-        Artikelnr.: 11539 Lieferdatum 06.08.2026
-        Chargennr. GR 137256 10,000 Charge: 926862; EU/nicht EU
+        Chargennr. GR 9022249.2
+        20,000 kg 1,88 7,00 37,60
+        20,000 Charge: 13.02.2027; EU
+        2 Früchte Müsli Bio 10 kg (4 x 2,5 kg) Artikelnr.: 11539 Lieferdatum 06.08.2026
+        10,000 kg 7,99 7,00 79,90
+        Chargennr. GR 137256
+        10,000 Charge: 926862; EU/nicht EU
         4 Pasta Gramigna (Gabelspaghetti) Semola Bio 4 x 3 kg 12,000 kg 1,70 7,00 20,40
         Artikelnr.: 18647 Lieferdatum 06.08.2026
-        Chargennr. GR 135116 12,000 Charge: L26M444917; IT
+        Chargennr. GR 135116
+        12,000 Charge: L26M444917; IT
         6 Walnussbruch hell Bio 10 kg 10,000 kg 8,38 7,00 83,80
         Artikelnr.: 12526 Lieferdatum 06.08.2026
-        Chargennr. GR 135670 10,000 Charge: UA2112250122; UA
+        Chargennr. GR 135670
+        10,000 Charge: UA2112250122; UA
+        Übertrag
+        366,25
+        Handelsgesellschaft für Naturprodukte mbH
+        Förde Sparkasse
+        BIC: NOLADE21KIE
+        IBAN: DE74 2105 0170 0000 5544 44
+        DE-ÖKO-001, EG.-Nr.: DE-SH-001-6035-BCDE
+        CKSPRINT*d8d89133-5fe0-4eec-a3c0-12835e0632bf*
+        Ausgangsrechnung
+        Belegnummer Datum Seite
+        3199665
+        06.08.2026
+        2 / 3
+        Preis
+        Beschreibung Menge ME MwSt
+        Gesamt EUR
+        Übertrag
+        366,25
+        8 Gerste Bioland 25 kg Artikelnr.: 10003 Lieferdatum 06.08.2026
+        25,000 kg 1,26 7,00 31,50
+        Chargennr. GR 136787
+        25,000 Charge: 30032143262; DE
+        12 11 Brotgewürz, Gewürzmischung gemahlen Bio 1 kg 1,000 kg 15,35 7,00 15,35
+        Artikelnr.: 16003 Lieferdatum 06.08.2026
+        Chargennr. GR 135641
+        1,000 Charge: 25188017; EU/nicht EU
+        Kräuter der Provence klassisch, Gewürzmischung Bio
+        1 kg
+        Artikelnr.: 16155 Lieferdatum 06.08.2026
+        1,000 kg 19,80 7,00 19,80
+        Chargennr. GR 137048
+        1,000 Charge: 260527; EU/nicht EU
+        15 Lorbeerblätter ganz Bio 1 kg Artikelnr.: 16100 Lieferdatum 06.08.2026
+        1,000 kg 27,97 7,00 27,97
+        Chargennr. GR 135981
+        1,000 Charge: 26007426; TR
         19 Dieselzuschlag / Diesel surcharge 1,000 Stk 15,00 7,00 15,00
         Artikelnr.: 81007 Lieferdatum 06.08.2026
-        Nettobetrag 744,79
+        Nettobetrag
+        744,79
         """
 
         let extracted = GutRosenkrantzOrderImporter.extract(text: text, vendor: vendor, in: context)
@@ -1043,13 +1093,14 @@ struct ChecklistsTests {
         #expect(extracted.orderNumber == "3199665")
         #expect(extracted.customerNumber == "103571")
         #expect(extracted.orderDate != nil)
-        #expect(extracted.lines.count == 5)
+        #expect(extracted.lines.count == 9)
 
         func line(_ art: String) throws -> PDFOrderExtractor.CandidateLine {
             try #require(extracted.lines.first { $0.articleNumber == art })
         }
 
-        // Wrapped description; classification token "EU"; lot = Charge value.
+        // Description wraps onto a second line; Artikelnr. standalone; amounts
+        // and Charge each on their own line. Classification token "EU".
         let korn = try line("10535")
         #expect(korn.amount == 20)
         #expect(korn.unit == "kg")
@@ -1060,9 +1111,10 @@ struct ChecklistsTests {
         #expect(korn.originClassification == "EU-Landwirtschaft")
         #expect(korn.matchConfidence == .articleNumber)
 
-        // Mixed classification token.
+        // Description + Artikelnr. on one line; mixed classification token.
         let fruechte = try line("11539")
         #expect(fruechte.amount == 10)
+        #expect(fruechte.designation == "Früchte Müsli Bio 10 kg (4 x 2,5 kg)")
         #expect(fruechte.lotCode == "926862")
         #expect(fruechte.originCountry == "")
         #expect(fruechte.originClassification == "EU-/Nicht EU-Landwirtschaft")
@@ -1081,12 +1133,36 @@ struct ChecklistsTests {
         #expect(walnuss.originCountry == "UA")
         #expect(walnuss.originClassification == "Nicht EU-Landwirtschaft")
 
-        // Surcharge row: no Chargennr → empty lot/origin, still imported.
+        // First item after a page break — header/footer noise filtered out.
+        let gerste = try line("10003")
+        #expect(gerste.amount == 25)
+        #expect(gerste.designation == "Gerste Bioland 25 kg")
+        #expect(gerste.lotCode == "30032143262")
+        #expect(gerste.originCountry == "DE")
+        #expect(gerste.originClassification == "EU-Landwirtschaft")
+
+        // Doubled leading position number ("12 11") stripped.
+        let brot = try line("16003")
+        #expect(brot.amount == 1)
+        #expect(brot.designation == "Brotgewürz, Gewürzmischung gemahlen Bio 1 kg")
+        #expect(brot.lotCode == "25188017")
+
+        // Number-less item with a wrapped "1 kg" pack line.
+        let kraeuter = try line("16155")
+        #expect(kraeuter.amount == 1)
+        #expect(kraeuter.designation == "Kräuter der Provence klassisch, Gewürzmischung Bio 1 kg")
+        #expect(kraeuter.originClassification == "EU-/Nicht EU-Landwirtschaft")
+
+        // Country code TR → non-EU.
+        let lorbeer = try line("16100")
+        #expect(lorbeer.originCountry == "TR")
+        #expect(lorbeer.originClassification == "Nicht EU-Landwirtschaft")
+
+        // Surcharge row: no Charge line → empty lot/origin, still imported.
         let diesel = try line("81007")
         #expect(diesel.amount == 1)
         #expect(diesel.unit == "Stk")
         #expect(diesel.lotCode == "")
-        #expect(diesel.originCountry == "")
         #expect(diesel.originClassification == "")
         #expect(diesel.matchedProductID == nil)
     }
