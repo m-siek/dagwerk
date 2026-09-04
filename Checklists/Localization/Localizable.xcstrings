@@ -4470,23 +4470,6 @@
         }
       }
     },
-    "repeating.responsible" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verantwortlich"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Responsible"
-          }
-        }
-      }
-    },
     "repeating.schedule" : {
       "extractionState" : "manual",
       "localizations" : {

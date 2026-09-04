@@ -9,7 +9,6 @@
         <attribute name="passwordHash" optional="YES" attributeType="Binary"/>
         <attribute name="passwordSalt" optional="YES" attributeType="Binary"/>
         <relationship name="responsibleFor" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="Checklist" inverseName="responsible" inverseEntity="Checklist"/>
-        <relationship name="responsibleForRepeatingTaskLists" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="RepeatingTaskList" inverseName="responsible" inverseEntity="RepeatingTaskList"/>
     </entity>
     <entity name="Checklist" representedClassName="Checklist" syncable="YES" codeGenerationType="class">
         <attribute name="completedAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
@@ -178,7 +177,6 @@
         <attribute name="updatedAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
         <attribute name="weekdayMask" optional="YES" attributeType="Integer 16" defaultValueString="127" usesScalarValueType="YES"/>
         <relationship name="generatedChecklists" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="Checklist" inverseName="repeatingTaskList" inverseEntity="Checklist"/>
-        <relationship name="responsible" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="AppUser" inverseName="responsibleForRepeatingTaskLists" inverseEntity="AppUser"/>
         <relationship name="template" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Template" inverseName="repeatingTaskLists" inverseEntity="Template"/>
     </entity>
     <entity name="Template" representedClassName="Template" syncable="YES" codeGenerationType="class">

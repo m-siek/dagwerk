@@ -31,10 +31,6 @@ struct RepeatingTaskListDetailView: View {
                 LabeledContent(L("repeating.template", lang)) {
                     Text(list.template?.name ?? "—").foregroundStyle(.secondary)
                 }
-                LabeledContent(L("repeating.responsible", lang)) {
-                    Text(list.responsible?.displayName ?? L("user.unassigned", lang))
-                        .foregroundStyle(.secondary)
-                }
                 LabeledContent(L("repeating.active", lang)) {
                     Text(list.isActive ? "✓" : "—").foregroundStyle(.secondary)
                 }

@@ -66,9 +66,11 @@ enum RepeatingTaskScheduler {
                                                        list: list) else { continue }
             let title = "\(list.name ?? "") – \(fireDate.formatted(date: .abbreviated, time: .omitted))"
                 .trimmingCharacters(in: .whitespaces)
+            // Generated runs are left unassigned so any user can claim and
+            // process them (see ChecklistDetailView.canClaim / canProcess).
             let checklist = ChecklistFactory.makeChecklist(
                 from: template,
-                responsible: list.responsible,
+                responsible: nil,
                 vendor: nil,
                 title: title,
                 notes: "",
@@ -166,7 +168,7 @@ enum RepeatingTaskScheduler {
             .trimmingCharacters(in: .whitespaces)
         let checklist = ChecklistFactory.makeChecklist(
             from: template,
-            responsible: list.responsible,
+            responsible: nil,
             vendor: nil,
             title: title,
             notes: "",

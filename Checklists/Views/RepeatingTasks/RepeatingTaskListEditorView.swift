@@ -21,10 +21,6 @@ struct RepeatingTaskListEditorView: View {
         predicate: NSPredicate(format: "isArchived == NO"))
     private var templates: FetchedResults<Template>
 
-    @FetchRequest(
-        sortDescriptors: [NSSortDescriptor(keyPath: \AppUser.displayName, ascending: true)])
-    private var users: FetchedResults<AppUser>
-
     let mode: Mode
     private let listID: NSManagedObjectID?
 
@@ -35,7 +31,6 @@ struct RepeatingTaskListEditorView: View {
     @State private var monthDay: Int = 1
     @State private var timeOfDay: Date = Calendar.current.date(bySettingHour: 9, minute: 0, second: 0, of: Date()) ?? Date()
     @State private var selectedTemplate: Template?
-    @State private var selectedResponsible: AppUser?
     @State private var didHydrate = false
 
     init(mode: Mode) {
@@ -58,12 +53,6 @@ struct RepeatingTaskListEditorView: View {
                     Text("—").tag(Template?.none)
                     ForEach(templates) { template in
                         Text(template.name ?? "").tag(Template?.some(template))
-                    }
-                }
-                Picker(L("repeating.responsible", lang), selection: $selectedResponsible) {
-                    Text(L("user.unassigned", lang)).tag(AppUser?.none)
-                    ForEach(users) { user in
-                        Text(user.displayName ?? "").tag(AppUser?.some(user))
                     }
                 }
             }
@@ -164,7 +153,6 @@ struct RepeatingTaskListEditorView: View {
             timeOfDay = composed
         }
         selectedTemplate = list.template
-        selectedResponsible = list.responsible
     }
 
     private func save() {
@@ -185,7 +173,6 @@ struct RepeatingTaskListEditorView: View {
         let comps = Calendar.current.dateComponents([.hour, .minute], from: timeOfDay)
         list.timeOfDay = String(format: "%02d:%02d", comps.hour ?? 9, comps.minute ?? 0)
         list.template = selectedTemplate
-        list.responsible = selectedResponsible
         list.updatedAt = Date()
 
         do {

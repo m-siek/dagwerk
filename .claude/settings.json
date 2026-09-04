@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git commit -m ' *)",
+      "Bash(ls -la ~/Downloads/vollgut_logo_salbei_cmyk.pdf /Users/msiek/Documents/msi/Dev/Checklists/vollgut_logo_salbei_cmyk.pdf /tmp/vollgut_logo_salbei_cmyk.pdf 2>/dev/null; find ~/Downloads ~/Documents /tmp -maxdepth 3 -iname \"vollgut*logo*\" 2>/dev/null | head -5)",
+      "Read(//Users/msiek/Documents/**)"
+    ]
+  }
+}

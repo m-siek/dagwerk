@@ -1315,6 +1315,8 @@ struct ChecklistsTests {
         let checklist = try #require(checklists.first)
         #expect(checklist.repeatingTaskList?.objectID == list.objectID)
         #expect(checklist.isDone == false)
+        // Generated runs are unassigned so any user can claim and process them.
+        #expect(checklist.responsible == nil)
     }
 
     // Backup round-trip: export a graph from one in-memory store, restore it
