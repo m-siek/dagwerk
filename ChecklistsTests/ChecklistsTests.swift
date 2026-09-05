@@ -1319,6 +1319,35 @@ struct ChecklistsTests {
         #expect(checklist.responsible == nil)
     }
 
+    // One-shot cleanup frees only OPEN generated runs; done runs (historical)
+    // and non-repeating (ad-hoc) checklists keep their assignee.
+    @Test func repeatingResponsibleCleanupFreesOpenRunsOnly() throws {
+        let context = makeContext()
+        UserDefaults.standard.removeObject(forKey: "RepeatingTaskResponsibleCleanup.didRun.v1")
+
+        let user = AppUser(context: context)
+        user.id = UUID(); user.displayName = "Cora"; user.createdAt = Date()
+        let list = makeRepeatingList(in: context, kind: .daily, timeOfDay: "09:00")
+
+        func run(done: Bool, repeating: Bool) -> Checklist {
+            let c = Checklist(context: context)
+            c.id = UUID(); c.createdAt = Date(); c.isDone = done
+            c.responsible = user
+            if repeating { c.repeatingTaskList = list }
+            return c
+        }
+        let openRun = run(done: false, repeating: true)
+        let doneRun = run(done: true, repeating: true)
+        let adHoc = run(done: false, repeating: false)
+        try context.save()
+
+        RepeatingTaskResponsibleCleanup.runIfNeeded(in: context)
+
+        #expect(openRun.responsible == nil)                       // freed
+        #expect(doneRun.responsible?.objectID == user.objectID)   // historical, kept
+        #expect(adHoc.responsible?.objectID == user.objectID)     // ad-hoc, kept
+    }
+
     // Backup round-trip: export a graph from one in-memory store, restore it
     // into a second, and confirm counts, a relationship, and a large binary
     // blob (certificate PDF) all survive.

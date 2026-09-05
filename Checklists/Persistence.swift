@@ -60,6 +60,7 @@ struct PersistenceController {
                 LegacyMHDMigration.runIfNeeded(in: container.viewContext)
                 AutoResolveBackfill.runIfNeeded(in: container.viewContext)
                 OrderImportProfileMigration.runIfNeeded(in: container.viewContext)
+                RepeatingTaskResponsibleCleanup.runIfNeeded(in: container.viewContext)
             }
         }
 
