@@ -413,6 +413,24 @@ struct ChecklistsTests {
         #expect(session.unauthorizedReason == .noPasswordSet)
     }
 
+    // Passwordless mode: selecting a user logs them in without a PIN, even if
+    // they have no password set.
+    @Test func sessionSelectUserLogsInWithoutPassword() {
+        let context = makeContext()
+        let session = Session()
+        let user = AppUser(context: context)
+        user.id = UUID()
+        user.displayName = "Bob"
+        user.createdAt = Date()
+        // No password set.
+
+        #expect(!session.isLoggedIn)
+        session.selectUser(user)
+        #expect(session.isLoggedIn)
+        #expect(session.currentUser(in: context)?.objectID == user.objectID)
+        #expect(session.unauthorizedReason == nil)
+    }
+
     @Test func pdfOrderExtractorMatchesRosenkrantzSampleByArticleNumber() throws {
         let context = makeContext()
         let vendor = Vendor(context: context)

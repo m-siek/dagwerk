@@ -40,6 +40,22 @@ final class Session: ObservableObject {
         return ((try? context.count(for: request)) ?? 0) > 0
     }
 
+    /// Returns true if any user exists at all, regardless of password. Used to
+    /// decide between the login picker and first-run setup when passwords are
+    /// not required.
+    func anyUserExists(in context: NSManagedObjectContext) -> Bool {
+        let request = AppUser.fetchRequest()
+        request.fetchLimit = 1
+        return ((try? context.count(for: request)) ?? 0) > 0
+    }
+
+    /// Passwordless login, used when `AuthSettings.passwordRequired` is false.
+    /// The picked user simply becomes the current user; no PIN is checked.
+    func selectUser(_ user: AppUser) {
+        currentUserID = user.objectID
+        unauthorizedReason = nil
+    }
+
     func login(user: AppUser, password: String) -> Bool {
         guard let salt = user.passwordSalt,
               let hash = user.passwordHash else {

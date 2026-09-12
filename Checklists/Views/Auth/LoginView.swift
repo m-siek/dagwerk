@@ -13,15 +13,22 @@ struct LoginView: View {
 
     @FetchRequest(
         sortDescriptors: [NSSortDescriptor(keyPath: \AppUser.displayName, ascending: true)],
-        predicate: NSPredicate(format: "passwordHash != nil"),
         animation: .default)
     private var users: FetchedResults<AppUser>
+
+    @AppStorage(AuthSettings.passwordRequiredKey) private var passwordRequired = true
 
     @State private var selectedUser: AppUser?
     @State private var password: String = ""
     @State private var error: String?
 
     @FocusState private var passwordFocused: Bool
+
+    /// In password mode only users with a PIN can log in; in passwordless mode
+    /// every user is selectable.
+    private var visibleUsers: [AppUser] {
+        passwordRequired ? users.filter { $0.passwordHash != nil } : Array(users)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -36,7 +43,7 @@ struct LoginView: View {
                         Picker(L("auth.login.user", lang),
                                selection: $selectedUser) {
                             Text("—").tag(AppUser?.none)
-                            ForEach(users) { user in
+                            ForEach(visibleUsers) { user in
                                 Text(user.displayName ?? "").tag(AppUser?.some(user))
                             }
                         }
@@ -44,10 +51,12 @@ struct LoginView: View {
                         .pickerStyle(.menu)
                         #endif
                     }
-                    Section(L("users.password.section", lang)) {
-                        SecureField(L("users.password.section", lang), text: $password)
-                            .focused($passwordFocused)
-                            .onSubmit { attemptLogin() }
+                    if passwordRequired {
+                        Section(L("users.password.section", lang)) {
+                            SecureField(L("users.password.section", lang), text: $password)
+                                .focused($passwordFocused)
+                                .onSubmit { attemptLogin() }
+                        }
                     }
                     if let error {
                         Section {
@@ -81,11 +90,16 @@ struct LoginView: View {
     }
 
     private var canLogin: Bool {
-        selectedUser != nil && !password.isEmpty
+        guard selectedUser != nil else { return false }
+        return passwordRequired ? !password.isEmpty : true
     }
 
     private func attemptLogin() {
         guard let user = selectedUser else { return }
+        guard passwordRequired else {
+            session.selectUser(user)
+            return
+        }
         if session.login(user: user, password: password) {
             error = nil
             password = ""

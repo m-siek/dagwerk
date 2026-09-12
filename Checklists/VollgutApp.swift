@@ -42,6 +42,7 @@ struct AppEntryView: View {
     @Environment(\.scenePhase) private var scenePhase
     @EnvironmentObject private var lang: LanguageManager
     @EnvironmentObject private var session: Session
+    @AppStorage(AuthSettings.passwordRequiredKey) private var passwordRequired = true
 
     @State private var openRepeatingTasks: [Checklist] = []
     @State private var showingRepeatingPrompt = false
@@ -51,10 +52,20 @@ struct AppEntryView: View {
         Group {
             if session.isLoggedIn {
                 RootView()
-            } else if session.anyUserHasPassword(in: viewContext) {
-                LoginView()
+            } else if passwordRequired {
+                // Password mode: gate on a user having a PIN; otherwise first run.
+                if session.anyUserHasPassword(in: viewContext) {
+                    LoginView()
+                } else {
+                    FirstRunSetupView()
+                }
             } else {
-                FirstRunSetupView()
+                // Passwordless mode: just pick a user (first run only if none exist).
+                if session.anyUserExists(in: viewContext) {
+                    LoginView()
+                } else {
+                    FirstRunSetupView()
+                }
             }
         }
         .id(lang.current)

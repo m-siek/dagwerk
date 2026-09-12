@@ -5286,6 +5286,23 @@
         }
       }
     },
+    "users.noPin" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine PIN"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No PIN"
+          }
+        }
+      }
+    },
     "users.password.change" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5384,6 +5401,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Set password"
+          }
+        }
+      }
+    },
+    "users.passwordRequired" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passwort erforderlich"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Password required"
+          }
+        }
+      }
+    },
+    "users.passwordRequired.footer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn aus, zeigt der Login nur eine Benutzerauswahl ohne Passwort. Die Auswahl dient dann nur zur Zuordnung von Aufgaben."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When off, the login shows only a user picker with no password. The selection then just presets task assignment."
           }
         }
       }
