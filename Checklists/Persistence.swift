@@ -27,12 +27,20 @@ struct PersistenceController {
             if inMemory {
                 description.url = URL(fileURLWithPath: "/dev/null")
             } else {
+                // Public-database store lives in its own file. The pre-public
+                // build synced to the per-Apple-ID *private* database in the
+                // default `Checklists.sqlite`; an existing store keeps its
+                // private binding even after the scope flips, so the cutover
+                // uses a distinct filename to guarantee a fresh store that
+                // binds to the *public* database. The legacy private store is
+                // left orphaned (its data is safe in CloudKit + backups).
+                description.url = NSPersistentContainer.defaultDirectoryURL()
+                    .appendingPathComponent("DagwarkPublic.sqlite")
+
                 // Sync to the CloudKit *public* database so every install —
                 // regardless of the signed-in Apple ID — reads/writes the one
                 // shared company dataset. Access is gated by the in-app PIN
-                // login (AppUser records), not by iCloud identity. Without an
-                // explicit options object the container would default to the
-                // per-Apple-ID *private* database, which cannot be shared.
+                // login (AppUser records), not by iCloud identity.
                 let options = NSPersistentCloudKitContainerOptions(
                     containerIdentifier: "iCloud.AnkerwerkChecklists")
                 options.databaseScope = .public
