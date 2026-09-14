@@ -431,6 +431,23 @@ struct ChecklistsTests {
         #expect(session.unauthorizedReason == nil)
     }
 
+    // "What's new" prompt fires once per user per version, and again on a new
+    // version; a different user is tracked independently.
+    @Test func whatsNewGateShowsOncePerUserPerVersion() {
+        let user = UUID()
+        let other = UUID()
+        let key = "WhatsNewPrompt.lastSeenVersion.\(user.uuidString)"
+        UserDefaults.standard.removeObject(forKey: key)
+
+        #expect(WhatsNewGate.shouldShow(version: "1.1", for: user))
+        WhatsNewGate.markSeen(version: "1.1", for: user)
+        #expect(!WhatsNewGate.shouldShow(version: "1.1", for: user))
+        #expect(WhatsNewGate.shouldShow(version: "1.2", for: user))   // new version re-triggers
+        #expect(WhatsNewGate.shouldShow(version: "1.1", for: other))  // per-user
+
+        UserDefaults.standard.removeObject(forKey: key)
+    }
+
     @Test func pdfOrderExtractorMatchesRosenkrantzSampleByArticleNumber() throws {
         let context = makeContext()
         let vendor = Vendor(context: context)

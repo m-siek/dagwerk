@@ -47,6 +47,8 @@ struct AppEntryView: View {
     @State private var openRepeatingTasks: [Checklist] = []
     @State private var showingRepeatingPrompt = false
     @State private var pickedRepeatingChecklist: Checklist?
+    @State private var showingWhatsNewPrompt = false
+    @State private var showingReleaseNotes = false
 
     var body: some View {
         Group {
@@ -92,6 +94,15 @@ struct AppEntryView: View {
             }
             .environmentObject(lang)
         }
+        .alert(L("whatsnew.prompt.title", lang), isPresented: $showingWhatsNewPrompt) {
+            Button(L("whatsnew.prompt.read", lang)) { showingReleaseNotes = true }
+            Button(L("whatsnew.prompt.later", lang), role: .cancel) { }
+        } message: {
+            Text(String(format: L("whatsnew.prompt.message", lang), ReleaseNotes.current))
+        }
+        .sheet(isPresented: $showingReleaseNotes) {
+            ReleaseNotesView().environmentObject(lang)
+        }
     }
 
     private func runCatchUpAndPrompt() {
@@ -102,18 +113,32 @@ struct AppEntryView: View {
         request.sortDescriptors = [NSSortDescriptor(keyPath: \Checklist.createdAt, ascending: false)]
         let open = (try? viewContext.fetch(request)) ?? []
         openRepeatingTasks = open
+
+        let currentUserID = session.currentUser(in: viewContext)?.id
+
+        // "What's new" takes precedence over the repeating-tasks prompt so two
+        // modals never appear at once. It's marked seen when asked (once per
+        // user per version); the repeating prompt then shows on a later trigger
+        // — its gate isn't consumed on this pass.
+        if let uid = currentUserID,
+           WhatsNewGate.shouldShow(version: ReleaseNotes.current, for: uid) {
+            WhatsNewGate.markSeen(version: ReleaseNotes.current, for: uid)
+            showingWhatsNewPrompt = true
+            return
+        }
+
         // Sheet binding above re-evaluates whenever this flag flips OR
         // openRepeatingTasks changes, so a non-empty list is required at
         // presentation time — no empty-dialog edge case possible. The gate
         // limits presentation to once per calendar day, per user; the flag
         // is marked only when the prompt is actually shown.
         guard !open.isEmpty,
-              let userID = session.currentUser(in: viewContext)?.id,
-              RepeatingPromptGate.shouldShow(for: userID) else {
+              let uid = currentUserID,
+              RepeatingPromptGate.shouldShow(for: uid) else {
             showingRepeatingPrompt = false
             return
         }
         showingRepeatingPrompt = true
-        RepeatingPromptGate.markShown(for: userID)
+        RepeatingPromptGate.markShown(for: uid)
     }
 }

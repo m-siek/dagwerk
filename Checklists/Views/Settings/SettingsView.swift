@@ -14,6 +14,11 @@ struct SettingsView: View {
     @State private var showingChangePassword = false
     @State private var showingDuplicates = false
     @State private var showingBackup = false
+    @State private var showingReleaseNotes = false
+
+    private var appVersion: String {
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—"
+    }
 
     var body: some View {
         Form {
@@ -29,6 +34,16 @@ struct SettingsView: View {
                 #if os(macOS)
                 .pickerStyle(.menu)
                 #endif
+            }
+
+            Section(L("settings.about", lang)) {
+                LabeledContent(L("settings.version", lang), value: appVersion)
+                Button {
+                    showingReleaseNotes = true
+                } label: {
+                    Label(L("settings.versionHistory", lang), systemImage: "sparkles")
+                }
+                .help(L("settings.versionHistory", lang))
             }
 
             if let user = session.currentUser(in: viewContext) {
@@ -93,6 +108,10 @@ struct SettingsView: View {
                 .environmentObject(lang)
                 .environmentObject(session)
                 .environment(\.managedObjectContext, viewContext)
+        }
+        .sheet(isPresented: $showingReleaseNotes) {
+            ReleaseNotesView()
+                .environmentObject(lang)
         }
     }
 }

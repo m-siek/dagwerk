@@ -1,0 +1,37 @@
+//
+//  ReleaseNotes.swift
+//  Checklists
+//
+
+import Foundation
+
+/// One released version and its user-facing feature notes. `bulletKeys` are
+/// `Localizable.xcstrings` keys resolved with `L(_:_:)` at display time.
+struct ReleaseNote: Identifiable {
+    let version: String
+    let date: Date
+    let bulletKeys: [String]
+
+    var id: String { version }
+}
+
+/// The version history, newest first. Adding a release = add its bullet keys to
+/// the catalog and prepend an entry here. `current` drives the "new version"
+/// login prompt, so it is independent of the bundle version.
+enum ReleaseNotes {
+    static let all: [ReleaseNote] = [
+        ReleaseNote(version: "1.1",
+                    date: day(2026, 9, 14),
+                    bulletKeys: ["whatsnew.1_1.itemTitle",
+                                 "whatsnew.1_1.typedDate"]),
+    ]
+
+    /// The newest released version, or "" when the history is empty.
+    static var current: String { all.first?.version ?? "" }
+
+    private static func day(_ year: Int, _ month: Int, _ day: Int) -> Date {
+        var c = DateComponents()
+        c.year = year; c.month = month; c.day = day
+        return Calendar(identifier: .gregorian).date(from: c) ?? Date()
+    }
+}
