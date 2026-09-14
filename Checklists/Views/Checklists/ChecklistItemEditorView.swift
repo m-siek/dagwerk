@@ -28,9 +28,14 @@ struct ChecklistItemEditorView: View {
         let kind = CheckKind(raw: item.kind)
 
         Form {
-            Section {
-                Text(item.itemDescription ?? "")
-                    .font(.headline)
+            // For a product item the title is the product name, so the
+            // description (the specific check) still adds context; for an
+            // action item the title already IS the description — skip it.
+            if let desc = item.itemDescription, !desc.isEmpty, desc != dialogTitle {
+                Section {
+                    Text(desc)
+                        .font(.headline)
+                }
             }
 
             if kind == .composite {
@@ -74,7 +79,7 @@ struct ChecklistItemEditorView: View {
         }
         .formStyle(.grouped)
         .textSelection(.enabled)
-        .navigationTitle(L("item.description", lang))
+        .navigationTitle(dialogTitle)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
@@ -119,6 +124,17 @@ struct ChecklistItemEditorView: View {
             }
         }
         .onAppear { hydrate(kind: kind) }
+    }
+
+    /// Dialog title: the product name when the item is tied to a product,
+    /// otherwise the action name (its description).
+    private var dialogTitle: String {
+        if let name = item.product?.designation?.trimmingCharacters(in: .whitespaces),
+           !name.isEmpty {
+            return name
+        }
+        let desc = (item.itemDescription ?? "").trimmingCharacters(in: .whitespaces)
+        return desc.isEmpty ? L("item.description", lang) : desc
     }
 
     /// Admins can delete an item only when the checklist is open AND the
@@ -208,12 +224,10 @@ struct ChecklistItemEditorView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         case .date:
-            DatePicker(L("item.answer.datePlaceholder", lang),
-                       selection: $dateValue,
-                       displayedComponents: [.date])
-                .onChange(of: dateValue) { _, _ in
-                    hasAnswer = true
-                }
+            TypableDateField(title: L("item.answer.datePlaceholder", lang),
+                             date: $dateValue) {
+                hasAnswer = true
+            }
         case .composite, .unknown:
             Text(L("kind.unknown", lang))
                 .foregroundStyle(.secondary)

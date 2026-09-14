@@ -80,9 +80,8 @@ struct CompositeItemEditor: View {
                        isOn: dateActiveBinding(for: id))
                     .disabled(isReadOnly)
                 if values[id]?.dateActive ?? false {
-                    DatePicker(L("item.answer.datePlaceholder", lang),
-                               selection: dateBinding(for: id),
-                               displayedComponents: [.date])
+                    TypableDateField(title: L("item.answer.datePlaceholder", lang),
+                                     date: dateBinding(for: id))
                         .disabled(isReadOnly)
                 }
             }

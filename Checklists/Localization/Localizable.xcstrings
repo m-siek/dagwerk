@@ -1087,6 +1087,23 @@
     "CSV" : {
 
     },
+    "date.typedHint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TT.MM.JJJJ"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DD.MM.YYYY"
+          }
+        }
+      }
+    },
     "Größe / Size" : {
 
     },
