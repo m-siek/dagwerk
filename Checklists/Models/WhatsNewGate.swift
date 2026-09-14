@@ -5,22 +5,27 @@
 
 import Foundation
 
-/// Throttles the "what's new" login prompt to once per user per app version.
-/// Mirrors `RepeatingPromptGate`, but stores the last-seen version string
-/// (keyed by the user's UUID) instead of a day stamp. UserDefaults is
-/// per-device, so a user first seeing a version on a new device is prompted
-/// again there — acceptable.
+/// Throttles the "what's new" login prompt to once per user per **build**
+/// (`CFBundleVersion`), and only once the user has explicitly confirmed
+/// reading it — `markSeen` is called on confirmation, not on display, so an
+/// unconfirmed prompt reappears on the next app start. Mirrors
+/// `RepeatingPromptGate`; stores the last confirmed build per user UUID.
 enum WhatsNewGate {
     private static func key(for userID: UUID) -> String {
-        "WhatsNewPrompt.lastSeenVersion.\(userID.uuidString)"
+        "WhatsNewPrompt.lastSeenBuild.\(userID.uuidString)"
     }
 
-    static func shouldShow(version: String, for userID: UUID) -> Bool {
-        guard !version.isEmpty else { return false }
-        return UserDefaults.standard.string(forKey: key(for: userID)) != version
+    /// The running build number, e.g. "5". Empty if unavailable.
+    static var currentBuild: String {
+        Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""
     }
 
-    static func markSeen(version: String, for userID: UUID) {
-        UserDefaults.standard.set(version, forKey: key(for: userID))
+    static func shouldShow(build: String, for userID: UUID) -> Bool {
+        guard !build.isEmpty else { return false }
+        return UserDefaults.standard.string(forKey: key(for: userID)) != build
+    }
+
+    static func markSeen(build: String, for userID: UUID) {
+        UserDefaults.standard.set(build, forKey: key(for: userID))
     }
 }

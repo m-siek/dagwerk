@@ -49,6 +49,10 @@ struct AppEntryView: View {
     @State private var pickedRepeatingChecklist: Checklist?
     @State private var showingWhatsNewPrompt = false
     @State private var showingReleaseNotes = false
+    /// Prevents re-prompting on every foreground within one session; reset on
+    /// each login so the next app start (which requires a fresh login) re-asks
+    /// until the user confirms.
+    @State private var whatsNewPromptedThisSession = false
 
     var body: some View {
         Group {
@@ -82,6 +86,7 @@ struct AppEntryView: View {
         }
         .onChange(of: session.isLoggedIn) { _, loggedIn in
             if loggedIn {
+                whatsNewPromptedThisSession = false
                 runCatchUpAndPrompt()
             }
         }
@@ -101,7 +106,12 @@ struct AppEntryView: View {
             Text(String(format: L("whatsnew.prompt.message", lang), ReleaseNotes.current))
         }
         .sheet(isPresented: $showingReleaseNotes) {
-            ReleaseNotesView().environmentObject(lang)
+            ReleaseNotesView(onConfirm: {
+                if let uid = session.currentUser(in: viewContext)?.id {
+                    WhatsNewGate.markSeen(build: WhatsNewGate.currentBuild, for: uid)
+                }
+            })
+            .environmentObject(lang)
         }
     }
 
@@ -117,12 +127,14 @@ struct AppEntryView: View {
         let currentUserID = session.currentUser(in: viewContext)?.id
 
         // "What's new" takes precedence over the repeating-tasks prompt so two
-        // modals never appear at once. It's marked seen when asked (once per
-        // user per version); the repeating prompt then shows on a later trigger
-        // — its gate isn't consumed on this pass.
+        // modals never appear at once. It is NOT marked seen here — only when
+        // the user confirms reading it (see the release-notes sheet), so an
+        // unconfirmed prompt reappears next start. The session flag stops it
+        // re-firing on every foreground within one session.
         if let uid = currentUserID,
-           WhatsNewGate.shouldShow(version: ReleaseNotes.current, for: uid) {
-            WhatsNewGate.markSeen(version: ReleaseNotes.current, for: uid)
+           !whatsNewPromptedThisSession,
+           WhatsNewGate.shouldShow(build: WhatsNewGate.currentBuild, for: uid) {
+            whatsNewPromptedThisSession = true
             showingWhatsNewPrompt = true
             return
         }

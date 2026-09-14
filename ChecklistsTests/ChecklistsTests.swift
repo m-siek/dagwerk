@@ -431,19 +431,19 @@ struct ChecklistsTests {
         #expect(session.unauthorizedReason == nil)
     }
 
-    // "What's new" prompt fires once per user per version, and again on a new
-    // version; a different user is tracked independently.
-    @Test func whatsNewGateShowsOncePerUserPerVersion() {
+    // "What's new" prompt fires once per user per build (only after confirming,
+    // i.e. markSeen), and again on a new build; another user is independent.
+    @Test func whatsNewGateShowsOncePerUserPerBuild() {
         let user = UUID()
         let other = UUID()
-        let key = "WhatsNewPrompt.lastSeenVersion.\(user.uuidString)"
+        let key = "WhatsNewPrompt.lastSeenBuild.\(user.uuidString)"
         UserDefaults.standard.removeObject(forKey: key)
 
-        #expect(WhatsNewGate.shouldShow(version: "1.1", for: user))
-        WhatsNewGate.markSeen(version: "1.1", for: user)
-        #expect(!WhatsNewGate.shouldShow(version: "1.1", for: user))
-        #expect(WhatsNewGate.shouldShow(version: "1.2", for: user))   // new version re-triggers
-        #expect(WhatsNewGate.shouldShow(version: "1.1", for: other))  // per-user
+        #expect(WhatsNewGate.shouldShow(build: "5", for: user))
+        WhatsNewGate.markSeen(build: "5", for: user)               // user confirmed
+        #expect(!WhatsNewGate.shouldShow(build: "5", for: user))
+        #expect(WhatsNewGate.shouldShow(build: "6", for: user))    // new build re-triggers
+        #expect(WhatsNewGate.shouldShow(build: "5", for: other))   // per-user
 
         UserDefaults.standard.removeObject(forKey: key)
     }

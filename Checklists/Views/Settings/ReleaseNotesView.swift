@@ -11,6 +11,12 @@ struct ReleaseNotesView: View {
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var lang: LanguageManager
 
+    /// Set only when shown from the post-login prompt: displays a "confirm as
+    /// read" button whose tap suppresses the prompt for this build. Closing
+    /// without confirming leaves the prompt to reappear on the next start.
+    /// nil when opened from Settings (purely informational).
+    var onConfirm: (() -> Void)? = nil
+
     var body: some View {
         NavigationStack {
             Form {
@@ -33,6 +39,15 @@ struct ReleaseNotesView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(L("common.done", lang)) { dismiss() }
+                }
+                if let onConfirm {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(L("whatsnew.confirm", lang)) {
+                            onConfirm()
+                            dismiss()
+                        }
+                        .fontWeight(.semibold)
+                    }
                 }
             }
         }
