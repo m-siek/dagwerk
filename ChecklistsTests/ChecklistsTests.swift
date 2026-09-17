@@ -1269,10 +1269,11 @@ struct ChecklistsTests {
         #expect(linsen.measure == "2")
         #expect(linsen.unitPrice == 52.68)
 
-        // BIO row whose name dropped out entirely — still imported (amount/price).
+        // BIO row whose name dropped out entirely — still imported, labeled by
+        // its article number so it's identifiable in review.
         let erdnuss = try line("B9330V")
         #expect(erdnuss.amount == 1)
-        #expect(erdnuss.designation == "")
+        #expect(erdnuss.designation == "B9330V")
         #expect(erdnuss.measure == "")
         #expect(erdnuss.unitPrice == 51.75)
         #expect(erdnuss.matchedProductID == nil)

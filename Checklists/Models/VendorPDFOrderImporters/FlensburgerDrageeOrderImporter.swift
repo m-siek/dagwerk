@@ -52,7 +52,11 @@ enum FlensburgerDrageeOrderImporter: VendorOrderImporter {
             if isStop(line) { break }
             guard let row = parseRow(line) else { continue }
 
-            let (designation, measure, unit) = splitName(row.name)
+            var (designation, measure, unit) = splitName(row.name)
+            // BIO rows can lose their name entirely in the PDF text; keep the
+            // row (it has a valid quantity + price) and label it by its article
+            // number so it's identifiable in the review screen.
+            if designation.isEmpty { designation = row.article }
             let matched = PDFOrderExtractor.match(articleNumber: row.article, in: catalog)
             candidates.append(PDFOrderExtractor.CandidateLine(
                 rawText: "\(row.article) \(row.name) \(Int(row.menge)) \(row.einheit)",
