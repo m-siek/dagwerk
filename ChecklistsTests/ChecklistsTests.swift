@@ -1202,6 +1202,82 @@ struct ChecklistsTests {
         #expect(diesel.matchedProductID == nil)
     }
 
+    // Flensburger Dragee-Fabrik (agilus) prepayment invoice. Verbatim
+    // PDFDocument.string slice: amount = Menge, alphanumeric article numbers,
+    // the pack ("2,5 KG") embedded in the name and split into
+    // measure/unit/carton, and BIO rows whose name is mangled (2,5 -> 2) or
+    // dropped entirely (B9330V).
+    @Test func flensburgerDrageeOrderImporterParsesInvoice() throws {
+        let context = makeContext()
+        let vendor = makeVendor(in: context, profile: "FlensburgerDragee")
+        for (art, name) in [("1206", "Himbeeren Double"), ("9573", "Salmiak Kritz"),
+                            ("B9104V", "Mini Schokolinsen")] {
+            let p = Product(context: context)
+            p.id = UUID(); p.articleNumber = art; p.designation = name; p.vendor = vendor
+        }
+
+        let text = """
+        Seite: 1 / 2
+        VORAUSZAHLUNGSRECHNUNG
+        Datum: 25.08.26
+        Auftragsnr.: AG202602832
+        Kunden-Nr.: 20034
+        Lieferdatum: 04.09.26
+        Auftragsdatum: 24.08.26
+        Menge Artikel-Nr. Artikelbezeichnung Anzahl Einheit Einzelpreis EUR Betrag EUR
+        1 1206 HIMBEEREN DOUBLE 2,5 KG 1 KRT 72,10 72,10
+        1 1207 SAUERKIRSCHEN (VEG.) 2,5 1 KRT 85,20 85,20
+        1 9573 SALMIAK KRITZ 2,5 KG 1 KRT 42,50 42,50
+        1 9841 LIMETTEN-MANDELN 2,5 KG 1 KRT 48,03 48,03
+        1 B9104V (BIO) MINI SCHOKOLINSEN 2 1 KRT 52,68 52,68
+        1 B9330V 1 KRT 51,75 51,75
+        7% MwSt. 352,26 EUR 24,66 EUR
+        Endbetrag 376,92 EUR
+        """
+
+        let extracted = FlensburgerDrageeOrderImporter.extract(text: text, vendor: vendor, in: context)
+
+        #expect(extracted.orderNumber == "AG202602832")
+        #expect(extracted.customerNumber == "20034")
+        #expect(extracted.orderDate != nil)
+        #expect(extracted.lines.count == 6)
+
+        func line(_ art: String) throws -> PDFOrderExtractor.CandidateLine {
+            try #require(extracted.lines.first { $0.articleNumber == art })
+        }
+
+        // Pack "2,5 KG" split off the name; amount = Menge; matched by article.
+        let himbeeren = try line("1206")
+        #expect(himbeeren.amount == 1)
+        #expect(himbeeren.designation == "HIMBEEREN DOUBLE")
+        #expect(himbeeren.measure == "2,5")
+        #expect(himbeeren.unit == "KG")
+        #expect(himbeeren.carton == "2,5")
+        #expect(himbeeren.unitPrice == 72.10)
+        #expect(himbeeren.matchConfidence == .articleNumber)
+
+        // Trailing number without a unit → measure set, unit empty.
+        let sauer = try line("1207")
+        #expect(sauer.designation == "SAUERKIRSCHEN (VEG.)")
+        #expect(sauer.measure == "2,5")
+        #expect(sauer.unit == "")
+        #expect(sauer.carton == "2,5")
+
+        // Alphanumeric article number; BIO pack mangled 2,5 -> 2.
+        let linsen = try line("B9104V")
+        #expect(linsen.designation == "(BIO) MINI SCHOKOLINSEN")
+        #expect(linsen.measure == "2")
+        #expect(linsen.unitPrice == 52.68)
+
+        // BIO row whose name dropped out entirely — still imported (amount/price).
+        let erdnuss = try line("B9330V")
+        #expect(erdnuss.amount == 1)
+        #expect(erdnuss.designation == "")
+        #expect(erdnuss.measure == "")
+        #expect(erdnuss.unitPrice == 51.75)
+        #expect(erdnuss.matchedProductID == nil)
+    }
+
     @Test func sevenTeaImporterUsesFullIngredientsColumn() throws {
         let context = makeContext()
         let vendor = makeVendor(in: context)

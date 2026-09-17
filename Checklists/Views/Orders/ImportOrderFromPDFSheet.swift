@@ -328,6 +328,7 @@ struct ImportOrderFromPDFSheet: View {
         product.designation = line.designation
         product.measure = line.measure
         product.unit = line.unit
+        product.carton = line.carton
         if line.unitPrice > 0 { product.purchasePrice = line.unitPrice }
         do {
             try viewContext.save()

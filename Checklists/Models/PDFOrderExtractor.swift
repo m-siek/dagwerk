@@ -61,6 +61,9 @@ enum PDFOrderExtractor {
         var designation: String
         /// Pack size captured from the source line ("1kg", "6x400g", ...).
         var measure: String
+        /// Carton pack captured from the source line; seeds a quick-created
+        /// product's `carton` field. Vendor-specific importers populate this.
+        var carton: String
         /// Unit price captured from the source line; seeds a quick-created
         /// product's purchase price. 0 when not available.
         var unitPrice: Double
@@ -76,6 +79,7 @@ enum PDFOrderExtractor {
              originClassification: String = "",
              designation: String = "",
              measure: String = "",
+             carton: String = "",
              unitPrice: Double = 0) {
             self.id = UUID()
             self.rawText = rawText
@@ -89,6 +93,7 @@ enum PDFOrderExtractor {
             self.originClassification = originClassification
             self.designation = designation
             self.measure = measure
+            self.carton = carton
             self.unitPrice = unitPrice
         }
     }
