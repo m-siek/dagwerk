@@ -1523,4 +1523,59 @@ struct ChecklistsTests {
         let restoredCert = try #require((try target.fetch(certReq)).first)
         #expect(restoredCert.pdfData == pdfBytes)
     }
+
+    @Test func adHocItemPrefillsBatchOriginFromOrderLine() throws {
+        let context = makeContext()
+
+        let template = ItemTemplate(context: context)
+        template.id = UUID()
+        template.name = "Wareneingang"
+        template.createdAt = Date()
+        template.isArchived = false
+        let fieldDefs: [(String, CheckKind)] = [
+            ("Artikel", .text),
+            ("MHD", .date),
+            ("Charge / LOT", .text),
+            ("Herkunftsland", .text),
+            ("EU-/Nicht-EU-Landwirtschaft", .text),
+            ("Wie erwartet?", .toggle)
+        ]
+        for (idx, (label, kind)) in fieldDefs.enumerated() {
+            let f = ItemTemplateField(context: context)
+            f.id = UUID()
+            f.label = label
+            f.kind = kind.rawValue
+            f.order = Int16(idx)
+            f.template = template
+        }
+
+        let bestBefore = Calendar(identifier: .gregorian)
+            .date(from: DateComponents(year: 2027, month: 3, day: 15))!
+        let line = OrderLine(context: context)
+        line.id = UUID()
+        line.bestBefore = bestBefore
+        line.lotCode = "L-4711"
+        line.originCountry = "Peru"
+        line.originClassification = "EU-Landwirtschaft"
+
+        let parentTemplate = makeTemplate(in: context, kinds: [.toggle])
+        let checklist = ChecklistFactory.makeChecklist(
+            from: parentTemplate, responsible: nil,
+            title: "T", notes: "", in: context)
+
+        let item = AdHocItemFactory.append(
+            template, orderLine: line, to: checklist, in: context)
+
+        let byLabel = Dictionary(
+            uniqueKeysWithValues: ((item.fields as? Set<ChecklistItemField>) ?? [])
+                .map { ($0.label ?? "", $0) })
+
+        #expect(byLabel["MHD"]?.dateValue == bestBefore)
+        #expect(byLabel["Charge / LOT"]?.textValue == "L-4711")
+        #expect(byLabel["Herkunftsland"]?.textValue == "Peru")
+        #expect(byLabel["EU-/Nicht-EU-Landwirtschaft"]?.textValue == "EU-Landwirtschaft")
+        // Unrecognized fields stay blank.
+        #expect(byLabel["Artikel"]?.textValue == nil)
+        #expect(byLabel["Wie erwartet?"]?.boolValue == false)
+    }
 }

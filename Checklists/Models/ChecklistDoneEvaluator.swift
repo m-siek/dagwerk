@@ -28,9 +28,15 @@ enum AdHocItemFactory {
     /// Instantiates a new `ChecklistItem` from an `ItemTemplate` and appends
     /// it to the given checklist. The name and field definitions are
     /// snapshotted so later edits to the template don't disturb history.
+    ///
+    /// When an `orderLine` is given (item generated from an imported order),
+    /// its batch/origin snapshot is pre-filled into any field whose label a
+    /// keyword set recognizes (best-before, lot, country of origin, EU-organic
+    /// classification, ingredients, allergens) — see `OrderFieldNeedles`.
     @discardableResult
     static func append(_ template: ItemTemplate,
                        product: Product? = nil,
+                       orderLine: OrderLine? = nil,
                        to checklist: Checklist,
                        in context: NSManagedObjectContext) -> ChecklistItem {
         let now = Date()
@@ -63,10 +69,34 @@ enum AdHocItemFactory {
             field.textValue = nil
             field.dateValue = nil
             field.item = item
+            if let orderLine { prefill(field, from: orderLine) }
         }
 
         checklist.updatedAt = now
         return item
+    }
+
+    /// Copies the matching batch/origin value from the order line into a blank
+    /// field, leaving unrecognized fields untouched and never overwriting a
+    /// filled field slot with an empty source value.
+    private static func prefill(_ field: ChecklistItemField, from line: OrderLine) {
+        switch OrderFieldNeedles.target(forLabel: field.label) {
+        case .bestBefore:
+            if field.kind == CheckKind.date.rawValue, let date = line.bestBefore {
+                field.dateValue = date
+            }
+        case .lot: setText(field, line.lotCode)
+        case .ingredients: setText(field, line.ingredients)
+        case .allergens: setText(field, line.allergens)
+        case .originClassification: setText(field, line.originClassification)
+        case .originCountry: setText(field, line.originCountry)
+        case .none: break
+        }
+    }
+
+    private static func setText(_ field: ChecklistItemField, _ value: String?) {
+        guard let value, !value.isEmpty else { return }
+        field.textValue = value
     }
 }
 

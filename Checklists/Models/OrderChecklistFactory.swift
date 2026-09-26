@@ -55,6 +55,7 @@ enum OrderChecklistFactory {
             AdHocItemFactory.append(
                 itemTemplate,
                 product: line.product,
+                orderLine: line,
                 to: checklist,
                 in: context
             )
