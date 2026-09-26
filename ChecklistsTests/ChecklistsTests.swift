@@ -1538,6 +1538,39 @@ struct ChecklistsTests {
         #expect(!context.hasChanges)
     }
 
+    @Test func originClassificationDerivedFromCountryWhenMissing() throws {
+        #expect(OriginClassifier.classification(forCountry: "IT") == "EU-Landwirtschaft")
+        #expect(OriginClassifier.classification(forCountry: "ua") == "Nicht EU-Landwirtschaft")
+        #expect(OriginClassifier.classification(forCountry: "  DE ") == "EU-Landwirtschaft")
+        #expect(OriginClassifier.classification(forCountry: "Deutschland") == nil)
+
+        let context = makeContext()
+        let template = ItemTemplate(context: context)
+        template.id = UUID()
+        template.name = "Wareneingang"
+        template.createdAt = Date()
+        template.isArchived = false
+        let f = ItemTemplateField(context: context)
+        f.id = UUID()
+        f.label = "EU-/Nicht-EU-Landwirtschaft"
+        f.kind = CheckKind.text.rawValue
+        f.order = 0
+        f.template = template
+
+        // Line has a country but no explicit classification.
+        let line = OrderLine(context: context)
+        line.id = UUID()
+        line.originCountry = "AR"
+
+        let parent = makeTemplate(in: context, kinds: [.toggle])
+        let checklist = ChecklistFactory.makeChecklist(
+            from: parent, responsible: nil, title: "T", notes: "", in: context)
+        let item = AdHocItemFactory.append(template, orderLine: line, to: checklist, in: context)
+
+        let field = try #require(((item.fields as? Set<ChecklistItemField>) ?? []).first)
+        #expect(field.textValue == "Nicht EU-Landwirtschaft")
+    }
+
     @Test func gutRosenkrantzDeliveryNoteParsesMHDAndPricelessAmount() throws {
         let context = makeContext()
         let vendor = Vendor(context: context)

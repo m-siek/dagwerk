@@ -38,18 +38,6 @@ enum GutRosenkrantzOrderImporter: VendorOrderImporter {
     static let displayName = "Gut Rosenkrantz"
     static let documentKind: OrderDocumentKind = .invoice
 
-    // Canonical EU-organic origin-classification vocabulary.
-    private static let euAgri = "EU-Landwirtschaft"
-    private static let nonEuAgri = "Nicht EU-Landwirtschaft"
-    private static let mixedAgri = "EU-/Nicht EU-Landwirtschaft"
-
-    /// ISO 3166-1 alpha-2 codes of the 27 EU member states.
-    private static let euCountries: Set<String> = [
-        "AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE",
-        "GR", "HU", "IE", "IT", "LV", "LT", "LU", "MT", "NL", "PL", "PT",
-        "RO", "SE", "SI", "SK", "ES"
-    ]
-
     /// `Menge ME Preis MwSt Gesamt` — e.g. "20,000 kg 1,88 7,00 37,60".
     private static let amountsPattern =
         "([0-9]+,[0-9]{3})\\s+([A-Za-z\\u00c0-\\u017f.]+)\\s+([0-9]+,[0-9]{2})\\s+[0-9]+,[0-9]{2}\\s+[0-9]+,[0-9]{2}"
@@ -269,16 +257,15 @@ enum GutRosenkrantzOrderImporter: VendorOrderImporter {
 
         switch normalized {
         case "EU":
-            return ("", euAgri)
+            return ("", OriginClassifier.euAgri)
         case "NICHT EU":
-            return ("", nonEuAgri)
+            return ("", OriginClassifier.nonEuAgri)
         case "EU/NICHT EU":
-            return ("", mixedAgri)
+            return ("", OriginClassifier.mixedAgri)
         default:
             let code = token.trimmingCharacters(in: .whitespaces)
-            if code.range(of: "^[A-Za-z]{2}$", options: .regularExpression) != nil {
-                let upper = code.uppercased()
-                return (upper, euCountries.contains(upper) ? euAgri : nonEuAgri)
+            if let classification = OriginClassifier.classification(forCountry: code) {
+                return (code.uppercased(), classification)
             }
             return (code, "")
         }

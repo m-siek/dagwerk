@@ -88,7 +88,14 @@ enum AdHocItemFactory {
         case .lot: setText(field, line.lotCode)
         case .ingredients: setText(field, line.ingredients)
         case .allergens: setText(field, line.allergens)
-        case .originClassification: setText(field, line.originClassification)
+        case .originClassification:
+            if let explicit = line.originClassification, !explicit.isEmpty {
+                field.textValue = explicit
+            } else if let country = line.originCountry, !country.isEmpty {
+                // No explicit classification: derive EU / non-EU from the
+                // country of origin.
+                field.textValue = OriginClassifier.classification(forCountry: country)
+            }
         case .originCountry: setText(field, line.originCountry)
         case .none: break
         }
