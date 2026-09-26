@@ -6,8 +6,12 @@
 import Foundation
 import CoreData
 
-/// Parses a Gut Rosenkrantz "Ausgangsrechnung" (invoice) PDF, which the shop
-/// uses as its order document.
+/// Parses a Gut Rosenkrantz order document. The shop sends the same order two
+/// ways: a text "Ausgangsrechnung" (invoice, mailed) and a scanned
+/// "Lieferschein" (delivery note, image-only → OCR). Both share the item-block
+/// layout, so this one importer handles either. Only the delivery note prints
+/// the best-before per line (`… | MHD: <date>`), and the invoice has price
+/// columns the delivery note lacks — both differences are handled below.
 ///
 /// `PDFDocument.string` reflows this multi-column invoice unpredictably: the
 /// `Charge:` value lands on its own line (separate from `Chargennr. GR`), the
@@ -18,15 +22,16 @@ import CoreData
 /// per-item `Charge:` line and, within each segment, extracts fields by
 /// pattern:
 ///   - `Artikelnr.: <n>` → article number (matched against the vendor catalog).
-///   - `<Menge> <ME> <Preis> <MwSt> <Gesamt>` → amount / unit / unit price.
+///   - `<Menge> <ME> <Preis> <MwSt> <Gesamt>` (invoice) or `<Menge> <ME>`
+///     (delivery note, no prices) → amount / unit / unit price.
 ///   - `Charge: <lot>; <origin>` → `lotCode` = the value after `Charge:` (the
 ///     producer batch, per vendor convention) and an origin token.
+///   - `MHD: <date>` (delivery note only) → `bestBefore`.
 ///
 /// The origin token is either a classification (`EU` / `nicht EU` /
 /// `EU/nicht EU`) or an ISO country code (`DE`, `IT`, `UA`, …). A country code
 /// is stored as `originCountry` and its EU-organic classification is derived
-/// from EU membership; a classification token is stored directly. Best-before
-/// is deliberately not mapped — it stays a label-print value. Surcharge/pallet
+/// from EU membership; a classification token is stored directly. Surcharge/pallet
 /// rows have an `Artikelnr.:` but no `Charge:` line and are handled as a tail.
 enum GutRosenkrantzOrderImporter: VendorOrderImporter {
     static let profileID = "GutRosenkrantz"
@@ -78,8 +83,14 @@ enum GutRosenkrantzOrderImporter: VendorOrderImporter {
         (result.orderNumber, result.orderDate) = headerBelegAndDate(in: lines)
         result.customerNumber = headerCustomerNumber(in: lines)
 
-        // Items begin after the "…Gesamt EUR" column header.
-        let start = (lines.firstIndex { $0.hasPrefix("Gesamt EUR") }).map { $0 + 1 } ?? 0
+        // Items begin after the column header. The invoice ends it with
+        // "…Gesamt EUR"; the delivery note has no price columns, so fall back
+        // to the "Basierend auf …" lead-in (both docs) or the "Beschreibung"
+        // header before starting from the top.
+        let anchor = lines.firstIndex { $0.hasPrefix("Gesamt EUR") }
+            ?? lines.firstIndex { $0.hasPrefix("Basierend auf") }
+            ?? lines.firstIndex { $0.hasPrefix("Beschreibung") }
+        let start = anchor.map { $0 + 1 } ?? 0
 
         var candidates: [PDFOrderExtractor.CandidateLine] = []
         var buffer: [String] = []
@@ -119,10 +130,22 @@ enum GutRosenkrantzOrderImporter: VendorOrderImporter {
 
         let joined = block.joined(separator: " ")
 
-        guard let amounts = capture(amountsPattern, in: joined), amounts.count >= 3 else { return nil }
-        let amount = ProductImporter.parseDecimal(amounts[0])
-        let unit = amounts[1]
-        let unitPrice = ProductImporter.parseDecimal(amounts[2])
+        // Invoice carries `Menge ME Preis MwSt Gesamt`; the delivery note has
+        // no price columns, so fall back to just `Menge ME`.
+        let amount: Double
+        let unit: String
+        let unitPrice: Double
+        if let a = capture(amountsPattern, in: joined), a.count >= 3 {
+            amount = ProductImporter.parseDecimal(a[0])
+            unit = a[1]
+            unitPrice = ProductImporter.parseDecimal(a[2])
+        } else if let a = capture(deliveryAmountsPattern, in: joined), a.count >= 2 {
+            amount = ProductImporter.parseDecimal(a[0])
+            unit = a[1]
+            unitPrice = 0
+        } else {
+            return nil
+        }
 
         var lotCode = ""
         var originCountry = ""
@@ -133,10 +156,16 @@ enum GutRosenkrantzOrderImporter: VendorOrderImporter {
                 classifyOrigin(charge[1].trimmingCharacters(in: .whitespaces))
         }
 
+        var bestBefore: Date?
+        if let mhd = capture("MHD:?\\s*([0-9]{1,2})\\.\\s*([A-Za-z\\u00c4\\u00d6\\u00dc\\u00e4\\u00f6\\u00fc]{3,})\\.?\\s*([0-9]{4})", in: joined),
+           mhd.count >= 3 {
+            bestBefore = parseGermanShortDate(day: mhd[0], mon: mhd[1], year: mhd[2])
+        }
+
         let designation = description(block: block, artIdx: artIdx)
         let matched = PDFOrderExtractor.match(articleNumber: article, in: catalog)
         return PDFOrderExtractor.CandidateLine(
-            rawText: "\(article) \(designation) \(amounts[0]) \(unit)",
+            rawText: "\(article) \(designation) \(amount) \(unit)",
             matchedProductID: matched.id,
             matchConfidence: matched.confidence,
             amount: amount,
@@ -146,7 +175,32 @@ enum GutRosenkrantzOrderImporter: VendorOrderImporter {
             originCountry: originCountry,
             originClassification: originClassification,
             designation: designation,
-            unitPrice: unitPrice)
+            unitPrice: unitPrice,
+            bestBefore: bestBefore)
+    }
+
+    /// `Menge ME` with no trailing price columns (delivery note). The unit is
+    /// restricted to real unit tokens so the reflowed `<qty> Charge:` further
+    /// down the line can't be mistaken for one.
+    private static let deliveryAmountsPattern =
+        "([0-9]+,[0-9]{3})\\s+((?i:kg|g|St|Stk|St\\u00fcck|l|ml|Ltr|Pkg|Dose|Glas|Bund|Btl|Kart|Krt|Ktn|Paar|Sack|Eimer))"
+
+    /// German abbreviated month names as GR prints them (`30.Apr.2027`,
+    /// `18.Mrz.2029`). Unknown months yield nil so a mis-OCR never becomes a
+    /// wrong best-before.
+    private static let monthByAbbrev: [String: Int] = [
+        "jan": 1, "feb": 2, "mrz": 3, "mär": 3, "mar": 3, "apr": 4, "mai": 5,
+        "jun": 6, "jul": 7, "aug": 8, "sep": 9, "okt": 10, "nov": 11, "dez": 12
+    ]
+
+    private static func parseGermanShortDate(day: String, mon: String, year: String) -> Date? {
+        let key = String(mon.lowercased().prefix(3))
+        guard let d = Int(day), let m = monthByAbbrev[key], let y = Int(year) else { return nil }
+        var comps = DateComponents()
+        comps.year = y
+        comps.month = m
+        comps.day = d
+        return Calendar(identifier: .gregorian).date(from: comps)
     }
 
     /// Reconstructs the product name. It is either the prefix before
@@ -177,7 +231,8 @@ enum GutRosenkrantzOrderImporter: VendorOrderImporter {
         }
         raw = raw.replacingOccurrences(
             of: "^(?:[0-9]{1,2}\\s+)+", with: "", options: .regularExpression)
-        if let (range, _) = firstMatch(amountsPattern, in: raw) {
+        if let (range, _) = firstMatch(amountsPattern, in: raw)
+            ?? firstMatch(deliveryAmountsPattern, in: raw) {
             raw = String(raw[raw.startIndex..<range.lowerBound])
         }
         return raw.trimmingCharacters(in: .whitespaces)

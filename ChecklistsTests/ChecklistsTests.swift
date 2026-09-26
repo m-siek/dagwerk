@@ -1538,6 +1538,67 @@ struct ChecklistsTests {
         #expect(!context.hasChanges)
     }
 
+    @Test func gutRosenkrantzDeliveryNoteParsesMHDAndPricelessAmount() throws {
+        let context = makeContext()
+        let vendor = Vendor(context: context)
+        vendor.id = UUID()
+        vendor.companyName = "Gut Rosenkrantz"
+
+        // Text as Vision OCR yields it from the scanned delivery note (no price
+        // columns; MHD on the Chargennr. line).
+        let text = """
+        Beschreibung Menge •ME
+        Basierend auf Auftragsbestätigung 6173834 vom 18.09.2026.
+        Walnussbruch hell Bio 10 kg 20,000 kg
+        Artikelnr.: 12526 Lieferdatum 22.09.2026
+        Chargennr. GR 136465 | MHD: 30.Apr.2027 20,000 Charge: UA2112251103; UA
+        Ceylon Zimt gemahlen Bio 1 kg 1,000 kg
+        Artikelnr.: 16085 Lieferdatum 22.09.2026
+        Chargennr. GR 138444 | MHD: 04.Feb.2029 1,000 Charge: 26027416; nicht EU
+        """
+
+        let result = GutRosenkrantzOrderImporter.extract(text: text, vendor: vendor, in: context)
+        #expect(result.lines.count == 2)
+
+        let first = try #require(result.lines.first)
+        #expect(first.articleNumber == "12526")
+        #expect(first.amount == 20)
+        #expect(first.unit == "kg")
+        #expect(first.lotCode == "UA2112251103")
+        #expect(first.originCountry == "UA")
+        let expected = Calendar(identifier: .gregorian)
+            .date(from: DateComponents(year: 2027, month: 4, day: 30))
+        #expect(first.bestBefore == expected)
+
+        #expect(result.lines[1].articleNumber == "16085")
+        #expect(result.lines[1].bestBefore == Calendar(identifier: .gregorian)
+            .date(from: DateComponents(year: 2029, month: 2, day: 4)))
+    }
+
+    @Test func gutRosenkrantzInvoiceHasNoMHD() throws {
+        let context = makeContext()
+        let vendor = Vendor(context: context)
+        vendor.id = UUID()
+        vendor.companyName = "Gut Rosenkrantz"
+
+        // Mailed invoice: price columns present, no MHD.
+        let text = """
+        Gesamt EUR
+        1 Walnussbruch hell Bio 10 kg Artikelnr.: 12526 Lieferdatum 22.09.2026
+        20,000 kg 8,38 7,00 167,60
+        Chargennr. GR 136465
+        20,000 Charge: UA2112251103; UA
+        """
+
+        let result = GutRosenkrantzOrderImporter.extract(text: text, vendor: vendor, in: context)
+        let line = try #require(result.lines.first)
+        #expect(line.articleNumber == "12526")
+        #expect(line.amount == 20)
+        #expect(line.unitPrice == 8.38)
+        #expect(line.lotCode == "UA2112251103")
+        #expect(line.bestBefore == nil)
+    }
+
     @Test func adHocItemPrefillsBatchOriginFromOrderLine() throws {
         let context = makeContext()
 

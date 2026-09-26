@@ -425,6 +425,9 @@ struct ImportOrderFromPDFSheet: View {
             if !line.originClassification.isEmpty {
                 row.originClassification = line.originClassification
             }
+            // Best-before from the document (e.g. delivery-note MHD) wins over
+            // the product default.
+            if let bestBefore = line.bestBefore { row.bestBefore = bestBefore }
             row.parentOrder = order
             sort += 1
             added = true
@@ -468,6 +471,9 @@ private struct ImportLineRow: View {
         }
         if !line.originClassification.isEmpty {
             parts.append(line.originClassification)
+        }
+        if let bestBefore = line.bestBefore {
+            parts.append("\(L("orders.labels.column.mhd", lang)) \(bestBefore.formatted(date: .abbreviated, time: .omitted))")
         }
         return parts.joined(separator: " · ")
     }

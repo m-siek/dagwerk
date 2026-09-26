@@ -67,6 +67,11 @@ enum PDFOrderExtractor {
         /// Unit price captured from the source line; seeds a quick-created
         /// product's purchase price. 0 when not available.
         var unitPrice: Double
+        /// Best-before / MHD date captured from the source document (e.g. the
+        /// Gut Rosenkrantz delivery note prints `MHD: <date>` per line).
+        /// Propagated to `OrderLine.bestBefore` on commit when present, winning
+        /// over the product default. Nil when the document carries no MHD.
+        var bestBefore: Date?
 
         init(rawText: String,
              matchedProductID: NSManagedObjectID? = nil,
@@ -80,7 +85,8 @@ enum PDFOrderExtractor {
              designation: String = "",
              measure: String = "",
              carton: String = "",
-             unitPrice: Double = 0) {
+             unitPrice: Double = 0,
+             bestBefore: Date? = nil) {
             self.id = UUID()
             self.rawText = rawText
             self.matchedProductID = matchedProductID
@@ -95,6 +101,7 @@ enum PDFOrderExtractor {
             self.measure = measure
             self.carton = carton
             self.unitPrice = unitPrice
+            self.bestBefore = bestBefore
         }
     }
 
