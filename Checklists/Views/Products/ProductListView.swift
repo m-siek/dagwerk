@@ -111,7 +111,7 @@ struct ProductListView: View {
                                   systemImage: "doc.badge.arrow.up.fill")
                         }
                         .disabled(!vendor.isActive)
-                        .help(L("orders.import", lang))
+                        .help(L("orders.import.help", lang))
                     }
                 }
             }

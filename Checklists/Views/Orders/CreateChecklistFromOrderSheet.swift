@@ -13,6 +13,7 @@ struct CreateChecklistFromOrderSheet: View {
     @Environment(\.managedObjectContext) private var viewContext
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var lang: LanguageManager
+    @EnvironmentObject private var session: Session
 
     let order: Order
     var onCreated: (Checklist) -> Void = { _ in }
@@ -95,8 +96,14 @@ struct CreateChecklistFromOrderSheet: View {
         .onAppear {
             hydrateTitle()
             preselectTemplate()
+            preselectResponsible()
         }
         .frame(minWidth: 480, minHeight: 360)
+    }
+
+    private func preselectResponsible() {
+        guard selectedUser == nil else { return }
+        selectedUser = session.currentUser(in: viewContext)
     }
 
     private var canCreate: Bool {

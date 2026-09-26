@@ -2549,6 +2549,23 @@
         }
       }
     },
+    "orders.import.help" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestellung oder Rechnung importieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import an order or invoice document"
+          }
+        }
+      }
+    },
     "orders.import.matchedByMfg" : {
       "extractionState" : "manual",
       "localizations" : {

@@ -176,6 +176,7 @@ struct OrderDetailView: View {
                 createdChecklist = CreatedChecklist(checklist: checklist)
             }
             .environmentObject(lang)
+            .environmentObject(session)
         }
         .navigationDestination(item: $createdChecklist) { created in
             ChecklistDetailView(checklist: created.checklist)

@@ -10,6 +10,7 @@ struct NewChecklistSheet: View {
     @Environment(\.managedObjectContext) private var viewContext
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var lang: LanguageManager
+    @EnvironmentObject private var session: Session
 
     @FetchRequest(
         sortDescriptors: [NSSortDescriptor(keyPath: \Template.name, ascending: true)],
@@ -90,7 +91,10 @@ struct NewChecklistSheet: View {
                 title = name
             }
         }
-        .onAppear(perform: preselectTemplate)
+        .onAppear {
+            preselectTemplate()
+            preselectResponsible()
+        }
     }
 
     private func preselectTemplate() {
@@ -99,6 +103,11 @@ struct NewChecklistSheet: View {
         else { return }
         selectedTemplate = remembered
         if title.isEmpty, let name = remembered.name { title = name }
+    }
+
+    private func preselectResponsible() {
+        guard selectedUser == nil else { return }
+        selectedUser = session.currentUser(in: viewContext)
     }
 
     private var canCreate: Bool {
@@ -130,4 +139,5 @@ struct NewChecklistSheet: View {
     NavigationStack { NewChecklistSheet() }
         .environment(\.managedObjectContext, PersistenceController.preview.container.viewContext)
         .environmentObject(LanguageManager())
+        .environmentObject(Session())
 }

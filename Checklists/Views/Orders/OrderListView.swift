@@ -63,7 +63,7 @@ struct OrderListView: View {
                     } label: {
                         Label(L("orders.import", lang), systemImage: "doc.badge.arrow.up.fill")
                     }
-                    .help(L("orders.import", lang))
+                    .help(L("orders.import.help", lang))
                 }
             }
         }
