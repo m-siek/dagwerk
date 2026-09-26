@@ -25,6 +25,8 @@ struct NewChecklistSheet: View {
         predicate: NSPredicate(format: "isActive == YES"))
     private var vendors: FetchedResults<Vendor>
 
+    @AppStorage(ChecklistTemplateMemory.key) private var lastUsedTemplateID = ""
+
     @State private var selectedTemplate: Template?
     @State private var selectedUser: AppUser?
     @State private var selectedVendor: Vendor?
@@ -88,6 +90,15 @@ struct NewChecklistSheet: View {
                 title = name
             }
         }
+        .onAppear(perform: preselectTemplate)
+    }
+
+    private func preselectTemplate() {
+        guard selectedTemplate == nil,
+              let remembered = templates.first(where: { $0.id?.uuidString == lastUsedTemplateID })
+        else { return }
+        selectedTemplate = remembered
+        if title.isEmpty, let name = remembered.name { title = name }
     }
 
     private var canCreate: Bool {
@@ -107,6 +118,7 @@ struct NewChecklistSheet: View {
         )
         do {
             try viewContext.save()
+            lastUsedTemplateID = template.id?.uuidString ?? ""
             dismiss()
         } catch {
             viewContext.rollback()

@@ -9,6 +9,7 @@ import CoreData
 struct UserListView: View {
     @Environment(\.managedObjectContext) private var viewContext
     @EnvironmentObject private var lang: LanguageManager
+    @EnvironmentObject private var session: Session
 
     @FetchRequest(
         sortDescriptors: [
@@ -34,14 +35,20 @@ struct UserListView: View {
                         .foregroundStyle(.secondary)
                 } else {
                     ForEach(users) { user in
-                        Button {
-                            editingUser = user
-                        } label: {
-                            userRow(user)
+                        HStack {
+                            Button {
+                                editingUser = user
+                            } label: {
+                                userRow(user)
+                            }
+                            .buttonStyle(.plain)
+                            if isAdmin {
+                                DeleteRowButton(
+                                    confirmTitle: L("users.delete.confirm", lang)
+                                ) { viewContext.deleteAndSave(user) }
+                            }
                         }
-                        .buttonStyle(.plain)
                     }
-                    .onDelete(perform: delete)
                 }
             }
         }
@@ -90,11 +97,8 @@ struct UserListView: View {
         }
     }
 
-    private func delete(at offsets: IndexSet) {
-        for index in offsets {
-            viewContext.delete(users[index])
-        }
-        try? viewContext.save()
+    private var isAdmin: Bool {
+        session.currentUser(in: viewContext)?.isAdmin ?? false
     }
 }
 
@@ -102,4 +106,5 @@ struct UserListView: View {
     NavigationStack { UserListView() }
         .environment(\.managedObjectContext, PersistenceController.preview.container.viewContext)
         .environmentObject(LanguageManager())
+        .environmentObject(Session())
 }

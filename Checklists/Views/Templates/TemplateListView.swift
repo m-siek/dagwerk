@@ -9,6 +9,7 @@ import CoreData
 struct TemplateListView: View {
     @Environment(\.managedObjectContext) private var viewContext
     @EnvironmentObject private var lang: LanguageManager
+    @EnvironmentObject private var session: Session
 
     @FetchRequest(
         sortDescriptors: [
@@ -29,14 +30,20 @@ struct TemplateListView: View {
             } else {
                 List {
                     ForEach(templates) { template in
-                        Button {
-                            editingTemplate = template
-                        } label: {
-                            row(for: template)
+                        HStack {
+                            Button {
+                                editingTemplate = template
+                            } label: {
+                                row(for: template)
+                            }
+                            .buttonStyle(.plain)
+                            if isAdmin {
+                                DeleteRowButton(
+                                    confirmTitle: L("templates.delete.confirm", lang)
+                                ) { viewContext.deleteAndSave(template) }
+                            }
                         }
-                        .buttonStyle(.plain)
                     }
-                    .onDelete(perform: delete)
                 }
             }
         }
@@ -86,11 +93,8 @@ struct TemplateListView: View {
         .contentShape(Rectangle())
     }
 
-    private func delete(at offsets: IndexSet) {
-        for index in offsets {
-            viewContext.delete(templates[index])
-        }
-        try? viewContext.save()
+    private var isAdmin: Bool {
+        session.currentUser(in: viewContext)?.isAdmin ?? false
     }
 }
 
@@ -98,4 +102,5 @@ struct TemplateListView: View {
     NavigationStack { TemplateListView() }
         .environment(\.managedObjectContext, PersistenceController.preview.container.viewContext)
         .environmentObject(LanguageManager())
+        .environmentObject(Session())
 }

@@ -10,6 +10,7 @@ struct OrderListView: View {
     @Environment(\.managedObjectContext) private var viewContext
     @EnvironmentObject private var lang: LanguageManager
     @EnvironmentObject private var session: Session
+    @EnvironmentObject private var router: AppRouter
 
     @FetchRequest(
         sortDescriptors: [NSSortDescriptor(keyPath: \Order.createdAt, ascending: false)],
@@ -25,17 +26,17 @@ struct OrderListView: View {
                                        systemImage: "cart")
             } else {
                 List {
-                    if isAdmin {
-                        ForEach(orders) { order in
+                    ForEach(orders) { order in
+                        HStack {
                             NavigationLink(value: order) {
                                 OrderRow(order: order)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
                             }
-                        }
-                        .onDelete(perform: delete)
-                    } else {
-                        ForEach(orders) { order in
-                            NavigationLink(value: order) {
-                                OrderRow(order: order)
+                            if isAdmin {
+                                DeleteRowButton(
+                                    confirmTitle: L("orders.delete.confirm", lang),
+                                    actionLabel: L("orders.delete", lang)
+                                ) { viewContext.deleteAndSave(order) }
                             }
                         }
                     }
@@ -69,19 +70,13 @@ struct OrderListView: View {
         .sheet(item: $startMode) { mode in
             StartOrderFlow(mode: mode)
                 .environmentObject(lang)
+                .environmentObject(router)
                 .environment(\.managedObjectContext, viewContext)
         }
     }
 
     private var isAdmin: Bool {
         session.currentUser(in: viewContext)?.isAdmin ?? false
-    }
-
-    private func delete(at offsets: IndexSet) {
-        for index in offsets {
-            viewContext.delete(orders[index])
-        }
-        try? viewContext.save()
     }
 }
 
@@ -130,4 +125,5 @@ private struct OrderRow: View {
     NavigationStack { OrderListView() }
         .environment(\.managedObjectContext, PersistenceController.preview.container.viewContext)
         .environmentObject(LanguageManager())
+        .environmentObject(AppRouter())
 }

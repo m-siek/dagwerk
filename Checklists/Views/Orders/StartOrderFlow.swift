@@ -25,6 +25,7 @@ enum StartOrderMode: Identifiable {
 struct StartOrderFlow: View {
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var lang: LanguageManager
+    @EnvironmentObject private var router: AppRouter
 
     let mode: StartOrderMode
     @State private var vendor: Vendor?
@@ -36,8 +37,11 @@ struct StartOrderFlow: View {
                 CreateOrderSheet(vendor: vendor) { _ in dismiss() }
                     .environmentObject(lang)
             case .importFile:
-                ImportOrderFromPDFSheet(vendor: vendor) { _ in dismiss() }
-                    .environmentObject(lang)
+                ImportOrderFromPDFSheet(vendor: vendor) { _ in
+                    dismiss()
+                    router.selection = .section(.orders)
+                }
+                .environmentObject(lang)
             }
         } else {
             SelectVendorView { vendor = $0 }

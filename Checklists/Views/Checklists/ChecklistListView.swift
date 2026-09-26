@@ -20,7 +20,6 @@ struct ChecklistListView: View {
 
     @State private var showingNew = false
     @State private var showDone = false
-    @State private var pendingDelete: Checklist?
 
     var body: some View {
         Group {
@@ -30,27 +29,16 @@ struct ChecklistListView: View {
             } else {
                 List {
                     ForEach(displayed) { checklist in
-                        NavigationLink(value: checklist) {
-                            ChecklistRow(checklist: checklist)
-                        }
-                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                        HStack {
+                            NavigationLink(value: checklist) {
+                                ChecklistRow(checklist: checklist)
+                            }
                             // Done checklists are immutable history — no
                             // delete affordance, even for admins.
                             if isAdmin, !checklist.isDone {
-                                Button(role: .destructive) {
-                                    pendingDelete = checklist
-                                } label: {
-                                    Label(L("common.delete", lang), systemImage: "trash")
-                                }
-                            }
-                        }
-                        .contextMenu {
-                            if isAdmin, !checklist.isDone {
-                                Button(role: .destructive) {
-                                    pendingDelete = checklist
-                                } label: {
-                                    Label(L("common.delete", lang), systemImage: "trash")
-                                }
+                                DeleteRowButton(
+                                    confirmTitle: L("checklists.delete.confirm", lang)
+                                ) { viewContext.deleteAndSave(checklist) }
                             }
                         }
                     }
@@ -86,22 +74,6 @@ struct ChecklistListView: View {
         .sheet(isPresented: $showingNew) {
             NavigationStack {
                 NewChecklistSheet()
-            }
-        }
-        .confirmationDialog(L("checklists.delete.confirm", lang),
-                            isPresented: Binding(
-                                get: { pendingDelete != nil },
-                                set: { if !$0 { pendingDelete = nil } }),
-                            titleVisibility: .visible) {
-            Button(L("common.delete", lang), role: .destructive) {
-                if let target = pendingDelete, !target.isDone {
-                    viewContext.delete(target)
-                    try? viewContext.save()
-                }
-                pendingDelete = nil
-            }
-            Button(L("common.cancel", lang), role: .cancel) {
-                pendingDelete = nil
             }
         }
     }

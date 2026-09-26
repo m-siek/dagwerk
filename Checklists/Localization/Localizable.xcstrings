@@ -1617,6 +1617,23 @@
         }
       }
     },
+    "itemTemplates.delete.confirm" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Positionsvorlage wirklich löschen?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete this item template?"
+          }
+        }
+      }
+    },
     "itemTemplates.empty" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5116,6 +5133,23 @@
         }
       }
     },
+    "templates.delete.confirm" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Vorlage wirklich löschen? Bereits erstellte Checklisten bleiben bestehen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete this template? Checklists already created from it are kept."
+          }
+        }
+      }
+    },
     "templates.empty" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5282,6 +5316,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Administrators can manage users and delete completed checklists."
+          }
+        }
+      }
+    },
+    "users.delete.confirm" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diesen Benutzer wirklich löschen?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete this user?"
           }
         }
       }

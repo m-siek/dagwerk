@@ -15,6 +15,7 @@ struct OrderDetailView: View {
     @ObservedObject var order: Order
 
     @State private var showingCreateChecklist = false
+    @State private var createdChecklist: CreatedChecklist?
     @State private var showingDeleteConfirm = false
     @State private var showingEdit = false
     @State private var showingMarkSentConfirm = false
@@ -171,8 +172,13 @@ struct OrderDetailView: View {
             }
         }
         .sheet(isPresented: $showingCreateChecklist) {
-            CreateChecklistFromOrderSheet(order: order)
-                .environmentObject(lang)
+            CreateChecklistFromOrderSheet(order: order) { checklist in
+                createdChecklist = CreatedChecklist(checklist: checklist)
+            }
+            .environmentObject(lang)
+        }
+        .navigationDestination(item: $createdChecklist) { created in
+            ChecklistDetailView(checklist: created.checklist)
         }
         .sheet(isPresented: $showingEdit) {
             CreateOrderSheet(mode: .edit(order: order)) { _ in }
@@ -296,6 +302,14 @@ struct OrderDetailView: View {
         let set = (order.checklists as? Set<Checklist>) ?? []
         return set.sorted { ($0.createdAt ?? .distantPast) > ($1.createdAt ?? .distantPast) }
     }
+}
+
+/// Distinct wrapper so the "jump to the checklist we just created" push uses
+/// its own `navigationDestination(item:)` and doesn't collide with the
+/// value-based `navigationDestination(for: Checklist.self)` that drives the
+/// linked-checklists list on this same screen.
+private struct CreatedChecklist: Hashable {
+    let checklist: Checklist
 }
 
 private struct OrderLineRow: View {

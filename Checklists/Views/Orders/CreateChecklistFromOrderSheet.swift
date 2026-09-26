@@ -15,6 +15,7 @@ struct CreateChecklistFromOrderSheet: View {
     @EnvironmentObject private var lang: LanguageManager
 
     let order: Order
+    var onCreated: (Checklist) -> Void = { _ in }
 
     @FetchRequest(
         sortDescriptors: [NSSortDescriptor(keyPath: \Template.name, ascending: true)],
@@ -24,6 +25,8 @@ struct CreateChecklistFromOrderSheet: View {
     @FetchRequest(
         sortDescriptors: [NSSortDescriptor(keyPath: \AppUser.displayName, ascending: true)])
     private var users: FetchedResults<AppUser>
+
+    @AppStorage(ChecklistTemplateMemory.key) private var lastUsedTemplateID = ""
 
     @State private var selectedTemplate: Template?
     @State private var selectedUser: AppUser?
@@ -89,7 +92,10 @@ struct CreateChecklistFromOrderSheet: View {
                 }
             }
         }
-        .onAppear { hydrateTitle() }
+        .onAppear {
+            hydrateTitle()
+            preselectTemplate()
+        }
         .frame(minWidth: 480, minHeight: 360)
     }
 
@@ -107,10 +113,15 @@ struct CreateChecklistFromOrderSheet: View {
         title = vendor.isEmpty ? date : "\(vendor) · \(date)"
     }
 
+    private func preselectTemplate() {
+        guard selectedTemplate == nil else { return }
+        selectedTemplate = templates.first { $0.id?.uuidString == lastUsedTemplateID }
+    }
+
     private func create() {
         guard let template = selectedTemplate else { return }
         do {
-            _ = try OrderChecklistFactory.makeChecklist(
+            let checklist = try OrderChecklistFactory.makeChecklist(
                 from: order,
                 template: template,
                 responsible: selectedUser,
@@ -118,6 +129,8 @@ struct CreateChecklistFromOrderSheet: View {
                 notes: "",
                 in: viewContext
             )
+            lastUsedTemplateID = template.id?.uuidString ?? ""
+            onCreated(checklist)
             dismiss()
         } catch {
             self.error = error.localizedDescription

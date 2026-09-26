@@ -17,7 +17,6 @@ struct RepeatingTasksOverviewView: View {
     private var lists: FetchedResults<RepeatingTaskList>
 
     @State private var showingNew = false
-    @State private var pendingDelete: IndexSet?
     @State private var showingBulkConfirm = false
 
     var body: some View {
@@ -28,11 +27,17 @@ struct RepeatingTasksOverviewView: View {
             } else {
                 List {
                     ForEach(lists) { list in
-                        NavigationLink(value: list) {
-                            RepeatingTaskListRow(list: list)
+                        HStack {
+                            NavigationLink(value: list) {
+                                RepeatingTaskListRow(list: list)
+                            }
+                            if isAdmin {
+                                DeleteRowButton(
+                                    confirmTitle: L("repeating.delete.confirm", lang)
+                                ) { viewContext.deleteAndSave(list) }
+                            }
                         }
                     }
-                    .onDelete(perform: isAdmin ? { offsets in pendingDelete = offsets } : nil)
                 }
             }
         }
@@ -66,24 +71,6 @@ struct RepeatingTasksOverviewView: View {
         }
         .navigationDestination(for: RepeatingTaskList.self) { list in
             RepeatingTaskListDetailView(list: list)
-        }
-        .confirmationDialog(L("repeating.delete.confirm", lang),
-                            isPresented: Binding(
-                                get: { pendingDelete != nil },
-                                set: { if !$0 { pendingDelete = nil } }),
-                            titleVisibility: .visible) {
-            Button(L("common.delete", lang), role: .destructive) {
-                if let offsets = pendingDelete {
-                    for index in offsets {
-                        viewContext.delete(lists[index])
-                    }
-                    try? viewContext.save()
-                }
-                pendingDelete = nil
-            }
-            Button(L("common.cancel", lang), role: .cancel) {
-                pendingDelete = nil
-            }
         }
         .confirmationDialog(L("repeating.bulkResolve.confirm", lang),
                             isPresented: $showingBulkConfirm,

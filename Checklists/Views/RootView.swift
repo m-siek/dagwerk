@@ -57,6 +57,7 @@ struct RootView: View {
     @Environment(\.managedObjectContext) private var viewContext
     @EnvironmentObject private var lang: LanguageManager
     @EnvironmentObject private var session: Session
+    @EnvironmentObject private var router: AppRouter
 
     @FetchRequest(
         sortDescriptors: [NSSortDescriptor(keyPath: \Vendor.companyName, ascending: true)],
@@ -89,14 +90,13 @@ struct RootView: View {
         animation: .default)
     private var repeatingLists: FetchedResults<RepeatingTaskList>
 
-    @State private var selection: SidebarSelection? = nil
     @State private var productsExpanded: Bool = false
     @State private var stockExpanded: Bool = false
     @State private var repeatingExpanded: Bool = false
 
     var body: some View {
         NavigationSplitView {
-            List(selection: $selection) {
+            List(selection: $router.selection) {
                 ForEach(visibleSections) { section in
                     switch section {
                     case .products:
@@ -120,7 +120,7 @@ struct RootView: View {
             NavigationStack {
                 detailContent
             }
-            .id(selection)
+            .id(router.selection)
         }
         .id(lang.current)
         .task {
@@ -137,12 +137,12 @@ struct RootView: View {
     /// — the only work surface they have.
     private func ensureValidSelection() {
         let visible = visibleSections
-        if let current = selection, isSelectionVisible(current, in: visible) {
+        if let current = router.selection, isSelectionVisible(current, in: visible) {
             return
         }
         let admin = session.currentUser(in: viewContext)?.isAdmin ?? false
         let target: SidebarSection = admin ? .checklists : (visible.first ?? .settings)
-        selection = .section(target)
+        router.selection = .section(target)
     }
 
     private func isSelectionVisible(_ sel: SidebarSelection,
@@ -285,7 +285,7 @@ struct RootView: View {
 
     @ViewBuilder
     private var detailContent: some View {
-        switch selection {
+        switch router.selection {
         case .section(let section):
             switch section {
             case .templates:     TemplateListView()
@@ -340,4 +340,5 @@ struct RootView: View {
     RootView()
         .environment(\.managedObjectContext, PersistenceController.preview.container.viewContext)
         .environmentObject(LanguageManager())
+        .environmentObject(AppRouter())
 }

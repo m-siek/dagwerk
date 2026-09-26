@@ -13,6 +13,7 @@ struct VollgutApp: App {
     let persistenceController = PersistenceController.shared
     @StateObject private var languageManager = LanguageManager()
     @StateObject private var session = Session()
+    @StateObject private var router = AppRouter()
 
     var body: some Scene {
         WindowGroup {
@@ -20,6 +21,7 @@ struct VollgutApp: App {
                 .environment(\.managedObjectContext, persistenceController.container.viewContext)
                 .environmentObject(languageManager)
                 .environmentObject(session)
+                .environmentObject(router)
                 .environment(\.locale, languageManager.locale)
         }
 

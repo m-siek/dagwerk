@@ -9,6 +9,7 @@ import CoreData
 struct VendorListView: View {
     @Environment(\.managedObjectContext) private var viewContext
     @EnvironmentObject private var lang: LanguageManager
+    @EnvironmentObject private var session: Session
 
     @FetchRequest(
         sortDescriptors: [
@@ -28,38 +29,44 @@ struct VendorListView: View {
             } else {
                 List {
                     ForEach(vendors) { vendor in
-                        Button {
-                            editingVendor = vendor
-                        } label: {
-                            HStack {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(vendor.displayLabel)
-                                        .font(.headline)
-                                        .foregroundStyle(vendor.isActive ? .primary : .secondary)
-                                    if let nr = vendor.externalNumber, !nr.isEmpty {
-                                        Text("#\(nr)")
-                                            .font(.caption.monospacedDigit())
-                                            .foregroundStyle(.secondary)
+                        HStack {
+                            Button {
+                                editingVendor = vendor
+                            } label: {
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(vendor.displayLabel)
+                                            .font(.headline)
+                                            .foregroundStyle(vendor.isActive ? .primary : .secondary)
+                                        if let nr = vendor.externalNumber, !nr.isEmpty {
+                                            Text("#\(nr)")
+                                                .font(.caption.monospacedDigit())
+                                                .foregroundStyle(.secondary)
+                                        }
+                                        if let since = vendor.vendorSince {
+                                            Text("\(L("vendors.vendorSince", lang)): \(since.formatted(date: .abbreviated, time: .omitted))")
+                                                .font(.caption)
+                                                .foregroundStyle(.secondary)
+                                        }
                                     }
-                                    if let since = vendor.vendorSince {
-                                        Text("\(L("vendors.vendorSince", lang)): \(since.formatted(date: .abbreviated, time: .omitted))")
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
+                                    Spacer()
+                                    if !vendor.isActive {
+                                        Text(L("vendors.inactive", lang))
+                                            .font(.caption.bold())
+                                            .padding(.horizontal, 8)
+                                            .padding(.vertical, 4)
+                                            .background(.secondary.opacity(0.15), in: Capsule())
                                     }
-                                }
-                                Spacer()
-                                if !vendor.isActive {
-                                    Text(L("vendors.inactive", lang))
-                                        .font(.caption.bold())
-                                        .padding(.horizontal, 8)
-                                        .padding(.vertical, 4)
-                                        .background(.secondary.opacity(0.15), in: Capsule())
                                 }
                             }
+                            .buttonStyle(.plain)
+                            if isAdmin {
+                                DeleteRowButton(
+                                    confirmTitle: L("vendors.delete.confirm", lang)
+                                ) { viewContext.deleteAndSave(vendor) }
+                            }
                         }
-                        .buttonStyle(.plain)
                     }
-                    .onDelete(perform: delete)
                 }
             }
         }
@@ -86,11 +93,8 @@ struct VendorListView: View {
         }
     }
 
-    private func delete(at offsets: IndexSet) {
-        for index in offsets {
-            viewContext.delete(vendors[index])
-        }
-        try? viewContext.save()
+    private var isAdmin: Bool {
+        session.currentUser(in: viewContext)?.isAdmin ?? false
     }
 }
 
@@ -98,4 +102,5 @@ struct VendorListView: View {
     NavigationStack { VendorListView() }
         .environment(\.managedObjectContext, PersistenceController.preview.container.viewContext)
         .environmentObject(LanguageManager())
+        .environmentObject(Session())
 }

@@ -1524,6 +1524,20 @@ struct ChecklistsTests {
         #expect(restoredCert.pdfData == pdfBytes)
     }
 
+    @Test func deleteAndSaveRemovesObject() throws {
+        let context = makeContext()
+        let vendor = Vendor(context: context)
+        vendor.id = UUID()
+        vendor.companyName = "ToDelete"
+        try context.save()
+        #expect(try context.count(for: Vendor.fetchRequest()) == 1)
+
+        context.deleteAndSave(vendor)
+
+        #expect(try context.count(for: Vendor.fetchRequest()) == 0)
+        #expect(!context.hasChanges)
+    }
+
     @Test func adHocItemPrefillsBatchOriginFromOrderLine() throws {
         let context = makeContext()
 

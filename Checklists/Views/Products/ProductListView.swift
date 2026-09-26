@@ -10,6 +10,7 @@ struct ProductListView: View {
     @Environment(\.managedObjectContext) private var viewContext
     @EnvironmentObject private var lang: LanguageManager
     @EnvironmentObject private var session: Session
+    @EnvironmentObject private var router: AppRouter
 
     let vendor: Vendor?
     let inStockOnly: Bool
@@ -21,7 +22,6 @@ struct ProductListView: View {
     @State private var showingCreateOrder = false
     @State private var showingImportPDF = false
     @State private var search: String = ""
-    @State private var pendingArchive: Product?
 
     init(vendor: Vendor? = nil, inStockOnly: Bool = false) {
         self.vendor = vendor
@@ -52,30 +52,20 @@ struct ProductListView: View {
             } else {
                 List {
                     ForEach(filtered) { product in
-                        Button {
-                            editingProduct = product
-                        } label: {
-                            row(for: product)
-                        }
-                        .buttonStyle(.plain)
-                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                            if isAdmin {
-                                Button(role: .destructive) {
-                                    pendingArchive = product
-                                } label: {
-                                    Label(L("products.archive", lang),
-                                          systemImage: "trash")
-                                }
+                        HStack {
+                            Button {
+                                editingProduct = product
+                            } label: {
+                                row(for: product)
                             }
-                        }
-                        .contextMenu {
+                            .buttonStyle(.plain)
                             if isAdmin {
-                                Button(role: .destructive) {
-                                    pendingArchive = product
-                                } label: {
-                                    Label(L("products.archive", lang),
-                                          systemImage: "trash")
-                                }
+                                DeleteRowButton(
+                                    confirmTitle: L("products.archive.confirm", lang),
+                                    message: L("products.archive.hint", lang),
+                                    actionLabel: L("products.archive.action", lang),
+                                    systemImage: "archivebox"
+                                ) { archive(product) }
                             }
                         }
                     }
@@ -149,29 +139,17 @@ struct ProductListView: View {
             if let vendor {
                 ImportOrderFromPDFSheet(vendor: vendor) { _ in
                     showingImportPDF = false
+                    router.selection = .section(.orders)
                 }
                 .environmentObject(lang)
             }
         }
-        .confirmationDialog(L("products.archive.confirm", lang),
-                            isPresented: Binding(
-                                get: { pendingArchive != nil },
-                                set: { if !$0 { pendingArchive = nil } }),
-                            titleVisibility: .visible) {
-            Button(L("products.archive.action", lang), role: .destructive) {
-                if let target = pendingArchive {
-                    target.isArchived = true
-                    target.updatedAt = Date()
-                    try? viewContext.save()
-                }
-                pendingArchive = nil
-            }
-            Button(L("common.cancel", lang), role: .cancel) {
-                pendingArchive = nil
-            }
-        } message: {
-            Text(L("products.archive.hint", lang))
-        }
+    }
+
+    private func archive(_ product: Product) {
+        product.isArchived = true
+        product.updatedAt = Date()
+        try? viewContext.save()
     }
 
     private var isAdmin: Bool {
@@ -241,4 +219,5 @@ struct ProductListView: View {
     NavigationStack { ProductListView() }
         .environment(\.managedObjectContext, PersistenceController.preview.container.viewContext)
         .environmentObject(LanguageManager())
+        .environmentObject(AppRouter())
 }
