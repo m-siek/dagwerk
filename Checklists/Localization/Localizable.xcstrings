@@ -6493,6 +6493,125 @@
         }
       }
     },
+    "whatsnew.1_2.creationDefaults" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue Checkliste: die zuletzt verwendete Vorlage und der angemeldete Benutzer sind vorausgewählt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New checklist: the last-used template and the logged-in user are preselected."
+          }
+        }
+      }
+    },
+    "whatsnew.1_2.fdfImporter" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neuer Bestellimport für die Flensburger Dragee-Fabrik."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New order import for Flensburger Dragee-Fabrik."
+          }
+        }
+      }
+    },
+    "whatsnew.1_2.grDeliveryNote" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gut Rosenkrantz: Das MHD wird aus dem gescannten Lieferschein gelesen (per Texterkennung)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gut Rosenkrantz: the best-before is read from the scanned delivery note (via text recognition)."
+          }
+        }
+      }
+    },
+    "whatsnew.1_2.inlineDelete" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Löschen geht jetzt überall per Knopf direkt in der Liste – einheitlich auf Mac und iPhone/iPad. Bestellungen lassen sich direkt aus der Liste löschen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deleting is now a button right in each list — consistent on Mac and iPhone/iPad. Orders can be deleted straight from the list."
+          }
+        }
+      }
+    },
+    "whatsnew.1_2.navigation" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach dem Bestellimport geht es direkt zur Bestellliste; eine aus einer Bestellung erstellte Checkliste wird direkt geöffnet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After importing an order you land on the order list; a checklist created from an order opens automatically."
+          }
+        }
+      }
+    },
+    "whatsnew.1_2.orderToChecklist" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestellimport: Charge/LOT, Herkunftsland, Öko-Klassifizierung und MHD werden in die erzeugte Checkliste übernommen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Order import: lot, country of origin, organic classification and best-before now carry over into the generated checklist."
+          }
+        }
+      }
+    },
+    "whatsnew.1_2.originDerived" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fehlt die Öko-Klassifizierung, wird sie aus dem Herkunftsland abgeleitet (EU / Nicht-EU)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When the organic classification is missing, it's derived from the country of origin (EU / non-EU)."
+          }
+        }
+      }
+    },
     "whatsnew.confirm" : {
       "extractionState" : "manual",
       "localizations" : {
