@@ -1538,6 +1538,30 @@ struct ChecklistsTests {
         #expect(!context.hasChanges)
     }
 
+    @Test func adHocItemSnapshotsOrderedAmount() throws {
+        let context = makeContext()
+        let template = ItemTemplate(context: context)
+        template.id = UUID()
+        template.name = "Wareneingang"
+        template.createdAt = Date()
+        template.isArchived = false
+
+        let line = OrderLine(context: context)
+        line.id = UUID()
+        line.amount = 20
+
+        let parent = makeTemplate(in: context, kinds: [.toggle])
+        let checklist = ChecklistFactory.makeChecklist(
+            from: parent, responsible: nil, title: "T", notes: "", in: context)
+
+        let fromOrder = AdHocItemFactory.append(template, orderLine: line, to: checklist, in: context)
+        #expect(fromOrder.orderedAmount == 20)
+
+        // Manual ad-hoc item (no order line) carries no amount.
+        let manual = AdHocItemFactory.append(template, to: checklist, in: context)
+        #expect(manual.orderedAmount == 0)
+    }
+
     @Test func originClassificationDerivedFromCountryWhenMissing() throws {
         #expect(OriginClassifier.classification(forCountry: "IT") == "EU-Landwirtschaft")
         #expect(OriginClassifier.classification(forCountry: "ua") == "Nicht EU-Landwirtschaft")

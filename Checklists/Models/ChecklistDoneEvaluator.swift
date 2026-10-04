@@ -56,6 +56,9 @@ enum AdHocItemFactory {
         item.resolvedAt = nil
         item.checklist = checklist
         item.product = product
+        // Snapshot the ordered quantity so it shows in the checklist without
+        // having to open the source order (0 for manual ad-hoc items).
+        item.orderedAmount = orderLine?.amount ?? 0
 
         let templateFields = ((template.fields as? Set<ItemTemplateField>) ?? [])
             .sorted { $0.order < $1.order }

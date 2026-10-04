@@ -485,6 +485,11 @@ struct ItemSummaryRow: View {
                 if let product = item.product {
                     productMetaLine(product)
                 }
+                if item.orderedAmount > 0 {
+                    Text("\(L("orders.amount", lang)): \(item.orderedAmount.formatted(.number.precision(.fractionLength(0...3))))")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
                 HStack(spacing: 6) {
                     Text(answerSummary(kind: kind))
                     if let when = item.resolvedAt {
