@@ -1538,6 +1538,60 @@ struct ChecklistsTests {
         #expect(!context.hasChanges)
     }
 
+    // MARK: - Product LOT history
+
+    @Test func productLotRecorderUpsertsAndDedups() throws {
+        let context = makeContext()
+        let product = Product(context: context)
+        product.id = UUID()
+        product.designation = "Walnusskerne"
+
+        let bb = Calendar(identifier: .gregorian)
+            .date(from: DateComponents(year: 2027, month: 4, day: 30))
+        ProductLotRecorder.record(lotCode: "L1", bestBefore: nil, for: product, in: context)
+        // Same LOT, different case, now with a best-before -> dedup + fill.
+        ProductLotRecorder.record(lotCode: " l1 ", bestBefore: bb, for: product, in: context)
+        ProductLotRecorder.record(lotCode: "L2", bestBefore: nil, for: product, in: context)
+        // Blank / nil are ignored.
+        ProductLotRecorder.record(lotCode: "   ", bestBefore: bb, for: product, in: context)
+        ProductLotRecorder.record(lotCode: nil, bestBefore: bb, for: product, in: context)
+
+        let lots = (product.lots as? Set<ProductLot>) ?? []
+        #expect(lots.count == 2)
+        let l1 = try #require(lots.first { ($0.lotCode ?? "").caseInsensitiveCompare("L1") == .orderedSame })
+        #expect(l1.bestBefore == bb)   // filled on the second sighting
+    }
+
+    @Test func productLotRecorderReadsItemFields() throws {
+        let context = makeContext()
+        let product = Product(context: context)
+        product.id = UUID()
+        product.designation = "Backpulver"
+
+        let template = ItemTemplate(context: context)
+        template.id = UUID(); template.name = "WE"; template.createdAt = Date(); template.isArchived = false
+        for (i, (label, kind)) in [("Charge", CheckKind.text), ("MHD", .date)].enumerated() {
+            let f = ItemTemplateField(context: context)
+            f.id = UUID(); f.label = label; f.kind = kind.rawValue; f.order = Int16(i); f.template = template
+        }
+        let parent = makeTemplate(in: context, kinds: [.toggle])
+        let checklist = ChecklistFactory.makeChecklist(
+            from: parent, responsible: nil, title: "T", notes: "", in: context)
+        let item = AdHocItemFactory.append(template, product: product, to: checklist, in: context)
+
+        let mhd = Calendar(identifier: .gregorian)
+            .date(from: DateComponents(year: 2028, month: 2, day: 4))!
+        for f in (item.fields as? Set<ChecklistItemField>) ?? [] {
+            if f.label == "Charge" { f.textValue = "CH-42" }
+            if f.label == "MHD" { f.dateValue = mhd }
+        }
+        ProductLotRecorder.recordFromFields(of: item, in: context)
+
+        let lot = try #require(((product.lots as? Set<ProductLot>) ?? []).first)
+        #expect(lot.lotCode == "CH-42")
+        #expect(lot.bestBefore == mhd)
+    }
+
     // MARK: - Package scanning
 
     @Test func labelDateParserHandlesCommonForms() {

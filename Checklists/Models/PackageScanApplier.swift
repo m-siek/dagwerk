@@ -40,7 +40,14 @@ enum PackageScanApplier {
         scan.checklist = checklist
         scan.item = item
 
-        if let item { fill(item, with: fields) }
+        if let item {
+            fill(item, with: fields)
+            // Record the LOT into the article's history.
+            ProductLotRecorder.record(lotCode: fields.lotCode,
+                                      bestBefore: fields.bestBefore,
+                                      for: item.product,
+                                      in: context)
+        }
         checklist.updatedAt = Date()
         return scan
     }

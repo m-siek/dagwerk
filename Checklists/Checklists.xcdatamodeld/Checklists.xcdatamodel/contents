@@ -165,6 +165,7 @@
         <attribute name="updatedAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
         <attribute name="vatRate" optional="YES" attributeType="Double" defaultValueString="0" usesScalarValueType="YES"/>
         <relationship name="checklistItems" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="ChecklistItem" inverseName="product" inverseEntity="ChecklistItem"/>
+        <relationship name="lots" optional="YES" toMany="YES" deletionRule="Cascade" destinationEntity="ProductLot" inverseName="product" inverseEntity="ProductLot"/>
         <relationship name="orderLines" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="OrderLine" inverseName="product" inverseEntity="OrderLine"/>
         <relationship name="vendor" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Vendor" inverseName="products" inverseEntity="Vendor"/>
     </entity>
@@ -213,5 +214,13 @@
         <attribute name="productName" optional="YES" attributeType="String" defaultValueString=""/>
         <relationship name="checklist" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Checklist" inverseName="packageScans" inverseEntity="Checklist"/>
         <relationship name="item" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="ChecklistItem" inverseName="scans" inverseEntity="ChecklistItem"/>
+    </entity>
+    <entity name="ProductLot" representedClassName="ProductLot" syncable="YES" codeGenerationType="class">
+        <attribute name="bestBefore" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="createdAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="id" optional="YES" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="lotCode" optional="YES" attributeType="String" defaultValueString=""/>
+        <attribute name="usageStartDate" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <relationship name="product" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Product" inverseName="lots" inverseEntity="Product"/>
     </entity>
 </model>

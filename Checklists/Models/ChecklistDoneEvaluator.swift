@@ -75,6 +75,14 @@ enum AdHocItemFactory {
             if let orderLine { prefill(field, from: orderLine) }
         }
 
+        // Record the order line's LOT into the article's history.
+        if let orderLine {
+            ProductLotRecorder.record(lotCode: orderLine.lotCode,
+                                      bestBefore: orderLine.bestBefore,
+                                      for: product,
+                                      in: context)
+        }
+
         checklist.updatedAt = now
         return item
     }

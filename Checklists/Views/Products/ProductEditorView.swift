@@ -111,6 +111,19 @@ struct ProductEditorView: View {
                 }
                 TextField(L("product.originCountry", lang), text: $originCountry)
             }
+
+            if let product = editingProduct {
+                Section {
+                    NavigationLink {
+                        ProductLotsView(product: product)
+                    } label: {
+                        let count = (product.lots as? Set<ProductLot>)?.count ?? 0
+                        LabeledContent(L("lots.title", lang)) {
+                            Text("\(count)").foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
         }
         .formStyle(.grouped)
         .navigationTitle(navigationTitle)
@@ -135,6 +148,11 @@ struct ProductEditorView: View {
                 DispatchQueue.main.async { focusedField = .articleNumber }
             }
         }
+    }
+
+    private var editingProduct: Product? {
+        guard let productID else { return nil }
+        return try? viewContext.existingObject(with: productID) as? Product
     }
 
     private var canSave: Bool {

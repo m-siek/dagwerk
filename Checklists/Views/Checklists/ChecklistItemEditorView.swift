@@ -314,6 +314,11 @@ struct ChecklistItemEditorView: View {
         item.resolvedAt = now
         item.checklist?.updatedAt = now
 
+        // Capture any LOT entered on this item into the article's LOT history.
+        if kind == .composite {
+            ProductLotRecorder.recordFromFields(of: item, in: viewContext)
+        }
+
         // Auto-resolve the parent checklist if every item is now done.
         if let checklist = item.checklist,
            !checklist.isDone,
