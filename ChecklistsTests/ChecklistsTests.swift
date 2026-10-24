@@ -1538,6 +1538,109 @@ struct ChecklistsTests {
         #expect(!context.hasChanges)
     }
 
+    // MARK: - Package scanning
+
+    @Test func labelDateParserHandlesCommonForms() {
+        let cal = Calendar(identifier: .gregorian)
+        #expect(LabelDateParser.firstDate(in: "MHD: 30.04.2027")
+                == cal.date(from: DateComponents(year: 2027, month: 4, day: 30)))
+        #expect(LabelDateParser.firstDate(in: "haltbar bis 30.Apr.2027")
+                == cal.date(from: DateComponents(year: 2027, month: 4, day: 30)))
+        #expect(LabelDateParser.firstDate(in: "best before 12.05.26")
+                == cal.date(from: DateComponents(year: 2026, month: 5, day: 12)))
+        #expect(LabelDateParser.firstDate(in: "kein Datum hier") == nil)
+    }
+
+    @Test func labelFieldParserExtractsBatchData() throws {
+        let text = """
+        Walnusskerne Bio
+        Art.-Nr. 12526
+        EAN 4001234567890
+        LOT: UA2112251103
+        MHD: 30.04.2027
+        Ursprung: Ukraine
+        """
+        let fields = LabelFieldParser.parse(text)
+        #expect(fields.lotCode == "UA2112251103")
+        #expect(fields.bestBefore == Calendar(identifier: .gregorian)
+            .date(from: DateComponents(year: 2027, month: 4, day: 30)))
+        #expect(fields.originCountry == "Ukraine")
+    }
+
+    @Test func labelFieldParserDerivesClassificationFromCountryCode() {
+        let fields = LabelFieldParser.parse("Herkunft: IT\nCharge 123")
+        #expect(fields.originCountry == "IT")
+        #expect(fields.originClassification == "EU-Landwirtschaft")
+    }
+
+    @Test func scanMatcherMatchesByEAN() throws {
+        let context = makeContext()
+        let parent = makeTemplate(in: context, kinds: [.toggle])
+        let checklist = ChecklistFactory.makeChecklist(
+            from: parent, responsible: nil, title: "T", notes: "", in: context)
+
+        let product = Product(context: context)
+        product.id = UUID()
+        product.designation = "Walnusskerne"
+        product.articleNumber = "12526"
+        product.ean = "4001234567890"
+        let item = ChecklistItem(context: context)
+        item.id = UUID()
+        item.product = product
+        item.checklist = checklist
+
+        // A decoy item that shouldn't win.
+        let other = ChecklistItem(context: context)
+        other.id = UUID()
+        other.itemDescription = "Etwas anderes"
+        other.checklist = checklist
+
+        let text = "Walnusskerne Bio\nEAN 4001 2345 67890\nLOT X"
+        let match = try #require(ChecklistScanMatcher.bestMatch(for: text, in: checklist))
+        #expect(match.item.objectID == item.objectID)
+    }
+
+    @Test func packageScanApplierFillsItemAndStoresScan() throws {
+        let context = makeContext()
+        let template = ItemTemplate(context: context)
+        template.id = UUID()
+        template.name = "Wareneingang"
+        template.createdAt = Date()
+        template.isArchived = false
+        let defs: [(String, CheckKind)] = [
+            ("MHD", .date), ("Charge", .text), ("Herkunftsland", .text)
+        ]
+        for (i, (label, kind)) in defs.enumerated() {
+            let f = ItemTemplateField(context: context)
+            f.id = UUID(); f.label = label; f.kind = kind.rawValue
+            f.order = Int16(i); f.template = template
+        }
+        let parent = makeTemplate(in: context, kinds: [.toggle])
+        let checklist = ChecklistFactory.makeChecklist(
+            from: parent, responsible: nil, title: "T", notes: "", in: context)
+        let item = AdHocItemFactory.append(template, to: checklist, in: context)
+
+        let mhd = Calendar(identifier: .gregorian)
+            .date(from: DateComponents(year: 2027, month: 4, day: 30))!
+        let fields = LabelFields(lotCode: "L-1", bestBefore: mhd,
+                                 originCountry: "Ukraine", originClassification: nil)
+        let scan = PackageScanApplier.apply(
+            fields: fields, fullText: "raw label text", imageData: nil,
+            articleNumber: "12526", productName: "Walnusskerne",
+            to: item, in: checklist, context: context)
+
+        let byLabel = Dictionary(uniqueKeysWithValues:
+            ((item.fields as? Set<ChecklistItemField>) ?? []).map { ($0.label ?? "", $0) })
+        #expect(byLabel["MHD"]?.dateValue == mhd)
+        #expect(byLabel["Charge"]?.textValue == "L-1")
+        #expect(byLabel["Herkunftsland"]?.textValue == "Ukraine")
+
+        #expect(scan.matched)
+        #expect(scan.fullText == "raw label text")
+        #expect(scan.item?.objectID == item.objectID)
+        #expect(((checklist.packageScans as? Set<PackageScan>) ?? []).contains(scan))
+    }
+
     @Test func adHocItemSnapshotsOrderedAmount() throws {
         let context = makeContext()
         let template = ItemTemplate(context: context)

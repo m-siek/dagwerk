@@ -22,6 +22,7 @@
         <relationship name="defaultItemTemplate" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="ItemTemplate" inverseName="defaultForChecklists" inverseEntity="ItemTemplate"/>
         <relationship name="items" optional="YES" toMany="YES" deletionRule="Cascade" destinationEntity="ChecklistItem" inverseName="checklist" inverseEntity="ChecklistItem"/>
         <relationship name="order" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Order" inverseName="checklists" inverseEntity="Order"/>
+        <relationship name="packageScans" optional="YES" toMany="YES" deletionRule="Cascade" destinationEntity="PackageScan" inverseName="checklist" inverseEntity="PackageScan"/>
         <relationship name="repeatingTaskList" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="RepeatingTaskList" inverseName="generatedChecklists" inverseEntity="RepeatingTaskList"/>
         <relationship name="responsible" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="AppUser" inverseName="responsibleFor" inverseEntity="AppUser"/>
         <relationship name="template" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Template" inverseName="checklists" inverseEntity="Template"/>
@@ -110,6 +111,7 @@
         <relationship name="checklist" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Checklist" inverseName="items" inverseEntity="Checklist"/>
         <relationship name="fields" optional="YES" toMany="YES" deletionRule="Cascade" destinationEntity="ChecklistItemField" inverseName="item" inverseEntity="ChecklistItemField"/>
         <relationship name="product" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Product" inverseName="checklistItems" inverseEntity="Product"/>
+        <relationship name="scans" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="PackageScan" inverseName="item" inverseEntity="PackageScan"/>
     </entity>
     <entity name="ChecklistItemField" representedClassName="ChecklistItemField" syncable="YES" codeGenerationType="class">
         <attribute name="boolValue" optional="YES" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
@@ -196,5 +198,20 @@
         <attribute name="kind" optional="YES" attributeType="String" defaultValueString="toggle"/>
         <attribute name="order" optional="YES" attributeType="Integer 16" defaultValueString="0" usesScalarValueType="YES"/>
         <relationship name="template" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Template" inverseName="items" inverseEntity="Template"/>
+    </entity>
+    <entity name="PackageScan" representedClassName="PackageScan" syncable="YES" codeGenerationType="class">
+        <attribute name="articleNumber" optional="YES" attributeType="String" defaultValueString=""/>
+        <attribute name="bestBefore" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="capturedAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="fullText" optional="YES" attributeType="String" defaultValueString=""/>
+        <attribute name="id" optional="YES" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="imageData" optional="YES" attributeType="Binary" allowsExternalBinaryDataStorage="YES"/>
+        <attribute name="lotCode" optional="YES" attributeType="String" defaultValueString=""/>
+        <attribute name="matched" optional="YES" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="originClassification" optional="YES" attributeType="String" defaultValueString=""/>
+        <attribute name="originCountry" optional="YES" attributeType="String" defaultValueString=""/>
+        <attribute name="productName" optional="YES" attributeType="String" defaultValueString=""/>
+        <relationship name="checklist" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Checklist" inverseName="packageScans" inverseEntity="Checklist"/>
+        <relationship name="item" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="ChecklistItem" inverseName="scans" inverseEntity="ChecklistItem"/>
     </entity>
 </model>
