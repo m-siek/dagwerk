@@ -77,7 +77,10 @@ struct AppEntryView: View {
             }
         }
         .id(lang.current)
-        .safeAreaInset(edge: .top) {
+        // Bottom edge, not top: a top inset here sits outside the
+        // NavigationSplitView/Stack and collides with the navigation bar /
+        // toolbar buttons. The bottom edge is clear on both platforms.
+        .safeAreaInset(edge: .bottom) {
             if CloudEnvironment.isDevelopment {
                 DevEnvironmentBanner()
                     .environmentObject(lang)
