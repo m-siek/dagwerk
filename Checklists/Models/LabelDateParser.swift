@@ -31,7 +31,23 @@ enum LabelDateParser {
            let d = date(day: g[0], month: String(m), year: g[2]) {
             return d
         }
+        // Month/year only ("MHD 01/2027") — best-before through end of month.
+        if let g = capture("([0-9]{1,2})[./]([0-9]{4})", text),
+           let d = endOfMonth(month: g[0], year: g[1]) {
+            return d
+        }
         return nil
+    }
+
+    private static func endOfMonth(month: String, year: String) -> Date? {
+        guard let m = Int(month), let y = Int(year), (1...12).contains(m) else { return nil }
+        let cal = Calendar(identifier: .gregorian)
+        var c = DateComponents()
+        c.year = y; c.month = m; c.day = 1
+        guard let first = cal.date(from: c),
+              let range = cal.range(of: .day, in: .month, for: first) else { return nil }
+        c.day = range.count
+        return cal.date(from: c)
     }
 
     private static func date(day: String, month: String, year: String) -> Date? {

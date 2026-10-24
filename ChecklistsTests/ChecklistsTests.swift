@@ -1573,6 +1573,37 @@ struct ChecklistsTests {
         #expect(fields.originClassification == "EU-Landwirtschaft")
     }
 
+    @Test func labelDateParserHandlesMonthYear() {
+        #expect(LabelDateParser.firstDate(in: "Mhd: 01/2027")
+                == Calendar(identifier: .gregorian)
+                    .date(from: DateComponents(year: 2027, month: 1, day: 31)))
+    }
+
+    // From real OCR of IMG_8096 (Schoko Müsli): Charge + "Mindestens haltbar
+    // bis" + "Hergestellt in Deutschland".
+    @Test func labelFieldParserRealMuesliLabel() {
+        let text = """
+        Charge: 927795
+        Mindestens haltbar bis: 27.09.27
+        Hergestellt in Deutschland
+        """
+        let f = LabelFieldParser.parse(text)
+        #expect(f.lotCode == "927795")
+        #expect(f.bestBefore == Calendar(identifier: .gregorian)
+            .date(from: DateComponents(year: 2027, month: 9, day: 27)))
+        #expect(f.originCountry == "Deutschland")
+        #expect(f.originClassification == "EU-Landwirtschaft")
+    }
+
+    // From real OCR of IMG_8103 (Erbse): month/year MHD + "Charge 1025".
+    @Test func labelFieldParserRealErbseLabel() {
+        let text = "Landwitschaft Mhd: 01/2027\nCharge 1025"
+        let f = LabelFieldParser.parse(text)
+        #expect(f.lotCode == "1025")
+        #expect(f.bestBefore == Calendar(identifier: .gregorian)
+            .date(from: DateComponents(year: 2027, month: 1, day: 31)))
+    }
+
     @Test func scanMatcherMatchesByEAN() throws {
         let context = makeContext()
         let parent = makeTemplate(in: context, kinds: [.toggle])
@@ -1669,7 +1700,9 @@ struct ChecklistsTests {
         #expect(OriginClassifier.classification(forCountry: "IT") == "EU-Landwirtschaft")
         #expect(OriginClassifier.classification(forCountry: "ua") == "Nicht EU-Landwirtschaft")
         #expect(OriginClassifier.classification(forCountry: "  DE ") == "EU-Landwirtschaft")
-        #expect(OriginClassifier.classification(forCountry: "Deutschland") == nil)
+        #expect(OriginClassifier.classification(forCountry: "Deutschland") == "EU-Landwirtschaft")
+        #expect(OriginClassifier.classification(forCountry: "Ukraine") == "Nicht EU-Landwirtschaft")
+        #expect(OriginClassifier.classification(forCountry: "irgendwo") == nil)
 
         let context = makeContext()
         let template = ItemTemplate(context: context)

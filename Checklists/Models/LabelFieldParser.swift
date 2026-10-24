@@ -40,8 +40,8 @@ enum LabelFieldParser {
                 out.bestBefore = date
             }
             if out.originCountry == nil,
-               OrderFieldNeedles.matches(line, OrderFieldNeedles.originCountry),
-               let value = capture("(?i)(?:herkunftsland|herkunft|ursprungsland|ursprung|origin)[:.\\s]*([A-Za-z\\u00c4\\u00d6\\u00dc\\u00e4\\u00f6\\u00fc][A-Za-z\\u00c4\\u00d6\\u00dc\\u00e4\\u00f6\\u00fc \\-]{1,})", line) {
+               isOriginLine(line),
+               let value = capture("(?i)(?:herkunftsland|herkunft|ursprungsland|ursprung|origin|hergestellt in|produziert in|erzeugt in|made in|product of|produce of)[:.\\s]*([A-Za-z\\u00c4\\u00d6\\u00dc\\u00e4\\u00f6\\u00fc][A-Za-z\\u00c4\\u00d6\\u00dc\\u00e4\\u00f6\\u00fc \\-]{1,})", line) {
                 out.originCountry = value.trimmingCharacters(in: .whitespaces)
             }
             if out.originClassification == nil,
@@ -59,6 +59,19 @@ enum LabelFieldParser {
             out.originClassification = derived
         }
         return out
+    }
+
+    /// Phrases besides the Herkunft/Ursprung keywords that introduce a country
+    /// of origin on real labels.
+    private static let madeInCues = [
+        "hergestellt in", "produziert in", "erzeugt in", "made in",
+        "product of", "produce of"
+    ]
+
+    private static func isOriginLine(_ line: String) -> Bool {
+        if OrderFieldNeedles.matches(line, OrderFieldNeedles.originCountry) { return true }
+        let l = line.lowercased()
+        return madeInCues.contains { l.contains($0) }
     }
 
     private static func classification(from line: String) -> String? {
