@@ -23,6 +23,7 @@ struct ChecklistItemEditorView: View {
 
     @State private var compositeValues: [UUID: CompositeFieldValue] = [:]
     @State private var didHydrate: Bool = false
+    @State private var imagePreview: ScanImagePreview?
 
     var body: some View {
         let kind = CheckKind(raw: item.kind)
@@ -65,6 +66,8 @@ struct ChecklistItemEditorView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
+
+            scansSection
 
             if hasAnswer, isEditable {
                 Section {
@@ -123,7 +126,39 @@ struct ChecklistItemEditorView: View {
                 showingDeleteConfirm = false
             }
         }
+        .sheet(item: $imagePreview) { preview in
+            NavigationStack {
+                ScrollView([.horizontal, .vertical]) {
+                    ScanImageView(data: preview.data)
+                }
+                .navigationTitle(L("scan.image.title", lang))
+                #if os(iOS)
+                .navigationBarTitleDisplayMode(.inline)
+                #endif
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(L("common.done", lang)) { imagePreview = nil }
+                    }
+                }
+            }
+            .frame(minWidth: 400, minHeight: 400)
+        }
         .onAppear { hydrate(kind: kind) }
+    }
+
+    @ViewBuilder
+    private var scansSection: some View {
+        let scans = ((item.scans as? Set<PackageScan>) ?? [])
+            .sorted { ($0.capturedAt ?? .distantPast) > ($1.capturedAt ?? .distantPast) }
+        if !scans.isEmpty {
+            Section(L("scan.section", lang)) {
+                ForEach(scans, id: \.objectID) { scan in
+                    ScanSummaryRow(scan: scan) { data in
+                        imagePreview = ScanImagePreview(data: data)
+                    }
+                }
+            }
+        }
     }
 
     /// Dialog title: the product name when the item is tied to a product,
@@ -323,5 +358,77 @@ struct ChecklistItemEditorView: View {
         hasAnswer = false
         try? viewContext.save()
         dismiss()
+    }
+}
+
+/// Identifiable wrapper so a scan's image data can drive a `.sheet(item:)`.
+struct ScanImagePreview: Identifiable {
+    let id = UUID()
+    let data: Data
+}
+
+/// Read-only summary of one stored package scan: captured time, extracted
+/// batch/origin values, an optional tappable image thumbnail, and the full
+/// OCR text on demand.
+private struct ScanSummaryRow: View {
+    @EnvironmentObject private var lang: LanguageManager
+    @ObservedObject var scan: PackageScan
+    var onTapImage: (Data) -> Void
+
+    @State private var showText = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                Image(systemName: "camera")
+                    .foregroundStyle(.secondary)
+                if let when = scan.capturedAt {
+                    Text(when.formatted(date: .abbreviated, time: .shortened))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                if let data = scan.imageData {
+                    Button {
+                        onTapImage(data)
+                    } label: {
+                        ScanImageView(data: data)
+                            .frame(width: 44, height: 44)
+                            .clipShape(RoundedRectangle(cornerRadius: 6))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            if !metaLine.isEmpty {
+                Text(metaLine).font(.callout)
+            }
+            if let text = scan.fullText, !text.isEmpty {
+                DisclosureGroup(L("scan.fullText", lang), isExpanded: $showText) {
+                    Text(text)
+                        .font(.caption.monospaced())
+                        .foregroundStyle(.secondary)
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .font(.caption)
+            }
+        }
+        .padding(.vertical, 2)
+    }
+
+    private var metaLine: String {
+        var parts: [String] = []
+        if let lot = scan.lotCode, !lot.isEmpty {
+            parts.append("\(L("orders.labels.column.lot", lang)) \(lot)")
+        }
+        if let mhd = scan.bestBefore {
+            parts.append("\(L("orders.labels.column.mhd", lang)) \(mhd.formatted(date: .abbreviated, time: .omitted))")
+        }
+        if let country = scan.originCountry, !country.isEmpty {
+            parts.append("\(L("orders.labels.column.origin", lang)) \(country)")
+        }
+        if let cls = scan.originClassification, !cls.isEmpty {
+            parts.append(cls)
+        }
+        return parts.joined(separator: " · ")
     }
 }

@@ -5,6 +5,7 @@
 
 import SwiftUI
 import CoreData
+import UniformTypeIdentifiers
 
 struct ChecklistDetailView: View {
     @Environment(\.managedObjectContext) private var viewContext
@@ -25,6 +26,12 @@ struct ChecklistDetailView: View {
     @State private var forceResolveReason: String = ""
     @State private var commentItemID: NSManagedObjectID?
     @State private var commentDraft: String = ""
+    #if os(iOS)
+    @State private var showingCamera = false
+    #endif
+    @State private var showingImageImporter = false
+    @State private var pendingScan: PendingScan?
+    @State private var scanProcessing = false
 
     var body: some View {
         let allItems = sortedItems
@@ -206,6 +213,16 @@ struct ChecklistDetailView: View {
                 }
                 .help(L(key, lang))
             }
+            if !checklist.isDone, canProcess {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        startScan()
+                    } label: {
+                        Label(L("scan.button", lang), systemImage: "camera.viewfinder")
+                    }
+                    .help(L("scan.button", lang))
+                }
+            }
             if checklist.isDone {
                 ToolbarItem(placement: .primaryAction) {
                     Button(L("checklists.reopen", lang)) { reopen() }
@@ -258,7 +275,67 @@ struct ChecklistDetailView: View {
                 editingItem = newItem
             }
         }
+        #if os(iOS)
+        .fullScreenCover(isPresented: $showingCamera) {
+            PackageCameraPicker(
+                onImage: { data in showingCamera = false; process(data) },
+                onCancel: { showingCamera = false })
+                .ignoresSafeArea()
+        }
+        #endif
+        .fileImporter(isPresented: $showingImageImporter,
+                      allowedContentTypes: [.image]) { result in
+            if case .success(let url) = result { importImage(url) }
+        }
+        .sheet(item: $pendingScan) { pending in
+            ScanReviewSheet(checklist: checklist, scan: pending)
+                .environmentObject(lang)
+        }
+        .overlay {
+            if scanProcessing {
+                ZStack {
+                    Color.black.opacity(0.2).ignoresSafeArea()
+                    ProgressView(L("scan.processing", lang))
+                        .padding(20)
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+                }
+            }
+        }
         .onAppear { hydrateHeader() }
+    }
+
+    private func startScan() {
+        #if os(iOS)
+        showingCamera = true
+        #else
+        showingImageImporter = true
+        #endif
+    }
+
+    private func importImage(_ url: URL) {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        guard let data = try? Data(contentsOf: url) else { return }
+        process(data)
+    }
+
+    /// Runs OCR off the main thread, then parses + matches on the main context
+    /// and hands a `PendingScan` to the review sheet.
+    private func process(_ data: Data) {
+        scanProcessing = true
+        Task {
+            let text = await Task.detached { () -> String in
+                guard let cgImage = ImageTextRecognizer.cgImage(from: data) else { return "" }
+                return await ImageTextRecognizer.recognizeText(in: cgImage)
+            }.value
+            let fields = LabelFieldParser.parse(text)
+            let match = ChecklistScanMatcher.bestMatch(for: text, in: checklist)
+            scanProcessing = false
+            pendingScan = PendingScan(imageData: data,
+                                      fullText: text,
+                                      fields: fields,
+                                      matchedItemID: match?.item.objectID)
+        }
     }
 
     private func hydrateHeader() {
@@ -480,6 +557,13 @@ struct ItemSummaryRow: View {
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
                             .background(.tint.opacity(0.15), in: Capsule())
+                    }
+                    let scanCount = (item.scans as? Set<PackageScan>)?.count ?? 0
+                    if scanCount > 0 {
+                        Label("\(scanCount)", systemImage: "camera.fill")
+                            .labelStyle(.titleAndIcon)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
                     }
                 }
                 if let product = item.product {
