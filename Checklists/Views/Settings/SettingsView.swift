@@ -38,6 +38,12 @@ struct SettingsView: View {
 
             Section(L("settings.about", lang)) {
                 LabeledContent(L("settings.version", lang), value: appVersion)
+                LabeledContent(L("settings.cloudEnvironment", lang)) {
+                    Text(CloudEnvironment.isDevelopment
+                         ? L("env.development", lang)
+                         : L("env.production", lang))
+                        .foregroundStyle(CloudEnvironment.isDevelopment ? .orange : .secondary)
+                }
                 Button {
                     showingReleaseNotes = true
                 } label: {

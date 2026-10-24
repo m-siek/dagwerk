@@ -77,6 +77,12 @@ struct AppEntryView: View {
             }
         }
         .id(lang.current)
+        .safeAreaInset(edge: .top) {
+            if CloudEnvironment.isDevelopment {
+                DevEnvironmentBanner()
+                    .environmentObject(lang)
+            }
+        }
         .task {
             OrphanProductLinker.linkAll(in: viewContext)
             runCatchUpAndPrompt()
