@@ -14,6 +14,7 @@ struct VollgutApp: App {
     @StateObject private var languageManager = LanguageManager()
     @StateObject private var session = Session()
     @StateObject private var router = AppRouter()
+    @StateObject private var syncMonitor = CloudSyncMonitor()
 
     var body: some Scene {
         WindowGroup {
@@ -22,6 +23,7 @@ struct VollgutApp: App {
                 .environmentObject(languageManager)
                 .environmentObject(session)
                 .environmentObject(router)
+                .environmentObject(syncMonitor)
                 .environment(\.locale, languageManager.locale)
         }
 
@@ -30,6 +32,7 @@ struct VollgutApp: App {
             SettingsView()
                 .environmentObject(languageManager)
                 .environmentObject(session)
+                .environmentObject(syncMonitor)
                 .environment(\.locale, languageManager.locale)
                 .frame(minWidth: 420, minHeight: 200)
         }

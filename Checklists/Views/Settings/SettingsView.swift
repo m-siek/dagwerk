@@ -10,6 +10,7 @@ struct SettingsView: View {
     @Environment(\.managedObjectContext) private var viewContext
     @EnvironmentObject private var lang: LanguageManager
     @EnvironmentObject private var session: Session
+    @EnvironmentObject private var syncMonitor: CloudSyncMonitor
 
     @State private var showingChangePassword = false
     @State private var showingDuplicates = false
@@ -18,6 +19,13 @@ struct SettingsView: View {
 
     private var appVersion: String {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—"
+    }
+
+    private var syncStatusText: String {
+        if let error = syncMonitor.lastError { return error }
+        if syncMonitor.exporting { return L("settings.sync.uploading", lang) }
+        if syncMonitor.importing { return L("settings.sync.downloading", lang) }
+        return L("settings.sync.idle", lang)
     }
 
     var body: some View {
@@ -43,6 +51,20 @@ struct SettingsView: View {
                          ? L("env.development", lang)
                          : L("env.production", lang))
                         .foregroundStyle(CloudEnvironment.isDevelopment ? .orange : .secondary)
+                }
+                LabeledContent(L("settings.sync", lang)) {
+                    VStack(alignment: .trailing, spacing: 2) {
+                        HStack(spacing: 6) {
+                            if syncMonitor.isBusy { ProgressView().controlSize(.small) }
+                            Text(syncStatusText)
+                                .foregroundStyle(syncMonitor.lastError == nil ? Color.secondary : Color.red)
+                        }
+                        if let last = syncMonitor.lastExport {
+                            Text("\(L("settings.sync.lastUpload", lang)) \(last.formatted(date: .omitted, time: .standard))")
+                                .font(.caption2)
+                                .foregroundStyle(.tertiary)
+                        }
+                    }
                 }
                 Button {
                     showingReleaseNotes = true
