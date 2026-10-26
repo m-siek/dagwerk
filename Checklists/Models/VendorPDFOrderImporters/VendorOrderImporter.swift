@@ -56,6 +56,7 @@ enum VendorOrderImporterRegistry {
     static let all: [any VendorOrderImporter.Type] = [
         ZielerOrderPDFImporter.self,
         BodeOrderImporter.self,
+        BodeInvoiceOrderImporter.self,
         RieckensOrderPDFImporter.self,
         KornkraftOrderImporter.self,
         GutRosenkrantzOrderImporter.self,

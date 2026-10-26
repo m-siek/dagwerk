@@ -1785,6 +1785,66 @@ struct ChecklistsTests {
         #expect(field.textValue == "Nicht EU-Landwirtschaft")
     }
 
+    @Test func bodeInvoiceParsesBatchDataAndSkipsFee() throws {
+        let context = makeContext()
+        let vendor = Vendor(context: context)
+        vendor.id = UUID()
+        vendor.companyName = "Bode Naturkost"
+
+        // As PDFDocument.string reflows the invoice.
+        let text = """
+        Auftrag-Nr.:
+        571060
+        Kunden-Nr.:
+        155874
+        Rechnungsdatum: 22.10.26
+        Charge.Split-Nr. Chargen-Menge
+        75051 2,000Beutel 19,79000 39,58 (H)
+        Paranuss-Stücke bio 1kg
+        Gesamt: 2,000 BT
+        BN60981.0 26.03.28 2,000 Beutel Ursprung: Bolivien
+        Zolltarifnummer: 08012200
+        40338 7,09000 35,45 (H)
+        Kokosraspel medium bio 5kg
+        1Kolli
+        Gesamt: 5,000 KG
+        BN60382.0 02.02.28 5,000 kg
+        Ursprung: Sri Lanka
+        Zolltarifnummer: 08011100
+        50800 1,000Verkaufse
+        Versandpauschale
+        0,00001 0,00 (V)
+        inheit
+        Gesamt: 1,000 DU
+        """
+
+        let result = BodeInvoiceOrderImporter.extract(text: text, vendor: vendor, in: context)
+        #expect(result.orderNumber == "571060")
+        #expect(result.customerNumber == "155874")
+        #expect(result.orderDate == Calendar(identifier: .gregorian)
+            .date(from: DateComponents(year: 2026, month: 10, day: 22)))
+
+        // Versandpauschale (no charge line) is skipped.
+        #expect(result.lines.count == 2)
+
+        let first = try #require(result.lines.first)
+        #expect(first.articleNumber == "75051")
+        #expect(first.amount == 2)
+        #expect(first.unit == "Beutel")
+        #expect(first.lotCode == "BN60981.0")
+        #expect(first.bestBefore == Calendar(identifier: .gregorian)
+            .date(from: DateComponents(year: 2028, month: 3, day: 26)))
+        #expect(first.originCountry == "Bolivien")
+        #expect(first.originClassification == "Nicht EU-Landwirtschaft")
+        #expect(abs(first.unitPrice - 19.79) < 0.001)
+        #expect(first.designation == "Paranuss-Stücke bio 1kg")
+
+        let second = result.lines[1]
+        #expect(second.articleNumber == "40338")
+        #expect(second.amount == 5)
+        #expect(second.originCountry == "Sri Lanka")   // origin on the next line
+    }
+
     @Test func gutRosenkrantzDeliveryNoteParsesMHDAndPricelessAmount() throws {
         let context = makeContext()
         let vendor = Vendor(context: context)
