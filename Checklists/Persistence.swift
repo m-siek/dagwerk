@@ -34,8 +34,17 @@ struct PersistenceController {
                 // uses a distinct filename to guarantee a fresh store that
                 // binds to the *public* database. The legacy private store is
                 // left orphaned (its data is safe in CloudKit + backups).
+                //
+                // The filename is also environment-specific: a Development
+                // build (Xcode / sideloaded) and a Production build (TestFlight
+                // / App Store) on the SAME device must never share one store,
+                // or CloudKit merges the two environments' data into duplicates.
+                // See `CloudEnvironment`.
+                let storeName = CloudEnvironment.isDevelopment
+                    ? "DagwarkPublic-dev.sqlite"
+                    : "DagwarkPublic-prod.sqlite"
                 description.url = NSPersistentContainer.defaultDirectoryURL()
-                    .appendingPathComponent("DagwarkPublic.sqlite")
+                    .appendingPathComponent(storeName)
 
                 // Sync to the CloudKit *public* database so every install —
                 // regardless of the signed-in Apple ID — reads/writes the one
