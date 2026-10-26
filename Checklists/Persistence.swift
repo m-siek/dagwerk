@@ -85,9 +85,9 @@ struct PersistenceController {
         // Run once after schema changes to push the new record types to the
         // CloudKit development environment, then comment out again.
         // (Alternative: deploy via CloudKit Dashboard → Deploy Schema Changes.)
-        // #if DEBUG
-        // do { try container.initializeCloudKitSchema(options: []) }
-        // catch { print("CloudKit schema init failed: \(error)") }
-        // #endif
+        #if DEBUG
+        do { try container.initializeCloudKitSchema(options: []) }
+        catch { print("CloudKit schema init failed: \(error)") }
+        #endif
     }
 }
