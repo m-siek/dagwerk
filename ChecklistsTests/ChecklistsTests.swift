@@ -1811,6 +1811,15 @@ struct ChecklistsTests {
         BN60382.0 02.02.28 5,000 kg
         Ursprung: Sri Lanka
         Zolltarifnummer: 08011100
+        Diese Hanfsamen dürfen nicht zur Aussaat verwendet werden.
+        Kakaopulver naturell 10-12 % Fett
+        1Kolli
+        40317 23,94000 119,70 (H)
+        bio 5kg I nicht alkalisiert
+        Gesamt: 5,000 KG
+        BN60448.0 04.02.28 5,000 kg
+        Ursprung: Dom. Republik
+        Zolltarifnummer: 18050000
         50800 1,000Verkaufse
         Versandpauschale
         0,00001 0,00 (V)
@@ -1824,8 +1833,13 @@ struct ChecklistsTests {
         #expect(result.orderDate == Calendar(identifier: .gregorian)
             .date(from: DateComponents(year: 2026, month: 10, day: 22)))
 
-        // Versandpauschale (no charge line) is skipped.
-        #expect(result.lines.count == 2)
+        // Versandpauschale (no charge line) is skipped; the other three parse.
+        #expect(result.lines.count == 3)
+
+        // Wrapped designation reconstructed across the article line; the
+        // preceding product note must not leak into it.
+        let wrapped = try #require(result.lines.first { $0.articleNumber == "40317" })
+        #expect(wrapped.designation == "Kakaopulver naturell 10-12 % Fett bio 5kg I nicht alkalisiert")
 
         let first = try #require(result.lines.first)
         #expect(first.articleNumber == "75051")

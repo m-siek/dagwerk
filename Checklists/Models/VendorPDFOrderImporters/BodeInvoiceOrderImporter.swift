@@ -69,7 +69,7 @@ enum BodeInvoiceOrderImporter: VendorOrderImporter {
             if let g = capture(articlePattern, in: line) {
                 article = g[0]
                 unitPrice = ProductImporter.parseDecimal(g[1])
-                designation = []
+                designation = designationBefore(articleIndex: index, in: lines)
                 collecting = true
                 continue
             }
@@ -112,15 +112,37 @@ enum BodeInvoiceOrderImporter: VendorOrderImporter {
     }
 
     /// A Bezeichnung fragment: has a letter and isn't a `1Kolli`/`1Verkaufseinheit`
-    /// quantity token or other table noise.
+    /// quantity token, a lone `(H)`/`(V)` tax marker, or other table noise.
     private static func isDesignationLine(_ line: String) -> Bool {
         if line.range(of: "[A-Za-z]", options: .regularExpression) == nil { return false }
+        if line.range(of: "^\\([A-Z]\\)$", options: .regularExpression) != nil { return false }
         if line.range(of: "^[0-9]+\\s*(Kolli|Verkaufse|Packung|Beutel)", options: .regularExpression) != nil {
             return false
         }
         let noise = ["Zolltarifnummer", "Gesamt", "Ursprung", "Herkunft", "Artikel",
                      "Bezeichnung", "Charge", "MHD", "Horst Bode", "Rechnung"]
         return !noise.contains { line.hasPrefix($0) }
+    }
+
+    /// Reconstructs the designation fragment that reflows *above* the article
+    /// line. This only happens when a long name wraps, in which case the Menge
+    /// column (`1Kolli`) sits directly before the article number — so requiring
+    /// that token keeps stray lines (e.g. a product note printed before the next
+    /// item) out.
+    private static func designationBefore(articleIndex: Int, in lines: [String]) -> [String] {
+        guard articleIndex >= 1, isMengeToken(lines[articleIndex - 1]) else { return [] }
+        var parts: [String] = []
+        var i = articleIndex - 2
+        while i >= 0, isDesignationLine(lines[i]) {
+            parts.insert(lines[i], at: 0)
+            i -= 1
+        }
+        return parts
+    }
+
+    private static func isMengeToken(_ line: String) -> Bool {
+        line.range(of: "^[0-9]+(?:,[0-9]{3})?\\s*(Kolli|Verkaufse\\w*|Beutel|Packung|St\\u00fcck|Dose|Glas|Karton|Kiste)",
+                   options: .regularExpression) != nil
     }
 
     // MARK: - Header
