@@ -6986,6 +6986,74 @@
         }
       }
     },
+    "whatsnew.1_3.bodeInvoice" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neues Importprofil: Bode Naturkost – Rechnung (mit Charge, MHD und Herkunft)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New import profile: Bode Naturkost invoice (with lot, best-before and origin)."
+          }
+        }
+      }
+    },
+    "whatsnew.1_3.lotHistory" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LOT-Historie je Artikel: Alle Chargen aus Checklisten werden pro Artikel gesammelt – mit MHD und einem Feld „In Verkauf seit“."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Per-article LOT history: every lot from checklists is collected per article – with best-before and an “in use since” date."
+          }
+        }
+      }
+    },
+    "whatsnew.1_3.orderedAmount" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Bestellmenge wird in der Checkliste je Position angezeigt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The ordered amount is shown on each checklist item."
+          }
+        }
+      }
+    },
+    "whatsnew.1_3.packageScan" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lieferungen scannen: Fotografiere die Verpackung – die App liest per Texterkennung Charge, MHD und Herkunft und trägt sie in die passende Checklisten-Position ein."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan deliveries: photograph the package – the app reads lot, best-before and origin by text recognition and fills them into the matching checklist item."
+          }
+        }
+      }
+    },
     "whatsnew.confirm" : {
       "extractionState" : "manual",
       "localizations" : {
