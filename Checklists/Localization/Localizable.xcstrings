@@ -7139,6 +7139,40 @@
         }
       }
     },
+    "whatsnew.1_4.heyho" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neues Importprofil: HEYHO – Rechnung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New import profile: HEYHO invoice."
+          }
+        }
+      }
+    },
+    "whatsnew.1_4.sevenTea" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neues Importprofil: 7Tea – Rechnung (Zuordnung über den Artikelnamen, da keine Artikelnummern vorhanden sind)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New import profile: 7Tea invoice (matched by article name, since the invoice has no article numbers)."
+          }
+        }
+      }
+    },
     "whatsnew.confirm" : {
       "extractionState" : "manual",
       "localizations" : {
