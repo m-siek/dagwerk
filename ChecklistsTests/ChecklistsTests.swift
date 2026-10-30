@@ -1785,6 +1785,69 @@ struct ChecklistsTests {
         #expect(field.textValue == "Nicht EU-Landwirtschaft")
     }
 
+    @Test func sevenTeaInvoiceParsesByNameAndVariant() throws {
+        let context = makeContext()
+        let vendor = Vendor(context: context)
+        vendor.id = UUID()
+        vendor.companyName = "7Tea - Kieler Handelskontor"
+
+        // Two catalog products distinguished by pack word (no article numbers).
+        let glas = Product(context: context)
+        glas.id = UUID()
+        glas.designation = "Weihnachtsgold konventionell Glas"
+        glas.vendor = vendor
+        let refill = Product(context: context)
+        refill.id = UUID()
+        refill.designation = "Weihnachtsgold konventionell Nachfüllbeutel"
+        refill.vendor = vendor
+
+        let text = """
+        RECHNUNG #D111
+        Date: 30. October 2026 at 11:10:53 CET
+        N°401 | Weihnachtsgold - konventionell × 12
+        Glas 130 g
+          BENUTZERDEFINIERTER RABATT (-€35,28)
+        €126,00
+        €90,72
+        €80,77/kg
+        N°401 | Weihnachtsgold - konventionell × 2
+        Nachfüllbeutel 250 g
+          BENUTZERDEFINIERTER RABATT (-€10,64)
+        €38,00
+        €27,36
+        €76,00/kg
+        N°38 | Kräuterexplosion (ehem.Erkältung) - Bio × 1
+        Tüte 50 g
+          BENUTZERDEFINIERTER RABATT (-€4,50)
+        €4,50
+        Kostenlos
+        Zwischensumme
+        €322,28
+        """
+
+        let result = SevenTeaInvoiceOrderImporter.extract(text: text, vendor: vendor, in: context)
+        #expect(result.orderNumber == "D111")
+        #expect(result.orderDate == Calendar(identifier: .gregorian)
+            .date(from: DateComponents(year: 2026, month: 10, day: 30)))
+        #expect(result.lines.count == 3)
+
+        let first = result.lines[0]
+        #expect(first.amount == 12)
+        #expect(first.designation == "Weihnachtsgold - konventionell Glas 130 g")
+        #expect(first.matchedProductID == glas.objectID)   // matched by name+variant
+        #expect(abs(first.unitPrice - 7.56) < 0.01)        // 90,72 / 12
+
+        let second = result.lines[1]
+        #expect(second.amount == 2)
+        #expect(second.matchedProductID == refill.objectID) // the OTHER variant
+        #expect(abs(second.unitPrice - 13.68) < 0.01)       // 27,36 / 2
+
+        let third = result.lines[2]
+        #expect(third.amount == 1)
+        #expect(third.unitPrice == 0)                        // Kostenlos
+        #expect(third.matchedProductID == nil)               // no catalog product
+    }
+
     @Test func bodeInvoiceParsesBatchDataAndSkipsFee() throws {
         let context = makeContext()
         let vendor = Vendor(context: context)

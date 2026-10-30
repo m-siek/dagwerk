@@ -199,6 +199,17 @@ enum PDFOrderExtractor {
         return (nil, .none)
     }
 
+    /// Name-based match for vendors whose documents carry no usable article
+    /// number (e.g. 7Tea): matches the given line text against the vendor's
+    /// catalog by EAN / article number / product designation tokens. Returns a
+    /// `.designation`-confidence hit for a name match, which the review UI shows
+    /// as a suggestion to confirm.
+    static func matchByDesignation(_ text: String,
+                                   in vendor: Vendor) -> (id: NSManagedObjectID?, confidence: Confidence) {
+        let products = (vendor.products as? Set<Product>).map(Array.init) ?? []
+        return bestMatch(for: text, in: products)
+    }
+
     /// Pure-text variant — useful for unit tests and for the OCR pipeline.
     static func extractFromText(_ raw: String,
                                 vendor: Vendor) -> [CandidateLine] {
