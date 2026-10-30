@@ -129,6 +129,15 @@ enum PDFOrderExtractor {
         case "rtf", "rtfd":
             guard let text = readRichText(url) else { return nil }
             raw = text
+        case "xlsx":
+            guard let rows = XLSXReader.firstSheetRows(at: url) else { return nil }
+            // Flatten the first sheet to tab-separated rows (cell newlines/tabs
+            // folded to spaces) so a vendor importer can read it by column.
+            raw = rows.map { row in
+                row.map { $0.replacingOccurrences(of: "\n", with: " ")
+                            .replacingOccurrences(of: "\t", with: " ") }
+                    .joined(separator: "\t")
+            }.joined(separator: "\n")
         default:
             guard let document = PDFDocument(url: url) else { return nil }
             var text = document.string ?? ""

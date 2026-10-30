@@ -62,7 +62,8 @@ enum VendorOrderImporterRegistry {
         GutRosenkrantzOrderImporter.self,
         FlensburgerDrageeOrderImporter.self,
         SevenTeaInvoiceOrderImporter.self,
-        HeyhoInvoiceOrderImporter.self
+        HeyhoInvoiceOrderImporter.self,
+        SomaTofuOrderImporter.self
     ]
 
     static func importer(forProfile id: String?) -> (any VendorOrderImporter.Type)? {

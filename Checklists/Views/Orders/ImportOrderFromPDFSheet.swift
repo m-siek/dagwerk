@@ -55,7 +55,8 @@ struct ImportOrderFromPDFSheet: View {
                     }
                 }
                 .fileImporter(isPresented: $pickerPresented,
-                              allowedContentTypes: [.pdf, .rtf, .rtfd]) { result in
+                              allowedContentTypes: [.pdf, .rtf, .rtfd,
+                                                    UTType(filenameExtension: "xlsx") ?? .spreadsheet]) { result in
                     handlePicked(result)
                 }
                 .alert(L("import.error", lang),

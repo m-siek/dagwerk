@@ -1785,6 +1785,50 @@ struct ChecklistsTests {
         #expect(field.textValue == "Nicht EU-Landwirtschaft")
     }
 
+    @Test func somaTofuParsesOrderedQuantitiesFromSheet() throws {
+        let context = makeContext()
+        let vendor = Vendor(context: context)
+        vendor.id = UUID()
+        vendor.companyName = "Soma Tofu"
+        let natur = Product(context: context)
+        natur.id = UUID()
+        natur.designation = "Natur"
+        natur.vendor = vendor
+
+        // Tab-separated, as XLSXReader flattens the first sheet.
+        let text = [
+            "Datum\t46319\t\t\t\t\t\t",
+            "Produkt\tGewicht pro Stk.\tVOLLGUT Eigenverbrauch\tStück Bestellungen Hier eintragen ↓\tBestellungmenge in Kg\t\tEK pro Kg\t EK Summe",
+            "Natur\t0.25\t2\t4\t1\t\t8.4\t8.4",
+            "Bratschnitten Klassisch\t0.1\t0\t0\t0\t\t15.9\t0",
+            "Marino\t0.12\t5\t12\t0.72\t\t16\t11.52",
+            "Zwischensumme\t\t\t\t\t\t\t150.65",
+            "Mehrwegpauschale\t\t\t1\t\t\t16\t16"
+        ].joined(separator: "\n")
+
+        let result = SomaTofuOrderImporter.extract(text: text, vendor: vendor, in: context)
+
+        // orderDate from the Excel serial (UTC-midnight of 2026-10-24).
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!
+        let d = try #require(result.orderDate)
+        let comp = utc.dateComponents([.year, .month, .day], from: d)
+        #expect(comp.year == 2026 && comp.month == 10 && comp.day == 24)
+
+        // qty-0 row skipped; iteration stops at Zwischensumme (so the
+        // Mehrwegpauschale line never counts).
+        #expect(result.lines.count == 2)
+
+        let first = try #require(result.lines.first { $0.designation == "Natur" })
+        #expect(first.amount == 4)
+        #expect(abs(first.unitPrice - 2.10) < 0.01)      // 8,4 / 4
+        #expect(first.matchedProductID == natur.objectID) // matched by name
+
+        let marino = try #require(result.lines.first { $0.designation == "Marino" })
+        #expect(marino.amount == 12)
+        #expect(abs(marino.unitPrice - 0.96) < 0.01)      // 11,52 / 12
+    }
+
     @Test func heyhoInvoiceParsesWrappedNamesAndSkipsShipping() throws {
         let context = makeContext()
         let vendor = Vendor(context: context)
