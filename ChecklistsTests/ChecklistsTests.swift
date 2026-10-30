@@ -1785,6 +1785,47 @@ struct ChecklistsTests {
         #expect(field.textValue == "Nicht EU-Landwirtschaft")
     }
 
+    @Test func heyhoInvoiceParsesWrappedNamesAndSkipsShipping() throws {
+        let context = makeContext()
+        let vendor = Vendor(context: context)
+        vendor.id = UUID()
+        vendor.companyName = "HEYHO GmbH"
+
+        let text = """
+        Rechnungsnummer: 45504
+        Pos. Menge ArtNr Bezeichnung 29.10.2026
+        MwSt. Einzelpreis Gesamtpreis
+        1 1 1505 PEANUT POWER to the PEOPLE - 10 kg
+        7% 112,80 112,80
+        Pfandeimer
+        2 1 1301-6 GOLDEN CHAICHAI - 6er Karton 7% 29,76 29,76
+        5 2 9202 Pfand - 10 kg Eimer inkl. Deckel 7% 3,00 6,00
+        6 1 klimaneutraler Händlerversand mit UPS 7% 0,00 0,00
+        Gesamt Netto (7,00%) 291,12 €
+        """
+
+        let result = HeyhoInvoiceOrderImporter.extract(text: text, vendor: vendor, in: context)
+        #expect(result.orderNumber == "45504")
+        #expect(result.orderDate == Calendar(identifier: .gregorian)
+            .date(from: DateComponents(year: 2026, month: 10, day: 29)))
+        // Shipping row (no ArtNr) is skipped.
+        #expect(result.lines.count == 3)
+
+        let first = result.lines[0]
+        #expect(first.articleNumber == "1505")
+        #expect(first.amount == 1)
+        #expect(first.designation == "PEANUT POWER to the PEOPLE - 10 kg Pfandeimer") // wrapped
+        #expect(abs(first.unitPrice - 112.80) < 0.01)
+
+        #expect(result.lines[1].articleNumber == "1301-6")
+        #expect(abs(result.lines[1].unitPrice - 29.76) < 0.01)
+
+        let pfand = result.lines[2]
+        #expect(pfand.articleNumber == "9202")
+        #expect(pfand.amount == 2)
+        #expect(abs(pfand.unitPrice - 3.00) < 0.01)
+    }
+
     @Test func sevenTeaInvoiceParsesByNameAndVariant() throws {
         let context = makeContext()
         let vendor = Vendor(context: context)
