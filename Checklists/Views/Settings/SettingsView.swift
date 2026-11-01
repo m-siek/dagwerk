@@ -16,6 +16,7 @@ struct SettingsView: View {
     @State private var showingDuplicates = false
     @State private var showingBackup = false
     @State private var showingReleaseNotes = false
+    @State private var showingPriceImport = false
 
     private var appVersion: String {
         let short = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—"
@@ -122,6 +123,13 @@ struct SettingsView: View {
                                   systemImage: "externaldrive.badge.timemachine")
                         }
                         .help(L("backup.title", lang))
+                        Button {
+                            showingPriceImport = true
+                        } label: {
+                            Label(L("settings.importPriceList", lang),
+                                  systemImage: "eurosign.arrow.circlepath")
+                        }
+                        .help(L("settings.importPriceList", lang))
                     }
                 }
             }
@@ -142,6 +150,11 @@ struct SettingsView: View {
         .sheet(isPresented: $showingReleaseNotes) {
             ReleaseNotesView()
                 .environmentObject(lang)
+        }
+        .sheet(isPresented: $showingPriceImport) {
+            ImportPriceListSheet()
+                .environmentObject(lang)
+                .environment(\.managedObjectContext, viewContext)
         }
     }
 }

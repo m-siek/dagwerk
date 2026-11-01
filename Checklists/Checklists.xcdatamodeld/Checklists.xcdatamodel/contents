@@ -164,6 +164,7 @@
         <attribute name="unit" optional="YES" attributeType="String" defaultValueString=""/>
         <attribute name="updatedAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
         <attribute name="vatRate" optional="YES" attributeType="Double" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="warehouseArticleNumber" optional="YES" attributeType="String" defaultValueString=""/>
         <relationship name="checklistItems" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="ChecklistItem" inverseName="product" inverseEntity="ChecklistItem"/>
         <relationship name="lots" optional="YES" toMany="YES" deletionRule="Cascade" destinationEntity="ProductLot" inverseName="product" inverseEntity="ProductLot"/>
         <relationship name="orderLines" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="OrderLine" inverseName="product" inverseEntity="OrderLine"/>
@@ -222,5 +223,36 @@
         <attribute name="lotCode" optional="YES" attributeType="String" defaultValueString=""/>
         <attribute name="usageStartDate" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
         <relationship name="product" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Product" inverseName="lots" inverseEntity="Product"/>
+    </entity>
+    <entity name="LabelTemplate" representedClassName="LabelTemplate" syncable="YES" codeGenerationType="class">
+        <attribute name="createdAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="heightMM" optional="YES" attributeType="Double" defaultValueString="60" usesScalarValueType="YES"/>
+        <attribute name="id" optional="YES" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="isArchived" optional="YES" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="name" optional="YES" attributeType="String" defaultValueString=""/>
+        <attribute name="widthMM" optional="YES" attributeType="Double" defaultValueString="100" usesScalarValueType="YES"/>
+        <relationship name="elements" optional="YES" toMany="YES" deletionRule="Cascade" destinationEntity="LabelElement" inverseName="template" inverseEntity="LabelElement"/>
+    </entity>
+    <entity name="LabelElement" representedClassName="LabelElement" syncable="YES" codeGenerationType="class">
+        <attribute name="alignment" optional="YES" attributeType="String" defaultValueString="leading"/>
+        <attribute name="backgroundColorHex" optional="YES" attributeType="String" defaultValueString=""/>
+        <attribute name="bold" optional="YES" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="borderColorHex" optional="YES" attributeType="String" defaultValueString="#000000"/>
+        <attribute name="borderWidth" optional="YES" attributeType="Double" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="customText" optional="YES" attributeType="String" defaultValueString=""/>
+        <attribute name="fieldKey" optional="YES" attributeType="String" defaultValueString=""/>
+        <attribute name="fontName" optional="YES" attributeType="String" defaultValueString=""/>
+        <attribute name="fontSize" optional="YES" attributeType="Double" defaultValueString="10" usesScalarValueType="YES"/>
+        <attribute name="height" optional="YES" attributeType="Double" defaultValueString="10" usesScalarValueType="YES"/>
+        <attribute name="id" optional="YES" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="inset" optional="YES" attributeType="Double" defaultValueString="1" usesScalarValueType="YES"/>
+        <attribute name="italic" optional="YES" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="order" optional="YES" attributeType="Integer 16" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="textColorHex" optional="YES" attributeType="String" defaultValueString="#000000"/>
+        <attribute name="underline" optional="YES" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="width" optional="YES" attributeType="Double" defaultValueString="30" usesScalarValueType="YES"/>
+        <attribute name="x" optional="YES" attributeType="Double" defaultValueString="0" usesScalarValueType="YES"/>
+        <attribute name="y" optional="YES" attributeType="Double" defaultValueString="0" usesScalarValueType="YES"/>
+        <relationship name="template" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="LabelTemplate" inverseName="elements" inverseEntity="LabelTemplate"/>
     </entity>
 </model>

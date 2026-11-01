@@ -29,6 +29,7 @@ struct ProductEditorView: View {
     @State private var designation = ""
     @State private var ean = ""
     @State private var manufacturerArticleNumber = ""
+    @State private var warehouseArticleNumber = ""
     @State private var measure = ""
     @State private var unit = ""
     @State private var purchasePrice: Double = 0
@@ -68,6 +69,8 @@ struct ProductEditorView: View {
                 TextField(L("product.ean", lang), text: $ean)
                 TextField(L("product.manufacturerArticleNumber", lang),
                           text: $manufacturerArticleNumber)
+                TextField(L("product.warehouseArticleNumber", lang),
+                          text: $warehouseArticleNumber)
             }
 
             Section(L("products.section.pricing", lang)) {
@@ -182,6 +185,7 @@ struct ProductEditorView: View {
         designation   = product.designation ?? ""
         ean           = product.ean ?? ""
         manufacturerArticleNumber = product.manufacturerArticleNumber ?? ""
+        warehouseArticleNumber = product.warehouseArticleNumber ?? ""
         measure       = product.measure ?? ""
         unit          = product.unit ?? ""
         purchasePrice = product.purchasePrice
@@ -217,6 +221,7 @@ struct ProductEditorView: View {
         product.designation               = designation.trimmingCharacters(in: .whitespacesAndNewlines)
         product.ean                       = ean.trimmingCharacters(in: .whitespacesAndNewlines)
         product.manufacturerArticleNumber = manufacturerArticleNumber.trimmingCharacters(in: .whitespacesAndNewlines)
+        product.warehouseArticleNumber    = warehouseArticleNumber.trimmingCharacters(in: .whitespacesAndNewlines)
         product.measure                   = measure.trimmingCharacters(in: .whitespacesAndNewlines)
         product.unit                      = unit.trimmingCharacters(in: .whitespacesAndNewlines)
         product.purchasePrice             = purchasePrice

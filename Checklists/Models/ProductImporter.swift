@@ -174,6 +174,192 @@ enum ProductImporter {
         return result
     }
 
+    // MARK: - BNN price list (data-warehouse article export)
+
+    struct PriceImportResult {
+        var totalRows: Int = 0
+        var updated: Int = 0
+        /// Matched exactly on the stored warehouse article number (seeded by an
+        /// earlier run) — the reliable path.
+        var matchedByNumber: Int = 0
+        /// Matched by name because the product had no warehouse number yet; its
+        /// warehouse number is seeded on this run so later runs match by number.
+        var matchedByName: Int = 0
+        var unmatched: Int = 0
+        /// A name that maps to more than one catalogue product — skipped.
+        var ambiguous: Int = 0
+        /// A name that appears on several file rows carrying *different* article
+        /// numbers: those are genuinely different articles (different vendors)
+        /// that happen to share a name. Skipped entirely — never guessed.
+        var duplicateName: Int = 0
+        var noName: Int = 0
+        /// Catalogue products that carry no designation and can therefore never
+        /// be matched by name — surfaced so the user can see why rows miss.
+        var catalogWithoutName: Int = 0
+    }
+
+    enum PriceImportError: Error, LocalizedError {
+        case unreadable
+        case noColumns
+
+        var errorDescription: String? {
+            switch self {
+            case .unreadable: return "The spreadsheet could not be read."
+            case .noColumns:  return "Couldn't find the product-name and price columns (expected a BNN article export)."
+            }
+        }
+    }
+
+    /// Imports a BNN price-list export (the warehouse "Artikel" sheet, already
+    /// flattened to rows by `XLSXReader`). Matching is two-tier: first by the
+    /// stored `warehouseArticleNumber` (exact, reliable — seeded by an earlier
+    /// run), then, for products not yet seeded, by **product name** (the BNN
+    /// `Bezeichnung` against our `designation`), normalized case- and
+    /// diacritic-insensitively with punctuation/spacing stripped. A name that
+    /// maps to more than one catalogue product, or a name carrying more than one
+    /// distinct warehouse number in the file, is left untouched (so a wrong
+    /// price is never written). On a successful name match the product's
+    /// `warehouseArticleNumber` is seeded from the file, so the next run matches
+    /// it by number. Never creates products, never touches `articleNumber` or
+    /// `manufacturerArticleNumber` (those stay the vendor's). Prices and VAT
+    /// overwrite; the remaining text fields (EAN / origin country / product
+    /// group / measure) are filled only when currently empty. With `dryRun`,
+    /// nothing is mutated or saved — used to preview the match counts.
+    @MainActor
+    static func importBNNPriceList(rows: [[String]],
+                                   dryRun: Bool,
+                                   into context: NSManagedObjectContext) throws -> PriceImportResult {
+        guard let header = rows.first else { throw PriceImportError.noColumns }
+        let lower = header.map { $0.lowercased() }
+
+        func find(_ test: (String) -> Bool) -> Int? { lower.firstIndex(where: test) }
+        func tokens(_ s: String) -> [Substring] {
+            s.split(whereSeparator: { !$0.isLetter && !$0.isNumber })
+        }
+
+        let idxArticle = find { $0.contains("artikelnummer") }               // warehouse number (for dedup only)
+        let idxSales   = find { $0.contains("regul") }                       // VK regulär
+        let idxEK      = find { tokens($0).contains("ek") }                  // 38 EK
+        let idxVat     = find { $0.contains("mwst") && $0.contains("%") }    // MwSt %
+        let idxDesig   = find { $0.contains("bezeichnung") && !$0.contains("2") }
+        let idxGroup   = find { $0.contains("warengruppe") }
+        let idxOrigin  = find { $0.contains("herkunftsland") }
+        let idxMeasure = find { $0.contains("verkaufseinheit") }
+        let idxEanLad  = find { $0.contains("ean") && $0.contains("laden") }
+        let idxEanBest = find { $0.contains("ean") && $0.contains("bestell") }
+
+        guard let idxDesig, let idxSales else { throw PriceImportError.noColumns }
+
+        // Catalogue indexed by stored warehouse number (the exact key) and by
+        // normalized name (the seeding fallback). A key mapping to more than one
+        // product is a collision we must not resolve blindly.
+        let all = try context.fetch(Product.fetchRequest())
+        var byWarehouse: [String: [Product]] = [:]
+        var byName: [String: [Product]] = [:]
+        var result = PriceImportResult()
+        for product in all {
+            let warehouse = (product.warehouseArticleNumber ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            if !warehouse.isEmpty { byWarehouse[warehouse, default: []].append(product) }
+            let name = (product.designation ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !name.isEmpty else { result.catalogWithoutName += 1; continue }
+            byName[normalizedName(name), default: []].append(product)
+        }
+
+        // Group the file rows by normalized name so a name that carries several
+        // *different* warehouse article numbers can be recognized as several
+        // distinct articles (sharing only a name) and skipped — never merged,
+        // never "last row wins". Identical repeated rows (same name + same
+        // number) collapse to one.
+        struct FileGroup { var articleNumbers: Set<String> = []; var row: [String] }
+        var groups: [String: FileGroup] = [:]
+        var order: [String] = []
+        for row in rows.dropFirst() {
+            result.totalRows += 1
+            let name = field(row, idxDesig).trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !name.isEmpty else { result.noName += 1; continue }
+            let key = normalizedName(name)
+            if groups[key] == nil {
+                groups[key] = FileGroup(row: row)
+                order.append(key)
+            }
+            let article = field(row, idxArticle).trimmingCharacters(in: .whitespacesAndNewlines)
+            if !article.isEmpty { groups[key]?.articleNumbers.insert(article) }
+        }
+
+        let now = Date()
+
+        func fillIfEmpty(_ current: String?, _ new: String) -> String? {
+            let n = new.trimmingCharacters(in: .whitespacesAndNewlines)
+            let isEmpty = (current ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            return (isEmpty && !n.isEmpty) ? n : current
+        }
+
+        for key in order {
+            guard let group = groups[key] else { continue }
+
+            // Same name, different article numbers → different articles. Skip.
+            if group.articleNumbers.count > 1 { result.duplicateName += 1; continue }
+            let warehouse = group.articleNumbers.first ?? ""
+
+            // Tier 1: exact match on the stored warehouse number.
+            let product: Product
+            let byNumber: Bool
+            if !warehouse.isEmpty, let hits = byWarehouse[warehouse], !hits.isEmpty {
+                guard hits.count == 1, let hit = hits.first else { result.ambiguous += 1; continue }
+                product = hit
+                byNumber = true
+            } else {
+                // Tier 2: fall back to the (unique) name match.
+                let candidates = byName[key] ?? []
+                guard !candidates.isEmpty else { result.unmatched += 1; continue }
+                guard candidates.count == 1, let hit = candidates.first else {
+                    result.ambiguous += 1
+                    continue
+                }
+                product = hit
+                byNumber = false
+            }
+
+            result.updated += 1
+            if byNumber { result.matchedByNumber += 1 } else { result.matchedByName += 1 }
+            if dryRun { continue }
+
+            let row = group.row
+            // Seed the warehouse number so the next run matches this product by
+            // number instead of by name.
+            if !warehouse.isEmpty,
+               (product.warehouseArticleNumber ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                product.warehouseArticleNumber = warehouse
+            }
+            product.salesPrice = parseDecimal(field(row, idxSales))
+            let ek = parseDecimal(field(row, idxEK))
+            if ek > 0 { product.purchasePrice = ek }
+            let vat = parseDecimal(field(row, idxVat))
+            if vat > 0 { product.vatRate = vat }
+
+            product.productGroup  = fillIfEmpty(product.productGroup, field(row, idxGroup))
+            product.originCountry = fillIfEmpty(product.originCountry, field(row, idxOrigin))
+            product.measure       = fillIfEmpty(product.measure, field(row, idxMeasure))
+            let ean = field(row, idxEanLad).isEmpty ? field(row, idxEanBest) : field(row, idxEanLad)
+            product.ean           = fillIfEmpty(product.ean, ean)
+
+            product.updatedAt = now
+        }
+
+        if !dryRun { try context.save() }
+        return result
+    }
+
+    /// Case- and diacritic-insensitive name key with all non-alphanumerics
+    /// stripped, so "Tofu Natur 200g", "tofu natur 200 g" and "Tofu-Natur, 200G"
+    /// collapse to one key. Forgiving by design: an over-merge surfaces as an
+    /// `ambiguous` collision (skipped), never as a wrong write.
+    static func normalizedName(_ raw: String) -> String {
+        raw.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
+            .components(separatedBy: CharacterSet.alphanumerics.inverted)
+            .joined()
+    }
+
     // MARK: - Helpers
 
     private static func canonicalize(_ raw: String) -> String {
