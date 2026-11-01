@@ -8,12 +8,15 @@ import CoreData
 
 /// One-shot, additive backfill of the per-article LOT history from data that
 /// already exists: the LOT (and best-before) on every checklist item's fields,
-/// and every stored package scan. Creates `ProductLot` entries via the shared
-/// recorder, which dedupes per (article, LOT) — so it only ever adds records,
-/// never changes or deletes anything. Gated by a `UserDefaults` flag.
+/// every processed order line, and every stored package scan. Creates
+/// `ProductLot` entries via the shared recorder, which dedupes per (article,
+/// LOT) — so it only ever adds records, never changes or deletes anything.
+/// Gated by a `UserDefaults` flag.
 enum ProductLotBackfill {
 
-    private static let flagKey = "ProductLotBackfill.didRun.v1"
+    // v2 adds the order-line sweep; the bump re-runs the backfill once on
+    // existing installs so already-processed orders get their LOTs recorded.
+    private static let flagKey = "ProductLotBackfill.didRun.v2"
 
     @MainActor
     static func runIfNeeded(in context: NSManagedObjectContext) {
@@ -29,6 +32,21 @@ enum ProductLotBackfill {
                 let before = (item.product?.lots as? Set<ProductLot>)?.count ?? 0
                 ProductLotRecorder.recordFromFields(of: item, in: context)
                 let after = (item.product?.lots as? Set<ProductLot>)?.count ?? 0
+                added += max(0, after - before)
+            }
+        }
+
+        // LOTs captured on processed order lines (order / invoice imports).
+        let lineRequest = OrderLine.fetchRequest()
+        lineRequest.predicate = NSPredicate(format: "product != nil AND lotCode != nil AND lotCode != ''")
+        if let lines = try? context.fetch(lineRequest) {
+            for line in lines {
+                let before = (line.product?.lots as? Set<ProductLot>)?.count ?? 0
+                ProductLotRecorder.record(lotCode: line.lotCode,
+                                          bestBefore: line.bestBefore,
+                                          for: line.product,
+                                          in: context)
+                let after = (line.product?.lots as? Set<ProductLot>)?.count ?? 0
                 added += max(0, after - before)
             }
         }
