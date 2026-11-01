@@ -7,7 +7,7 @@ import SwiftUI
 import CoreData
 
 enum SidebarSection: Hashable, Identifiable, CaseIterable {
-    case users, templates, itemTemplates, vendors, products, orders, stock, checklists, repeatingTasks, history, settings
+    case users, templates, itemTemplates, labels, vendors, products, orders, stock, checklists, repeatingTasks, history, settings
     var id: Self { self }
 
     var titleKey: String {
@@ -15,6 +15,7 @@ enum SidebarSection: Hashable, Identifiable, CaseIterable {
         case .users:          "sidebar.users"
         case .templates:      "sidebar.templates"
         case .itemTemplates:  "sidebar.itemTemplates"
+        case .labels:         "sidebar.labels"
         case .vendors:        "sidebar.vendors"
         case .products:       "sidebar.products"
         case .orders:         "sidebar.orders"
@@ -31,6 +32,7 @@ enum SidebarSection: Hashable, Identifiable, CaseIterable {
         case .users:          "person.2"
         case .templates:      "doc.on.doc"
         case .itemTemplates:  "rectangle.stack"
+        case .labels:         "tag"
         case .vendors:        "building.2"
         case .products:       "shippingbox"
         case .orders:         "cart"
@@ -290,6 +292,7 @@ struct RootView: View {
             switch section {
             case .templates:     TemplateListView()
             case .itemTemplates: ItemTemplateListView()
+            case .labels:        LabelListView()
             case .users:         UserListView()
             case .vendors:       VendorListView()
             case .products:      ProductListView()
