@@ -939,6 +939,23 @@
         }
       }
     },
+    "checklists.search" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checklisten durchsuchen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search checklists"
+          }
+        }
+      }
+    },
     "checklists.searchItems" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2322,23 +2339,6 @@
         }
       }
     },
-    "labelField.warehouseArticleNumber" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lager-Artikelnr."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Warehouse article no."
-          }
-        }
-      }
-    },
     "labelField.vendor" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2352,6 +2352,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vendor"
+          }
+        }
+      }
+    },
+    "labelField.warehouseArticleNumber" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lager-Artikelnr."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warehouse article no."
           }
         }
       }
@@ -2458,6 +2475,23 @@
         }
       }
     },
+    "labels.copySuffix" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (Kopie)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (copy)"
+          }
+        }
+      }
+    },
     "labels.dataSources" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2505,23 +2539,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Delete this label?"
-          }
-        }
-      }
-    },
-    "labels.copySuffix" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ (Kopie)"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ (copy)"
           }
         }
       }
@@ -2696,40 +2713,6 @@
         }
       }
     },
-    "labels.freeText" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Freitext"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Free Text"
-          }
-        }
-      }
-    },
-    "labels.freeText.placeholder" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Text eingeben"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Enter text"
-          }
-        }
-      }
-    },
     "labels.frame.empty" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2743,40 +2726,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Drop a field here"
-          }
-        }
-      }
-    },
-    "labels.inset.value" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Einzug: %.1f mm"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Inset: %.1f mm"
-          }
-        }
-      }
-    },
-    "labels.mm" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "mm"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "mm"
           }
         }
       }
@@ -2866,6 +2815,74 @@
         }
       }
     },
+    "labels.freeText" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Freitext"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free Text"
+          }
+        }
+      }
+    },
+    "labels.freeText.placeholder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text eingeben"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter text"
+          }
+        }
+      }
+    },
+    "labels.inset.value" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einzug: %.1f mm"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inset: %.1f mm"
+          }
+        }
+      }
+    },
+    "labels.mm" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mm"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mm"
+          }
+        }
+      }
+    },
     "labels.multiSelected" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2913,6 +2930,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "New Label"
+          }
+        }
+      }
+    },
+    "labels.print" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drucken"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Print"
           }
         }
       }
@@ -3019,57 +3053,6 @@
         }
       }
     },
-    "labels.text" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Text"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Text"
-          }
-        }
-      }
-    },
-    "labels.textColor" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Textfarbe"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Text Color"
-          }
-        }
-      }
-    },
-    "labels.print" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Drucken"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Print"
-          }
-        }
-      }
-    },
     "labels.test" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3117,6 +3100,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Test label"
+          }
+        }
+      }
+    },
+    "labels.text" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text"
+          }
+        }
+      }
+    },
+    "labels.textColor" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Textfarbe"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text Color"
           }
         }
       }
@@ -4858,6 +4875,23 @@
         }
       }
     },
+    "priceImport.ambiguous" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mehrdeutig im Katalog (übersprungen)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ambiguous in catalogue (skipped)"
+          }
+        }
+      }
+    },
     "priceImport.byName" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4892,19 +4926,19 @@
         }
       }
     },
-    "priceImport.ambiguous" : {
+    "priceImport.doneTitle" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mehrdeutig im Katalog (übersprungen)"
+            "value" : "Import abgeschlossen"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ambiguous in catalogue (skipped)"
+            "value" : "Import complete"
           }
         }
       }
@@ -4922,23 +4956,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Same name, different article number (skipped)"
-          }
-        }
-      }
-    },
-    "priceImport.doneTitle" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Import abgeschlossen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Import complete"
           }
         }
       }

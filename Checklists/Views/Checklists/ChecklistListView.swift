@@ -20,6 +20,7 @@ struct ChecklistListView: View {
 
     @State private var showingNew = false
     @State private var showDone = false
+    @State private var search = ""
 
     var body: some View {
         Group {
@@ -45,6 +46,7 @@ struct ChecklistListView: View {
                 }
             }
         }
+        .searchable(text: $search, prompt: Text(L("checklists.search", lang)))
         .navigationTitle(L("checklists.title", lang))
         .toolbar {
             ToolbarItem(placement: .secondaryAction) {
@@ -79,7 +81,15 @@ struct ChecklistListView: View {
     }
 
     private var displayed: [Checklist] {
-        showDone ? Array(checklists) : checklists.filter { !$0.isDone }
+        let base = showDone ? Array(checklists) : checklists.filter { !$0.isDone }
+        let trimmed = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return base }
+        let opts: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
+        return base.filter { checklist in
+            (checklist.title ?? "").range(of: trimmed, options: opts) != nil
+                || (checklist.templateName ?? "").range(of: trimmed, options: opts) != nil
+                || (checklist.responsible?.displayName ?? "").range(of: trimmed, options: opts) != nil
+        }
     }
 
     private var isAdmin: Bool {
