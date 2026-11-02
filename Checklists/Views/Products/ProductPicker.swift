@@ -39,34 +39,64 @@ struct ProductPicker: View {
     }
 
     var body: some View {
-        Group {
-            if products.isEmpty {
-                ContentUnavailableView(
-                    vendor != nil
-                        ? L("checklists.addItem.product.empty.vendor", lang)
-                        : L("products.empty", lang),
-                    systemImage: "shippingbox"
-                )
-            } else {
-                List {
-                    ForEach(filtered) { product in
-                        Button {
-                            selection = product
-                            dismiss()
-                        } label: {
-                            ProductSummaryRow(product: product)
-                        }
-                        .buttonStyle(.plain)
+        // The list is the root content so it fills the container and its rows
+        // render; the search field is pinned on top via a safe-area inset. (An
+        // inline field rather than `.searchable`, which silently fails to engage
+        // when this picker is presented inside a nested sheet.)
+        listContent
+            .safeAreaInset(edge: .top, spacing: 0) { searchBar }
+            .navigationTitle(L("checklists.addItem.product", lang))
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+    }
+
+    @ViewBuilder
+    private var listContent: some View {
+        if products.isEmpty {
+            ContentUnavailableView(
+                vendor != nil
+                    ? L("checklists.addItem.product.empty.vendor", lang)
+                    : L("products.empty", lang),
+                systemImage: "shippingbox"
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            List {
+                ForEach(filtered) { product in
+                    Button {
+                        selection = product
+                        dismiss()
+                    } label: {
+                        ProductSummaryRow(product: product)
                     }
+                    .buttonStyle(.plain)
                 }
-                .searchable(text: $search,
-                            prompt: Text(L("products.search", lang)))
             }
         }
-        .navigationTitle(L("checklists.addItem.product", lang))
-        #if os(iOS)
-        .navigationBarTitleDisplayMode(.inline)
-        #endif
+    }
+
+    private var searchBar: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            TextField(L("products.search", lang), text: $search)
+                .textFieldStyle(.plain)
+                #if os(iOS)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+                #endif
+            if !search.isEmpty {
+                Button { search = "" } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(8)
+        .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 8))
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(.bar)
     }
 
     private var filtered: [Product] {

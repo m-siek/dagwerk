@@ -90,6 +90,7 @@ struct LabelEditorView: View {
                         }
                     }
             }
+            .frame(minWidth: 480, minHeight: 520)
             .environmentObject(lang)
             .environment(\.managedObjectContext, viewContext)
         }
