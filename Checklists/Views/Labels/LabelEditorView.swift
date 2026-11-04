@@ -106,7 +106,9 @@ struct LabelEditorView: View {
             }
         }
         .sheet(item: $testPDF) { item in
-            LabelTestPrintSheet(pdfData: item.data, jobName: item.jobName)
+            LabelPDFPreviewSheet(title: L("labels.test.title", lang),
+                                 pdfData: item.data,
+                                 jobName: item.jobName)
                 .environmentObject(lang)
         }
         .onAppear(perform: hydrate)

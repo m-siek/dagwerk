@@ -5,6 +5,7 @@
 
 import SwiftUI
 import CoreData
+import UniformTypeIdentifiers
 
 struct ProductListView: View {
     @Environment(\.managedObjectContext) private var viewContext
@@ -21,6 +22,13 @@ struct ProductListView: View {
     @State private var showingImport = false
     @State private var showingCreateOrder = false
     @State private var showingImportPDF = false
+    @State private var showingPrintLabels = false
+    #if os(iOS)
+    @State private var showingScanCamera = false
+    #endif
+    @State private var showingScanImporter = false
+    @State private var pendingScan: PendingProductScan?
+    @State private var scanProcessing = false
     @State private var search: String = ""
 
     init(vendor: Vendor? = nil, inStockOnly: Bool = false) {
@@ -84,6 +92,22 @@ struct ProductListView: View {
                     }
                     .help(L("products.new", lang))
                 }
+                ToolbarItem(placement: .secondaryAction) {
+                    Button {
+                        showingPrintLabels = true
+                    } label: {
+                        Label(L("labelsPrint.title", lang), systemImage: "printer")
+                    }
+                    .help(L("labelsPrint.title", lang))
+                }
+                ToolbarItem(placement: .secondaryAction) {
+                    Button {
+                        startScan()
+                    } label: {
+                        Label(L("scan.product.title", lang), systemImage: "camera.viewfinder")
+                    }
+                    .help(L("scan.product.help", lang))
+                }
                 if vendor == nil {
                     ToolbarItem(placement: .secondaryAction) {
                         Button {
@@ -127,6 +151,11 @@ struct ProductListView: View {
         .sheet(isPresented: $showingImport) {
             ProductImportSheet()
         }
+        .sheet(isPresented: $showingPrintLabels) {
+            TemplateLabelsPrintSheet(initialTemplate: nil)
+                .environmentObject(lang)
+                .environment(\.managedObjectContext, viewContext)
+        }
         .sheet(isPresented: $showingCreateOrder) {
             if let vendor {
                 CreateOrderSheet(vendor: vendor) { _ in
@@ -143,6 +172,69 @@ struct ProductListView: View {
                 }
                 .environmentObject(lang)
             }
+        }
+        #if os(iOS)
+        .fullScreenCover(isPresented: $showingScanCamera) {
+            PackageCameraPicker(
+                onImage: { data in showingScanCamera = false; process(data) },
+                onCancel: { showingScanCamera = false })
+                .ignoresSafeArea()
+        }
+        #endif
+        .fileImporter(isPresented: $showingScanImporter,
+                      allowedContentTypes: [.image]) { result in
+            if case .success(let url) = result { importScanImage(url) }
+        }
+        .sheet(item: $pendingScan) { pending in
+            ProductScanReviewSheet(scan: pending)
+                .environmentObject(lang)
+                .environment(\.managedObjectContext, viewContext)
+        }
+        .overlay {
+            if scanProcessing {
+                ZStack {
+                    Color.black.opacity(0.2).ignoresSafeArea()
+                    ProgressView(L("scan.processing", lang))
+                        .padding(20)
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+                }
+            }
+        }
+    }
+
+    // MARK: - Label scanning
+
+    private func startScan() {
+        #if os(iOS)
+        showingScanCamera = true
+        #else
+        showingScanImporter = true
+        #endif
+    }
+
+    private func importScanImage(_ url: URL) {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        guard let data = try? Data(contentsOf: url) else { return }
+        process(data)
+    }
+
+    /// OCR off the main thread, then parse + match on the main context and hand a
+    /// `PendingProductScan` to the review sheet.
+    private func process(_ data: Data) {
+        scanProcessing = true
+        Task {
+            let text = await Task.detached { () -> String in
+                guard let cgImage = ImageTextRecognizer.cgImage(from: data) else { return "" }
+                return await ImageTextRecognizer.recognizeText(in: cgImage)
+            }.value
+            let fields = LabelFieldParser.parse(text)
+            let match = ProductScanMatcher.bestMatch(for: text, in: viewContext)
+            scanProcessing = false
+            pendingScan = PendingProductScan(imageData: data,
+                                             fullText: text,
+                                             fields: fields,
+                                             matchedProductID: match?.product.objectID)
         }
     }
 

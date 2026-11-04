@@ -7,13 +7,15 @@ import SwiftUI
 import PDFKit
 import UniformTypeIdentifiers
 
-/// Previews a rendered test label and offers Print / Share / Save. Mirrors the
-/// order `LabelsPDFPreviewSheet` pattern, plus an explicit print action.
-struct LabelTestPrintSheet: View {
+/// Previews a rendered label PDF (a single test label or a batch sheet) and
+/// offers Print / Share / Save. Mirrors the order `LabelsPDFPreviewSheet`
+/// pattern, plus an explicit print action.
+struct LabelPDFPreviewSheet: View {
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var lang: LanguageManager
     @StateObject private var temp = PDFTempFile()
 
+    let title: String
     let pdfData: Data
     let jobName: String
 
@@ -23,7 +25,7 @@ struct LabelTestPrintSheet: View {
     var body: some View {
         NavigationStack {
             LabelPDFKitView(data: pdfData)
-                .navigationTitle(L("labels.test.title", lang))
+                .navigationTitle(title)
                 #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
                 #endif

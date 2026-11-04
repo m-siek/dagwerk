@@ -23,6 +23,7 @@ struct LabelListView: View {
     @State private var editing: LabelTemplate?
     @State private var showingNew = false
     @State private var confirmingDelete = false
+    @State private var showingPrint = false
 
     private var selectedTemplate: LabelTemplate? {
         templates.first { $0.id == selection }
@@ -45,6 +46,13 @@ struct LabelListView: View {
         }
         .navigationTitle(L("labels.title", lang))
         .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button { showingPrint = true } label: {
+                    Label(L("labelsPrint.title", lang), systemImage: "printer")
+                }
+                .help(L("labelsPrint.title", lang))
+                .disabled(selectedTemplate == nil)
+            }
             if isAdmin {
                 ToolbarItemGroup(placement: .primaryAction) {
                     Button { showingNew = true } label: {
@@ -88,6 +96,11 @@ struct LabelListView: View {
         }
         .sheet(item: $editing) { template in
             NavigationStack { LabelEditorView(mode: .edit(template)) }
+        }
+        .sheet(isPresented: $showingPrint) {
+            TemplateLabelsPrintSheet(initialTemplate: selectedTemplate)
+                .environmentObject(lang)
+                .environment(\.managedObjectContext, viewContext)
         }
     }
 

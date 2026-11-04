@@ -13,6 +13,8 @@ struct LabelFields: Equatable {
     var bestBefore: Date?
     var originCountry: String?
     var originClassification: String?
+    var ingredients: String? = nil
+    var allergens: String? = nil
 }
 
 /// Extracts batch/origin fields from a package label's recognized text. Looks
@@ -58,6 +60,60 @@ enum LabelFieldParser {
            let derived = OriginClassifier.classification(forCountry: country) {
             out.originClassification = derived
         }
+
+        let (ingredients, allergens) = extractIngredientsAndAllergens(lines)
+        out.ingredients = ingredients
+        out.allergens = allergens
+        return out
+    }
+
+    /// Lines (lowercased contains) that end an ingredients block.
+    private static let ingredientStops: [String] =
+        OrderFieldNeedles.bestBefore + OrderFieldNeedles.lot + OrderFieldNeedles.allergens +
+        ["nährwert", "nutrition", "brennwert", "energie", "hersteller", "vertrieb",
+         "hergestellt", "produziert", "mindestens haltbar", "netto", "füllmenge",
+         "kühl", "trocken lagern", "aufbewahren", "ungeöffnet"]
+
+    /// Pulls the ingredients list (from the "Zutaten"/"Ingredients" cue up to the
+    /// next section) and any allergen note. Heuristic and OCR-dependent — the
+    /// review screen lets the user correct both before anything is written.
+    static func extractIngredientsAndAllergens(_ lines: [String]) -> (ingredients: String?, allergens: String?) {
+        var ingredients: String?
+        if let start = lines.firstIndex(where: { OrderFieldNeedles.matches($0, OrderFieldNeedles.ingredients) }) {
+            var collected: [String] = []
+            if let head = capture("(?i)(?:zutatenliste|zutaten|ingrédients|ingredients)[:.\\s]*(.+)", lines[start]),
+               !head.isEmpty {
+                collected.append(head)
+            }
+            var i = start + 1
+            while i < lines.count, collected.count < 8 {
+                let lower = lines[i].lowercased()
+                if ingredientStops.contains(where: { lower.contains($0) }) { break }
+                collected.append(lines[i])
+                i += 1
+            }
+            let joined = cleanup(collected.joined(separator: " "))
+            if joined.count >= 3 { ingredients = joined }
+        }
+
+        var allergens: String?
+        if let line = lines.first(where: {
+            let l = $0.lowercased()
+            return l.contains("allergen") || l.contains("enthält") || l.contains("kann spuren")
+        }) {
+            let value = capture("(?i)(?:allergene?|enthält)[:.\\s]*(.+)", line) ?? line
+            let cleaned = cleanup(value)
+            if cleaned.count >= 2 { allergens = cleaned }
+        }
+
+        return (ingredients, allergens)
+    }
+
+    /// Trims, collapses runs of whitespace, and drops a trailing period.
+    private static func cleanup(_ s: String) -> String {
+        var out = s.trimmingCharacters(in: .whitespacesAndNewlines)
+        out = out.replacingOccurrences(of: "\\s{2,}", with: " ", options: .regularExpression)
+        if out.hasSuffix(".") { out.removeLast() }
         return out
     }
 
