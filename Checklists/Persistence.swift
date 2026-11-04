@@ -79,6 +79,7 @@ struct PersistenceController {
                 OrderImportProfileMigration.runIfNeeded(in: container.viewContext)
                 RepeatingTaskResponsibleCleanup.runIfNeeded(in: container.viewContext)
                 ProductLotBackfill.runIfNeeded(in: container.viewContext)
+                ProductPLUBackfill.runIfNeeded(in: container.viewContext)
             }
         }
 

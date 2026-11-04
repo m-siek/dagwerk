@@ -326,10 +326,15 @@ enum ProductImporter {
 
             let row = group.row
             // Seed the warehouse number so the next run matches this product by
-            // number instead of by name.
+            // number instead of by name; mirror it into the PLU when empty (the
+            // warehouse number is the shop-floor / till code).
             if !warehouse.isEmpty,
                (product.warehouseArticleNumber ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 product.warehouseArticleNumber = warehouse
+            }
+            if !warehouse.isEmpty,
+               (product.plu ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                product.plu = warehouse
             }
             product.salesPrice = parseDecimal(field(row, idxSales))
             let ek = parseDecimal(field(row, idxEK))
