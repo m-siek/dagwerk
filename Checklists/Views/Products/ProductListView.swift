@@ -85,7 +85,7 @@ struct ProductListView: View {
                     }
                     .help(L("products.new", lang))
                 }
-                ToolbarItem(placement: .secondaryAction) {
+                ToolbarItem(placement: .primaryAction) {
                     Button {
                         showingPrintLabels = true
                     } label: {
@@ -94,7 +94,7 @@ struct ProductListView: View {
                     .help(L("labelsPrint.title", lang))
                 }
                 if vendor == nil {
-                    ToolbarItem(placement: .secondaryAction) {
+                    ToolbarItem(placement: .primaryAction) {
                         Button {
                             showingImport = true
                         } label: {
@@ -103,7 +103,7 @@ struct ProductListView: View {
                         .help(L("products.import", lang))
                     }
                 } else if let vendor {
-                    ToolbarItem(placement: .secondaryAction) {
+                    ToolbarItem(placement: .primaryAction) {
                         Button {
                             showingCreateOrder = true
                         } label: {
@@ -112,7 +112,7 @@ struct ProductListView: View {
                         .disabled(!vendor.isActive)
                         .help(L("orders.create", lang))
                     }
-                    ToolbarItem(placement: .secondaryAction) {
+                    ToolbarItem(placement: .primaryAction) {
                         Button {
                             showingImportPDF = true
                         } label: {

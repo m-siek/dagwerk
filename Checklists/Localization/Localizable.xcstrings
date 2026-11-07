@@ -6796,19 +6796,36 @@
         }
       }
     },
-    "scan.product.start" : {
+    "scan.camera" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Etikett scannen"
+            "value" : "Mit Kamera scannen"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scan label"
+            "value" : "Scan with camera"
+          }
+        }
+      }
+    },
+    "scan.fromImage" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus Bild scannen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan from image"
           }
         }
       }

@@ -6,24 +6,28 @@
 import SwiftUI
 import CoreData
 import UniformTypeIdentifiers
+#if os(iOS)
+import PhotosUI
+#endif
 
 /// Standalone, vendor-agnostic product-label scanner. The top-level entry point
 /// for scanning a shelf product whose vendor you don't know: capture a label
-/// (camera on iOS/iPadOS, image import on macOS), OCR it, match it against the
-/// whole catalogue, and review before filling the product's info.
+/// (camera or photo library on iOS/iPadOS, image import on macOS), OCR it, match
+/// it against the whole catalogue, and review before filling the product's info.
 struct ProductScanView: View {
     @Environment(\.managedObjectContext) private var viewContext
     @EnvironmentObject private var lang: LanguageManager
 
     #if os(iOS)
     @State private var showingCamera = false
+    @State private var photoItem: PhotosPickerItem?
     #endif
     @State private var showingImporter = false
     @State private var pendingScan: PendingProductScan?
     @State private var processing = false
 
     var body: some View {
-        VStack(spacing: 20) {
+        VStack(spacing: 16) {
             Spacer()
             Image(systemName: "camera.viewfinder")
                 .font(.system(size: 64))
@@ -33,14 +37,7 @@ struct ProductScanView: View {
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 360)
-            Button {
-                startScan()
-            } label: {
-                Label(L("scan.product.start", lang), systemImage: "camera.viewfinder")
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
-            }
-            .buttonStyle(.borderedProminent)
+            captureButtons
             Spacer()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -49,20 +46,22 @@ struct ProductScanView: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button { startScan() } label: {
-                    Label(L("scan.product.start", lang), systemImage: "camera.viewfinder")
-                }
-                .help(L("scan.product.start", lang))
-            }
-        }
+        .toolbar { toolbarContent }
         #if os(iOS)
         .fullScreenCover(isPresented: $showingCamera) {
             PackageCameraPicker(
                 onImage: { data in showingCamera = false; process(data) },
                 onCancel: { showingCamera = false })
                 .ignoresSafeArea()
+        }
+        .onChange(of: photoItem) { _, item in
+            guard let item else { return }
+            Task {
+                if let data = try? await item.loadTransferable(type: Data.self) {
+                    process(data)
+                }
+                photoItem = nil
+            }
         }
         #endif
         .fileImporter(isPresented: $showingImporter,
@@ -86,11 +85,55 @@ struct ProductScanView: View {
         }
     }
 
-    private func startScan() {
+    @ViewBuilder
+    private var captureButtons: some View {
         #if os(iOS)
-        showingCamera = true
+        VStack(spacing: 10) {
+            Button { showingCamera = true } label: {
+                Label(L("scan.camera", lang), systemImage: "camera")
+                    .frame(maxWidth: 260)
+                    .padding(.vertical, 6)
+            }
+            .buttonStyle(.borderedProminent)
+            PhotosPicker(selection: $photoItem, matching: .images) {
+                Label(L("scan.fromImage", lang), systemImage: "photo")
+                    .frame(maxWidth: 260)
+                    .padding(.vertical, 6)
+            }
+            .buttonStyle(.bordered)
+        }
         #else
-        showingImporter = true
+        Button { showingImporter = true } label: {
+            Label(L("scan.fromImage", lang), systemImage: "photo")
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+        }
+        .buttonStyle(.borderedProminent)
+        #endif
+    }
+
+    @ToolbarContentBuilder
+    private var toolbarContent: some ToolbarContent {
+        #if os(iOS)
+        ToolbarItem(placement: .primaryAction) {
+            Button { showingCamera = true } label: {
+                Label(L("scan.camera", lang), systemImage: "camera")
+            }
+            .help(L("scan.camera", lang))
+        }
+        ToolbarItem(placement: .primaryAction) {
+            PhotosPicker(selection: $photoItem, matching: .images) {
+                Label(L("scan.fromImage", lang), systemImage: "photo")
+            }
+            .help(L("scan.fromImage", lang))
+        }
+        #else
+        ToolbarItem(placement: .primaryAction) {
+            Button { showingImporter = true } label: {
+                Label(L("scan.fromImage", lang), systemImage: "photo")
+            }
+            .help(L("scan.fromImage", lang))
+        }
         #endif
     }
 
