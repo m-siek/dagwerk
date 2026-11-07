@@ -112,6 +112,41 @@ enum LabelFieldParser {
         return (ingredients, allergens)
     }
 
+    /// Best guess at the product name for a label that didn't match any catalogue
+    /// product: the top-most line that reads like a name — mostly letters, a
+    /// sensible length, not a date / batch / origin / ingredients line, and not
+    /// the vendor's own name. Used to pre-fill the designation when creating a
+    /// product from a scan; the user can correct it.
+    static func productNameGuess(_ lines: [String], vendorName: String?) -> String? {
+        let vendorWords = Set(significantWords(vendorName ?? ""))
+        for raw in lines {
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            guard line.count >= 3, line.count <= 50 else { continue }
+            let letters = line.filter(\.isLetter).count
+            let digits = line.filter(\.isNumber).count
+            guard letters >= 3, letters >= digits else { continue }
+            if LabelDateParser.firstDate(in: line) != nil { continue }
+            if OrderFieldNeedles.matches(line, OrderFieldNeedles.ingredients)
+                || OrderFieldNeedles.matches(line, OrderFieldNeedles.bestBefore)
+                || OrderFieldNeedles.matches(line, OrderFieldNeedles.lot)
+                || OrderFieldNeedles.matches(line, OrderFieldNeedles.originCountry)
+                || OrderFieldNeedles.matches(line, OrderFieldNeedles.originClassification) {
+                continue
+            }
+            if !vendorWords.isEmpty, !Set(significantWords(line)).isDisjoint(with: vendorWords) {
+                continue
+            }
+            return line
+        }
+        return nil
+    }
+
+    private static func significantWords(_ s: String) -> [String] {
+        s.lowercased()
+            .components(separatedBy: CharacterSet.alphanumerics.inverted)
+            .filter { $0.count >= 4 }
+    }
+
     /// Trims, collapses runs of whitespace, and drops a trailing period.
     private static func cleanup(_ s: String) -> String {
         var out = s.trimmingCharacters(in: .whitespacesAndNewlines)

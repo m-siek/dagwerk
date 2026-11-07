@@ -171,12 +171,17 @@ struct ProductScanView: View {
                 }
             }
 
+            let suggestedName = match == nil
+                ? LabelFieldParser.productNameGuess(lines, vendorName: vendor?.displayLabel)
+                : nil
+
             processing = false
             pendingScan = PendingProductScan(imageData: data,
                                              fullText: text,
                                              fields: fields,
                                              matchedProductID: match?.product.objectID,
-                                             matchedVendorID: (match?.product.vendor ?? vendorMatch?.vendor)?.objectID)
+                                             matchedVendorID: (match?.product.vendor ?? vendorMatch?.vendor)?.objectID,
+                                             suggestedName: suggestedName)
         }
     }
 }

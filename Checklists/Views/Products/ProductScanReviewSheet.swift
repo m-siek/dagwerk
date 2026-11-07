@@ -15,6 +15,7 @@ struct PendingProductScan: Identifiable {
     let fields: LabelFields
     let matchedProductID: NSManagedObjectID?
     let matchedVendorID: NSManagedObjectID?
+    let suggestedName: String?
 }
 
 /// Review-then-apply screen for a standalone product-label scan. Either fills an
@@ -55,6 +56,7 @@ struct ProductScanReviewSheet: View {
         _productID = State(initialValue: scan.matchedProductID)
         _vendorID = State(initialValue: scan.matchedVendorID)
         _creatingNew = State(initialValue: scan.matchedProductID == nil)
+        _designation = State(initialValue: scan.suggestedName ?? "")
         _articleNumber = State(initialValue: scan.fields.articleNumber ?? "")
         _lot = State(initialValue: scan.fields.lotCode ?? "")
         _hasBestBefore = State(initialValue: scan.fields.bestBefore != nil)
