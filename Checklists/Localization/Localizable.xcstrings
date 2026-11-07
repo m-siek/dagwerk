@@ -9244,6 +9244,91 @@
         }
       }
     },
+    "whatsnew.1_5.checklistSearch" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suchfeld in der Checklisten-Liste."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search field in the checklist list."
+          }
+        }
+      }
+    },
+    "whatsnew.1_5.labelDesigner" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Etiketten-Designer und -Druck: Vorlagen mit Rahmen und Produktdaten gestalten, testen und für ausgewählte Produkte auf A4 drucken."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Label designer and printing: design templates with frames and product data, test them, and batch-print them for selected products on A4."
+          }
+        }
+      }
+    },
+    "whatsnew.1_5.priceImport" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preise & Produktdaten aus dem BNN-Export importieren; neues Feld Lager-Artikelnr. und automatische PLU."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import prices & product data from the BNN export; new warehouse article number field and automatic PLU."
+          }
+        }
+      }
+    },
+    "whatsnew.1_5.scanner" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Produktetiketten scannen (Kamera oder Bild): Produkt automatisch zuordnen und Zutaten, Allergene, Herkunft, Charge und MHD übernehmen. Lieferant wird erkannt; neue Produkte können angelegt werden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan product labels (camera or image): match the product automatically and fill ingredients, allergens, origin, lot and best-before. The vendor is detected and new products can be created."
+          }
+        }
+      }
+    },
+    "whatsnew.1_5.somaTofu" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neuer Bestell-Import für Soma Tofu (xlsx)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New order importer for Soma Tofu (xlsx)."
+          }
+        }
+      }
+    },
     "whatsnew.title" : {
       "extractionState" : "manual",
       "localizations" : {
