@@ -156,14 +156,17 @@ struct ProductScanView: View {
             let text = lines.joined(separator: "\n")
             var fields = LabelFieldParser.parse(text)
             let match = ProductScanMatcher.bestMatch(for: text, in: viewContext)
+            let vendorMatch = VendorScanMatcher.bestMatch(for: text, in: viewContext)
 
-            // Vendor-specific rules apply once we know the matched product's vendor.
-            if let product = match?.product, FlensburgerScanRule.applies(to: product.vendor) {
+            // Vendor-specific rules apply once we know the vendor — from the
+            // matched product, otherwise from the name-detected vendor.
+            let vendor = match?.product.vendor ?? vendorMatch?.vendor
+            if FlensburgerScanRule.applies(to: vendor) {
                 if let lot = FlensburgerScanRule.lot(fromLines: lines) {
                     fields.lotCode = lot
                 }
                 if let article = FlensburgerScanRule.articleNumber(fromLines: lines,
-                                                                   designation: product.designation) {
+                                                                   designation: match?.product.designation) {
                     fields.articleNumber = article
                 }
             }
@@ -172,7 +175,8 @@ struct ProductScanView: View {
             pendingScan = PendingProductScan(imageData: data,
                                              fullText: text,
                                              fields: fields,
-                                             matchedProductID: match?.product.objectID)
+                                             matchedProductID: match?.product.objectID,
+                                             matchedVendorID: (match?.product.vendor ?? vendorMatch?.vendor)?.objectID)
         }
     }
 }

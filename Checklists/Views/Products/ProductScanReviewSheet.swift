@@ -14,12 +14,13 @@ struct PendingProductScan: Identifiable {
     let fullText: String
     let fields: LabelFields
     let matchedProductID: NSManagedObjectID?
+    let matchedVendorID: NSManagedObjectID?
 }
 
-/// Review-then-apply screen for a standalone product-label scan. Shows the
-/// photo, the matched product (changeable), and the extracted values (editable),
-/// then fills the product's *empty* text fields and sets the current batch's
-/// best-before / lot (also recording the lot into the article history).
+/// Review-then-apply screen for a standalone product-label scan. Either fills an
+/// existing (matched or chosen) product's empty fields and sets the current
+/// batch's lot / best-before, or creates a new product for the detected vendor
+/// from the scanned values.
 struct ProductScanReviewSheet: View {
     @Environment(\.managedObjectContext) private var viewContext
     @Environment(\.dismiss) private var dismiss
@@ -27,10 +28,19 @@ struct ProductScanReviewSheet: View {
 
     let scan: PendingProductScan
 
+    @FetchRequest(
+        sortDescriptors: [NSSortDescriptor(keyPath: \Vendor.companyName, ascending: true)],
+        animation: .default)
+    private var vendors: FetchedResults<Vendor>
+
     @State private var productID: NSManagedObjectID?
+    @State private var vendorID: NSManagedObjectID?
+    @State private var creatingNew = false
     @State private var pickedProduct: Product?
     @State private var showingPicker = false
+    @State private var reconciled = false
 
+    @State private var designation: String = ""
     @State private var articleNumber: String
     @State private var lot: String
     @State private var hasBestBefore: Bool
@@ -43,6 +53,8 @@ struct ProductScanReviewSheet: View {
     init(scan: PendingProductScan) {
         self.scan = scan
         _productID = State(initialValue: scan.matchedProductID)
+        _vendorID = State(initialValue: scan.matchedVendorID)
+        _creatingNew = State(initialValue: scan.matchedProductID == nil)
         _articleNumber = State(initialValue: scan.fields.articleNumber ?? "")
         _lot = State(initialValue: scan.fields.lotCode ?? "")
         _hasBestBefore = State(initialValue: scan.fields.bestBefore != nil)
@@ -56,28 +68,28 @@ struct ProductScanReviewSheet: View {
         productID.flatMap { try? viewContext.existingObject(with: $0) as? Product }
     }
 
+    private var selectedVendor: Vendor? {
+        vendorID.flatMap { try? viewContext.existingObject(with: $0) as? Vendor }
+    }
+
+    private var canApply: Bool {
+        if creatingNew {
+            return vendorID != nil && !designation.trimmingCharacters(in: .whitespaces).isEmpty
+        }
+        return product != nil
+    }
+
     var body: some View {
         NavigationStack {
             Form {
                 Section {
                     ScanImageView(data: scan.imageData)
-                        .frame(maxHeight: 220)
+                        .frame(maxHeight: 200)
                         .frame(maxWidth: .infinity)
                 }
 
-                Section(L("scan.matchedProduct", lang)) {
-                    if let product {
-                        LabeledContent(productTitle(product)) {
-                            Button(L("scan.changeProduct", lang)) { showingPicker = true }
-                        }
-                    } else {
-                        Button {
-                            showingPicker = true
-                        } label: {
-                            Label(L("scan.selectProduct", lang), systemImage: "shippingbox")
-                        }
-                    }
-                }
+                targetSection
+                vendorSection
 
                 Section {
                     LabeledContent(L("product.articleNumber", lang)) {
@@ -117,7 +129,7 @@ struct ProductScanReviewSheet: View {
                             .textSelection(.enabled)
                     }
                 } footer: {
-                    Text(L("scan.product.applyHint", lang))
+                    Text(creatingNew ? L("scan.create.hint", lang) : L("scan.product.applyHint", lang))
                 }
             }
             .formStyle(.grouped)
@@ -130,8 +142,8 @@ struct ProductScanReviewSheet: View {
                     Button(L("common.cancel", lang)) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(L("scan.apply", lang)) { apply() }
-                        .disabled(product == nil)
+                    Button(creatingNew ? L("scan.create", lang) : L("scan.apply", lang)) { apply() }
+                        .disabled(!canApply)
                 }
             }
             .sheet(isPresented: $showingPicker) {
@@ -151,10 +163,84 @@ struct ProductScanReviewSheet: View {
                 .environment(\.managedObjectContext, viewContext)
             }
             .onChange(of: pickedProduct) { _, newValue in
-                if let newValue { productID = newValue.objectID; pickedProduct = nil }
+                if let newValue {
+                    productID = newValue.objectID
+                    creatingNew = false
+                    if let v = newValue.vendor { vendorID = v.objectID }
+                    pickedProduct = nil
+                }
+            }
+            .onAppear {
+                // Prefer the matched product's own vendor for display.
+                if !reconciled {
+                    reconciled = true
+                    if let v = product?.vendor { vendorID = v.objectID }
+                }
             }
         }
-        .frame(minWidth: 460, minHeight: 560)
+        .frame(minWidth: 460, minHeight: 580)
+    }
+
+    // MARK: - Target (existing product vs. new)
+
+    @ViewBuilder
+    private var targetSection: some View {
+        if creatingNew {
+            Section(L("scan.newProduct", lang)) {
+                TextField(L("product.designation", lang), text: $designation)
+                if scan.matchedProductID != nil || product != nil {
+                    Button(L("scan.useExisting", lang)) {
+                        creatingNew = false
+                        productID = scan.matchedProductID
+                    }
+                }
+            }
+        } else {
+            Section(L("scan.matchedProduct", lang)) {
+                if let product {
+                    LabeledContent(productTitle(product)) {
+                        Button(L("scan.changeProduct", lang)) { showingPicker = true }
+                    }
+                } else {
+                    Button {
+                        showingPicker = true
+                    } label: {
+                        Label(L("scan.selectProduct", lang), systemImage: "shippingbox")
+                    }
+                }
+                Button {
+                    creatingNew = true
+                    productID = nil
+                } label: {
+                    Label(L("scan.createProduct", lang), systemImage: "plus")
+                }
+            }
+        }
+    }
+
+    // MARK: - Vendor
+
+    @ViewBuilder
+    private var vendorSection: some View {
+        // Editable when creating, or when filling the vendor on a product that
+        // has none; read-only info when the product already has a vendor.
+        if !creatingNew, let existing = product?.vendor {
+            Section(L("scan.vendor", lang)) {
+                LabeledContent(L("scan.vendor", lang), value: existing.displayLabel)
+            }
+        } else if creatingNew || product != nil {
+            Section(L("scan.vendor", lang)) {
+                Picker(L("scan.vendor", lang), selection: $vendorID) {
+                    Text(L("scan.noVendor", lang)).tag(NSManagedObjectID?.none)
+                    ForEach(vendors, id: \.objectID) { vendor in
+                        Text(vendor.displayLabel).tag(Optional(vendor.objectID))
+                    }
+                }
+                #if os(macOS)
+                .pickerStyle(.menu)
+                #endif
+            }
+        }
     }
 
     private func productTitle(_ product: Product) -> String {
@@ -163,12 +249,54 @@ struct ProductScanReviewSheet: View {
         return L("products.untitled", lang)
     }
 
+    // MARK: - Apply
+
     private func apply() {
+        if creatingNew {
+            createProduct()
+        } else {
+            fillExisting()
+        }
+    }
+
+    private func createProduct() {
+        let name = designation.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, let vendor = selectedVendor else { return }
+        let product = Product(context: viewContext)
+        product.id = UUID()
+        product.createdAt = Date()
+        product.designation = name
+        product.vendor = vendor
+        product.manufacturer = vendor.displayLabel
+        product.articleNumber = articleNumber.trimmingCharacters(in: .whitespacesAndNewlines)
+        product.ingredients = ingredients.trimmingCharacters(in: .whitespacesAndNewlines)
+        product.allergens = allergens.trimmingCharacters(in: .whitespacesAndNewlines)
+        product.originCountry = country.trimmingCharacters(in: .whitespacesAndNewlines)
+        let lotTrimmed = lot.trimmingCharacters(in: .whitespacesAndNewlines)
+        product.lotCode = lotTrimmed
+        if hasBestBefore { product.bestBefore = bestBefore }
+        product.updatedAt = Date()
+
+        ProductLotRecorder.record(lotCode: lotTrimmed.isEmpty ? nil : lotTrimmed,
+                                  bestBefore: hasBestBefore ? bestBefore : nil,
+                                  for: product,
+                                  in: viewContext)
+        try? viewContext.save()
+        dismiss()
+    }
+
+    private func fillExisting() {
         guard let product else { return }
         fillIfEmpty(\.articleNumber, articleNumber)
         fillIfEmpty(\.ingredients, ingredients)
         fillIfEmpty(\.allergens, allergens)
         fillIfEmpty(\.originCountry, country)
+
+        // Fill the vendor only when the product has none.
+        if product.vendor == nil, let vendor = selectedVendor {
+            product.vendor = vendor
+            product.manufacturer = vendor.displayLabel
+        }
 
         let lotTrimmed = lot.trimmingCharacters(in: .whitespacesAndNewlines)
         if !lotTrimmed.isEmpty { product.lotCode = lotTrimmed }
