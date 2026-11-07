@@ -149,12 +149,25 @@ struct ProductScanView: View {
     private func process(_ data: Data) {
         processing = true
         Task {
-            let text = await Task.detached { () -> String in
-                guard let cgImage = ImageTextRecognizer.cgImage(from: data) else { return "" }
-                return await ImageTextRecognizer.recognizeText(in: cgImage)
+            let lines = await Task.detached { () -> [String] in
+                guard let cgImage = ImageTextRecognizer.cgImage(from: data) else { return [] }
+                return await ImageTextRecognizer.recognizeLines(in: cgImage)
             }.value
-            let fields = LabelFieldParser.parse(text)
+            let text = lines.joined(separator: "\n")
+            var fields = LabelFieldParser.parse(text)
             let match = ProductScanMatcher.bestMatch(for: text, in: viewContext)
+
+            // Vendor-specific rules apply once we know the matched product's vendor.
+            if let product = match?.product, FlensburgerScanRule.applies(to: product.vendor) {
+                if let lot = FlensburgerScanRule.lot(fromLines: lines) {
+                    fields.lotCode = lot
+                }
+                if let article = FlensburgerScanRule.articleNumber(fromLines: lines,
+                                                                   designation: product.designation) {
+                    fields.articleNumber = article
+                }
+            }
+
             processing = false
             pendingScan = PendingProductScan(imageData: data,
                                              fullText: text,

@@ -15,6 +15,9 @@ struct LabelFields: Equatable {
     var originClassification: String?
     var ingredients: String? = nil
     var allergens: String? = nil
+    /// Only set by vendor-specific rules (e.g. Flensburger) — the generic parser
+    /// leaves it nil.
+    var articleNumber: String? = nil
 }
 
 /// Extracts batch/origin fields from a package label's recognized text. Looks

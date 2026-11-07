@@ -31,6 +31,7 @@ struct ProductScanReviewSheet: View {
     @State private var pickedProduct: Product?
     @State private var showingPicker = false
 
+    @State private var articleNumber: String
     @State private var lot: String
     @State private var hasBestBefore: Bool
     @State private var bestBefore: Date
@@ -42,6 +43,7 @@ struct ProductScanReviewSheet: View {
     init(scan: PendingProductScan) {
         self.scan = scan
         _productID = State(initialValue: scan.matchedProductID)
+        _articleNumber = State(initialValue: scan.fields.articleNumber ?? "")
         _lot = State(initialValue: scan.fields.lotCode ?? "")
         _hasBestBefore = State(initialValue: scan.fields.bestBefore != nil)
         _bestBefore = State(initialValue: scan.fields.bestBefore ?? Date())
@@ -78,6 +80,10 @@ struct ProductScanReviewSheet: View {
                 }
 
                 Section {
+                    LabeledContent(L("product.articleNumber", lang)) {
+                        TextField(L("product.articleNumber", lang), text: $articleNumber)
+                            .multilineTextAlignment(.trailing)
+                    }
                     LabeledContent(L("orders.labels.column.lot", lang)) {
                         TextField(L("orders.labels.column.lot", lang), text: $lot)
                             .multilineTextAlignment(.trailing)
@@ -159,6 +165,7 @@ struct ProductScanReviewSheet: View {
 
     private func apply() {
         guard let product else { return }
+        fillIfEmpty(\.articleNumber, articleNumber)
         fillIfEmpty(\.ingredients, ingredients)
         fillIfEmpty(\.allergens, allergens)
         fillIfEmpty(\.originCountry, country)
