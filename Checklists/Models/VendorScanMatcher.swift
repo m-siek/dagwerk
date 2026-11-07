@@ -21,15 +21,20 @@ enum VendorScanMatcher {
         let request = Vendor.fetchRequest()
         guard let vendors = try? context.fetch(request), !vendors.isEmpty else { return nil }
 
-        let lowered = text.lowercased()
         let compact = compacted(text)
+        // Text words to fuzzy-match vendor name words against — OCR routinely
+        // mangles printed names ("Flensburger" → "Flenburger"/"Flansburger").
+        let textWords = significantWords(text)
 
         var best: Match?
         for vendor in vendors {
             var score = 0
-            for word in significantWords("\(vendor.companyName ?? "") \(vendor.displayName ?? "")")
-            where lowered.contains(word) {
-                score += 10
+            for word in significantWords("\(vendor.companyName ?? "") \(vendor.displayName ?? "")") {
+                if textWords.contains(word) {
+                    score += 10
+                } else if textWords.contains(where: { within(editThreshold(word), word, $0) }) {
+                    score += 6
+                }
             }
             if let ext = vendor.externalNumber, ext.count >= 3, compact.contains(compacted(ext)) {
                 score += 20
@@ -41,15 +46,40 @@ enum VendorScanMatcher {
         return best
     }
 
-    private static func significantWords(_ s: String) -> [String] {
-        var seen = Set<String>()
-        return s.lowercased()
+    private static func significantWords(_ s: String) -> Set<String> {
+        Set(s.lowercased()
             .components(separatedBy: CharacterSet.alphanumerics.inverted)
-            .filter { $0.count >= 4 && seen.insert($0).inserted }
+            .filter { $0.count >= 5 })
     }
 
     private static func compacted(_ s: String) -> String {
         s.lowercased().unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) }
             .map(String.init).joined()
+    }
+
+    /// Allowed edit distance for a name word: more slack for longer words.
+    private static func editThreshold(_ word: String) -> Int {
+        word.count >= 9 ? 2 : 1
+    }
+
+    /// True when `a` and `b` are within `max` edits (Levenshtein), short-circuiting
+    /// on a length gap that already exceeds the budget.
+    private static func within(_ max: Int, _ a: String, _ b: String) -> Bool {
+        if abs(a.count - b.count) > max { return false }
+        let x = Array(a), y = Array(b)
+        var prev = Array(0...y.count)
+        var cur = [Int](repeating: 0, count: y.count + 1)
+        for i in 1...x.count {
+            cur[0] = i
+            var rowMin = cur[0]
+            for j in 1...y.count {
+                let cost = x[i - 1] == y[j - 1] ? 0 : 1
+                cur[j] = Swift.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost)
+                rowMin = Swift.min(rowMin, cur[j])
+            }
+            if rowMin > max { return false }
+            swap(&prev, &cur)
+        }
+        return prev[y.count] <= max
     }
 }

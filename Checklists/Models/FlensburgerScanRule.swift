@@ -26,11 +26,28 @@ enum FlensburgerScanRule {
                           options: [.caseInsensitive, .diacriticInsensitive]) != nil
     }
 
-    /// The number printed just left of the MHD on a Flensburger label, or nil.
-    /// Scans each OCR line (words left-to-right): anchors on the MHD keyword, or
-    /// the best-before date when there's no caption, then takes the nearest
-    /// number to its left.
+    /// The LOT for a Flensburger label. Prefers the GS1 Application Identifier
+    /// (10) batch printed under the barcode ("(10)4012168(15)…") — present and
+    /// reliable on every carton — then falls back to the number left of the MHD.
     static func lot(fromLines lines: [String]) -> String? {
+        if let gs1 = gs1Batch(fromLines: lines) { return gs1 }
+        return lotLeftOfMHD(fromLines: lines)
+    }
+
+    /// The (10) batch from the human-readable GS1 string, if present.
+    private static func gs1Batch(fromLines lines: [String]) -> String? {
+        guard let regex = try? NSRegularExpression(pattern: "\\(10\\)\\s*([0-9]{3,})") else { return nil }
+        for line in lines {
+            let range = NSRange(line.startIndex..., in: line)
+            if let m = regex.firstMatch(in: line, range: range),
+               let r = Range(m.range(at: 1), in: line) {
+                return String(line[r])
+            }
+        }
+        return nil
+    }
+
+    private static func lotLeftOfMHD(fromLines lines: [String]) -> String? {
         for line in lines {
             let tokens = line.split(whereSeparator: { $0 == " " || $0 == "\t" }).map(String.init)
             guard let marker = mhdMarkerIndex(in: tokens), marker > 0 else { continue }

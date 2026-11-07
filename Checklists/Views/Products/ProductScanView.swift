@@ -161,19 +161,21 @@ struct ProductScanView: View {
             // Vendor-specific rules apply once we know the vendor — from the
             // matched product, otherwise from the name-detected vendor.
             let vendor = match?.product.vendor ?? vendorMatch?.vendor
+            let nameGuess = LabelFieldParser.productNameGuess(lines, vendorName: vendor?.displayLabel)
+
             if FlensburgerScanRule.applies(to: vendor) {
                 if let lot = FlensburgerScanRule.lot(fromLines: lines) {
                     fields.lotCode = lot
                 }
-                if let article = FlensburgerScanRule.articleNumber(fromLines: lines,
-                                                                   designation: match?.product.designation) {
+                // Anchor on the matched product's name, else the guessed name.
+                if let article = FlensburgerScanRule.articleNumber(
+                    fromLines: lines,
+                    designation: match?.product.designation ?? nameGuess) {
                     fields.articleNumber = article
                 }
             }
 
-            let suggestedName = match == nil
-                ? LabelFieldParser.productNameGuess(lines, vendorName: vendor?.displayLabel)
-                : nil
+            let suggestedName = match == nil ? nameGuess : nil
 
             processing = false
             pendingScan = PendingProductScan(imageData: data,

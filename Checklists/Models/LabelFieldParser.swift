@@ -136,6 +136,7 @@ enum LabelFieldParser {
             if !vendorWords.isEmpty, !Set(significantWords(line)).isDisjoint(with: vendorWords) {
                 continue
             }
+            if isCompanyLine(line) { continue }
             return line
         }
         return nil
@@ -145,6 +146,14 @@ enum LabelFieldParser {
         s.lowercased()
             .components(separatedBy: CharacterSet.alphanumerics.inverted)
             .filter { $0.count >= 4 }
+    }
+
+    /// Lines that are a company / address footer rather than a product name, so
+    /// the name guess skips them even when the vendor wasn't matched.
+    private static func isCompanyLine(_ line: String) -> Bool {
+        let l = line.lowercased()
+        return ["gmbh", "fabrik", "co. kg", "co.kg", "+ co", "vertrieb", "produziert", "hergestellt"]
+            .contains { l.contains($0) }
     }
 
     /// Trims, collapses runs of whitespace, and drops a trailing period.
