@@ -28,6 +28,11 @@ enum FlensburgerDrageeOrderImporter: VendorOrderImporter {
     static let displayName = "Flensburger Dragee-Fabrik"
     static let documentKind: OrderDocumentKind = .invoice
 
+    static func matches(text: String) -> Bool {
+        text.range(of: "rechnung", options: .caseInsensitive) != nil
+            && text.range(of: "lieferschein", options: .caseInsensitive) == nil
+    }
+
     static func extract(text: String,
                         vendor: Vendor,
                         in context: NSManagedObjectContext) -> PDFOrderExtractor.ExtractedOrder {

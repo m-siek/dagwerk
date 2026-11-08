@@ -45,9 +45,20 @@ protocol VendorOrderImporter {
     /// bill / invoice), shown after the vendor label in the picker.
     static var documentKind: OrderDocumentKind { get }
 
+    /// Cheap signature test: does this text look like the document this importer
+    /// parses? Lets the extractor auto-pick the right document-kind parser among
+    /// a vendor's importers (e.g. invoice vs. delivery note) regardless of which
+    /// one the vendor's profile is set to, so the user needn't switch profiles
+    /// per file. Default: false — single-format vendors keep using their profile.
+    static func matches(text: String) -> Bool
+
     static func extract(text: String,
                         vendor: Vendor,
                         in context: NSManagedObjectContext) -> PDFOrderExtractor.ExtractedOrder
+}
+
+extension VendorOrderImporter {
+    static func matches(text: String) -> Bool { false }
 }
 
 @MainActor
@@ -61,6 +72,7 @@ enum VendorOrderImporterRegistry {
         KornkraftOrderImporter.self,
         GutRosenkrantzOrderImporter.self,
         FlensburgerDrageeOrderImporter.self,
+        FlensburgerDrageeDeliveryNoteImporter.self,
         SevenTeaInvoiceOrderImporter.self,
         HeyhoInvoiceOrderImporter.self,
         SomaTofuOrderImporter.self

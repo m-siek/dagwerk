@@ -897,6 +897,70 @@ struct ChecklistsTests {
         #expect(second.matchedProductID == nil)  // unmatched → quick-create candidate
     }
 
+    // Flensburger Dragee "Lieferschein" (delivery note), as Vision OCR
+    // linearizes it. The batch table (after the "Chargennr." header) carries
+    // article / name / LOT / MHD / Menge per row; the top item table before it
+    // must be ignored. Row 9589's best-before is OCR-garbled ("30.11.2łśł") —
+    // the row must still import, just without a best-before.
+    @Test func flensburgerDeliveryNoteParsesBatchTable() throws {
+        let context = makeContext()
+        let vendor = makeVendor(in: context, profile: "FlensburgerDragee")
+        let known = Product(context: context)   // 591 is in the catalog…
+        known.id = UUID()
+        known.articleNumber = "591"
+        known.designation = "Vegan Blonde Choc. Kritz"
+        known.vendor = vendor                   // …9589 is not.
+
+        let text = """
+        FLENSBURGER DRAGEE-FABRIK
+        vollgut. UG  Datum:  06.11.26
+        Cordelia Otto  Lieferschein-Nr.:  LS202604025
+        Holtenauer Str. 31  Auftrags-Nr.:  AG202603797
+        24105 Kiel  Kunden-Nr.:  20034
+        Auftragsdatum:  22.10.26
+        LIEFERSCHEIN
+        Menge  Art.Nr.  Artikelbezeichnung  Anzahl Einheit  EAN
+        591  VEGAN BLONDE CHOC. KRITZ  1  KRT
+        9531  SALZ KARAMELL CRISP 3 KG  1  KRT  4000382009291
+        Nr.  Beschreibung  Chargennr.  Ablaufdatum  Menge
+        591  VEGAN BLONDE CHOC. KRITZ  4012601  31.12.27  1,00
+        9531  SALZ KARAMELL CRISP 3 KG  4012593  31.12.27  3,00
+        9589  PUNSCH KRITZ 2,5 KG  4012168  30.11.2łśł  1,00
+        Lieferung aufgrund unserer vereinbarten Allgemeinen Vertragsbedingungen
+        """
+        let extracted = FlensburgerDrageeDeliveryNoteImporter.extract(
+            text: text, vendor: vendor, in: context)
+
+        #expect(extracted.orderNumber == "AG202603797")
+        #expect(extracted.customerNumber == "20034")
+        #expect(extracted.orderDate != nil)
+
+        // Only the three batch-table rows; the two top-table rows are ignored.
+        #expect(extracted.lines.count == 3)
+
+        let first = try #require(extracted.lines.first { $0.articleNumber == "591" })
+        #expect(first.designation == "VEGAN BLONDE CHOC. KRITZ")
+        #expect(first.lotCode == "4012601")
+        #expect(first.amount == 1)
+        #expect(first.bestBefore != nil)
+        #expect(first.matchedProductID != nil)      // matched to the catalog
+
+        let salt = try #require(extracted.lines.first { $0.articleNumber == "9531" })
+        #expect(salt.amount == 3)
+        #expect(salt.lotCode == "4012593")
+
+        // Garbled date → row kept, best-before left for the user to fill in.
+        let punsch = try #require(extracted.lines.first { $0.articleNumber == "9589" })
+        #expect(punsch.lotCode == "4012168")
+        #expect(punsch.amount == 1)
+        #expect(punsch.bestBefore == nil)
+        #expect(punsch.matchedProductID == nil)     // unmatched → quick-create
+
+        // Signature routing: the delivery note matches, the invoice doesn't.
+        #expect(FlensburgerDrageeDeliveryNoteImporter.matches(text: text))
+        #expect(!FlensburgerDrageeOrderImporter.matches(text: text))
+    }
+
     // Rieckens "Lieferschein" PDF (flattened). Rows anchored by
     // <Pos> <5-digit article>; the trailing integer is the Menge. Two rows
     // wrap (description spills, Menge lands on its own line); the footer is
