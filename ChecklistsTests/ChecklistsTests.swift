@@ -961,6 +961,41 @@ struct ChecklistsTests {
         #expect(!FlensburgerDrageeOrderImporter.matches(text: text))
     }
 
+    // Vision OCR doesn't keep a batch-table row on one line: a row's LOT/date
+    // can land on the line above or below its article number. This fragment is
+    // verbatim from the real OCR of the delivery note — row 9519's LOT (4012598)
+    // and date arrive on their own line *before* "9519", and must be reattached.
+    @Test func flensburgerDeliveryNoteReassemblesFragmentedOCR() throws {
+        let context = makeContext()
+        let vendor = makeVendor(in: context, profile: "FlensburgerDragee")
+
+        let text = """
+        LIEFERSCHEIN
+        Nr. Beschreibung Chargennr. Ablaufdatum Menge
+        591 VEGAN BLONDE CHOC. KRITZ 4012601 31.12.27 1,00
+        1,00
+        1204 ERDBEEREN-MIX VM/WE 2,5 KG 4010585 31.10.27 1,00
+        4012598 31.12.27 1,00
+        9519 SALMIAK MARZIPAN KU. 2,5 KG 1,00
+        9573 SALMIAK KRITZ 2,5 KG 4012169 30.11.27 1,00
+        Lieferung aufgrund unserer vereinbarten Allgemeinen Vertragsbedingungen
+        """
+        let extracted = FlensburgerDrageeDeliveryNoteImporter.extract(
+            text: text, vendor: vendor, in: context)
+
+        #expect(extracted.lines.count == 4)
+
+        // The orphaned LOT line is reattached to 9519 (which has no LOT of its own).
+        let fragmented = try #require(extracted.lines.first { $0.articleNumber == "9519" })
+        #expect(fragmented.lotCode == "4012598")
+        #expect(fragmented.bestBefore != nil)
+        #expect(fragmented.designation == "SALMIAK MARZIPAN KU. 2,5 KG")
+
+        // The stray "1,00" subtotal lines don't become their own rows.
+        #expect(extracted.lines.map(\.articleNumber).sorted() == ["1204", "591", "9519", "9573"])
+        #expect(extracted.lines.first { $0.articleNumber == "1204" }?.lotCode == "4010585")
+    }
+
     // Rieckens "Lieferschein" PDF (flattened). Rows anchored by
     // <Pos> <5-digit article>; the trailing integer is the Menge. Two rows
     // wrap (description spills, Menge lands on its own line); the footer is

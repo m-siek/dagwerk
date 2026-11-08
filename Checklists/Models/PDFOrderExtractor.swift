@@ -125,6 +125,20 @@ enum PDFOrderExtractor {
                         vendor: Vendor,
                         in context: NSManagedObjectContext) async -> ExtractedOrder? {
         guard let (document, layer) = readText(from: url) else { return nil }
+
+        // Some vendor documents are image-based (or carry a scrambled bolt-on
+        // text layer); their importer asks to OCR the rendered pages instead of
+        // trusting the embedded text. The matching importer is chosen on the
+        // text layer — empty or signature-less layers fall back to the vendor's
+        // assigned profile, which still routes an image-only note here.
+        if let document,
+           let chosen = VendorOrderImporterRegistry.importer(for: vendor, matching: layer),
+           chosen.prefersRenderedText,
+           let ocr = await PDFOCRFallback.recognize(document: document) {
+            let viaOCR = order(fromText: ocr, vendor: vendor, in: context)
+            if !viaOCR.lines.isEmpty { return viaOCR }
+        }
+
         if !layer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             let parsed = order(fromText: layer, vendor: vendor, in: context)
             if !parsed.lines.isEmpty { return parsed }

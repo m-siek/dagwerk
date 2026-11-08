@@ -52,6 +52,13 @@ protocol VendorOrderImporter {
     /// per file. Default: false — single-format vendors keep using their profile.
     static func matches(text: String) -> Bool
 
+    /// True when this document is image-based (or its embedded text layer is
+    /// unreliable), so the extractor should OCR the rendered pages rather than
+    /// trust `PDFDocument.string`. Default: false. The Flensburger delivery note
+    /// sets it — the note is a scanned graphic, and a bolt-on OCR layer added by
+    /// a third-party tool only scrambles the table into columns.
+    static var prefersRenderedText: Bool { get }
+
     static func extract(text: String,
                         vendor: Vendor,
                         in context: NSManagedObjectContext) -> PDFOrderExtractor.ExtractedOrder
@@ -59,6 +66,7 @@ protocol VendorOrderImporter {
 
 extension VendorOrderImporter {
     static func matches(text: String) -> Bool { false }
+    static var prefersRenderedText: Bool { false }
 }
 
 @MainActor
