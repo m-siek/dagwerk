@@ -18,6 +18,7 @@ struct OrderListView: View {
     private var orders: FetchedResults<Order>
 
     @State private var startMode: StartOrderMode?
+    @State private var showingImport = false
 
     var body: some View {
         Group {
@@ -59,7 +60,7 @@ struct OrderListView: View {
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Button {
-                        startMode = .importFile
+                        showingImport = true
                     } label: {
                         Label(L("orders.import", lang), systemImage: "doc.badge.arrow.up.fill")
                     }
@@ -69,6 +70,12 @@ struct OrderListView: View {
         }
         .sheet(item: $startMode) { mode in
             StartOrderFlow(mode: mode)
+                .environmentObject(lang)
+                .environmentObject(router)
+                .environment(\.managedObjectContext, viewContext)
+        }
+        .sheet(isPresented: $showingImport) {
+            ImportOrderAutoDetectSheet()
                 .environmentObject(lang)
                 .environmentObject(router)
                 .environment(\.managedObjectContext, viewContext)

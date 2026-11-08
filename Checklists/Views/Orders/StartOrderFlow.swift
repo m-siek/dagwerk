@@ -6,22 +6,17 @@
 import SwiftUI
 import CoreData
 
-/// Which order action the vendor-first flow leads into.
+/// Which order action the vendor-first flow leads into. (Import is vendor-
+/// agnostic now — see `ImportOrderAutoDetectSheet` — so only create is here.)
 enum StartOrderMode: Identifiable {
     case create
-    case importFile
-    var id: Int {
-        switch self {
-        case .create: return 0
-        case .importFile: return 1
-        }
-    }
+    var id: Int { 0 }
 }
 
 /// Two-step wrapper launched from the Orders view: first pick a vendor, then
-/// drop into the existing (vendor-scoped) create / import sheet. Both target
-/// sheets bring their own `NavigationStack` and dismiss, so this shows either
-/// the vendor picker or the target — never both — avoiding nested navigation.
+/// drop into the vendor-scoped create sheet. The target sheet brings its own
+/// `NavigationStack` and dismiss, so this shows either the vendor picker or the
+/// target — never both — avoiding nested navigation.
 struct StartOrderFlow: View {
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var lang: LanguageManager
@@ -36,12 +31,6 @@ struct StartOrderFlow: View {
             case .create:
                 CreateOrderSheet(vendor: vendor) { _ in dismiss() }
                     .environmentObject(lang)
-            case .importFile:
-                ImportOrderFromPDFSheet(vendor: vendor) { _ in
-                    dismiss()
-                    router.selection = .section(.orders)
-                }
-                .environmentObject(lang)
             }
         } else {
             SelectVendorView { vendor = $0 }

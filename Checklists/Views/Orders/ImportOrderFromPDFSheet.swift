@@ -18,8 +18,16 @@ struct ImportOrderFromPDFSheet: View {
     @EnvironmentObject private var lang: LanguageManager
 
     let vendor: Vendor
+    /// When set (by the auto-detect flow, which has already picked the file and
+    /// confirmed the vendor), the sheet skips the pick phase and extracts this
+    /// file on appear.
+    var preloadedURL: URL? = nil
     var onCreated: (Order) -> Void
 
+    @State private var didAutoload = false
+    /// Distinguishes "couldn't read any text" from "read text but found no order
+    /// lines" so the empty state can say which.
+    @State private var extractionFailed = false
     @State private var pickerPresented: Bool = false
     @State private var pickedFileName: String?
     @State private var lines: [PDFOrderExtractor.CandidateLine] = []
@@ -94,6 +102,13 @@ struct ImportOrderFromPDFSheet: View {
                 }
         }
         .frame(minWidth: 560, minHeight: 520)
+        .task {
+            // Auto-detect hand-off: the file is already chosen, so extract it now.
+            if let preloadedURL, !didAutoload {
+                didAutoload = true
+                processURL(preloadedURL)
+            }
+        }
     }
 
     // MARK: - Phase content
@@ -104,8 +119,15 @@ struct ImportOrderFromPDFSheet: View {
             pickPhase
         } else if lines.isEmpty {
             ContentUnavailableView {
-                Label(L("orders.import.pdf.unreadable", lang),
-                      systemImage: "doc.questionmark")
+                Label(L(extractionFailed ? "orders.import.pdf.unreadable"
+                                         : "orders.import.pdf.noLines", lang),
+                      systemImage: extractionFailed ? "doc.questionmark" : "text.magnifyingglass")
+            } description: {
+                // The unreadable string is already a full sentence; the no-lines
+                // title is short, so it gets an explanatory line.
+                if !extractionFailed {
+                    Text(L("orders.import.pdf.noLines.detail", lang))
+                }
             } actions: {
                 Button(L("orders.import.pdf.replaceFile", lang)) {
                     didExtract = false
@@ -365,6 +387,7 @@ struct ImportOrderFromPDFSheet: View {
                 in: viewContext
             )
             await MainActor.run {
+                self.extractionFailed = (extracted == nil)
                 self.lines = extracted?.lines ?? []
                 self.orderNumber = extracted?.orderNumber ?? ""
                 self.orderDate = extracted?.orderDate
@@ -435,7 +458,7 @@ struct ImportOrderFromPDFSheet: View {
         }
         guard added else {
             viewContext.delete(order)
-            importError = L("orders.import.pdf.unreadable", lang)
+            importError = L("orders.import.pdf.nothingSelected", lang)
             return
         }
         do {

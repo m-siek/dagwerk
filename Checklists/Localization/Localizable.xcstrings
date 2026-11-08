@@ -3937,6 +3937,23 @@
         }
       }
     },
+    "orders.import.autoDetect.dropHint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lege eine Auftragsbestätigung, einen Lieferschein oder eine Rechnung ab – der Lieferant wird automatisch erkannt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drop an order confirmation, delivery note, or invoice — the vendor is detected automatically."
+          }
+        }
+      }
+    },
     "orders.import.createdDate" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4001,6 +4018,74 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Processing CSV…"
+          }
+        }
+      }
+    },
+    "orders.import.detect.detectedVendor" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erkannter Lieferant"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detected vendor"
+          }
+        }
+      }
+    },
+    "orders.import.detect.detecting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lieferant wird erkannt …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detecting vendor…"
+          }
+        }
+      }
+    },
+    "orders.import.detect.kind" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "orders.import.detect.none" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Lieferant erkannt – bitte unten auswählen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No vendor detected — please pick one below."
           }
         }
       }
@@ -4124,6 +4209,40 @@
         }
       }
     },
+    "orders.import.pdf.noLines" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Bestellpositionen erkannt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No order lines found"
+          }
+        }
+      }
+    },
+    "orders.import.pdf.noLines.detail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Dokument wurde Text gefunden, aber keine Positionen. Prüfe, ob es das richtige Dokument und der richtige Lieferant ist, oder erfasse die Bestellung manuell."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text was found in the document, but no line items. Check it's the right document and vendor, or enter the order manually."
+          }
+        }
+      }
+    },
     "orders.import.pdf.noMatch" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4137,6 +4256,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No match"
+          }
+        }
+      }
+    },
+    "orders.import.pdf.nothingSelected" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es wurden keine Positionen zum Import ausgewählt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No line items were selected to import."
           }
         }
       }

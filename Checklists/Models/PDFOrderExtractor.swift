@@ -124,10 +124,37 @@ enum PDFOrderExtractor {
     static func extract(_ url: URL,
                         vendor: Vendor,
                         in context: NSManagedObjectContext) async -> ExtractedOrder? {
+        guard let (document, layer) = readText(from: url) else { return nil }
+        if !layer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            let parsed = order(fromText: layer, vendor: vendor, in: context)
+            if !parsed.lines.isEmpty { return parsed }
+            // Text layer present but nothing parseable — e.g. a mostly-image
+            // PDF whose only real text is a footer run, or a bolt-on OCR layer
+            // that linearizes the item table into scrambled columns. Vision OCR
+            // of the rendered pages reads cleaner, so retry on it.
+            if let document, let ocr = await PDFOCRFallback.recognize(document: document) {
+                let viaOCR = order(fromText: ocr, vendor: vendor, in: context)
+                if !viaOCR.lines.isEmpty { return viaOCR }
+            }
+            // Return the (empty) text-layer parse so the caller reports it.
+            return parsed
+        }
+        // No text layer at all — scanned / image-only PDF.
+        guard let document, let ocr = await PDFOCRFallback.recognize(document: document) else {
+            return nil
+        }
+        return order(fromText: ocr, vendor: vendor, in: context)
+    }
+
+    /// Reads a vendor file's text without parsing it: the embedded PDF text
+    /// layer (plus the `PDFDocument` for optional OCR), or a rich-text / xlsx
+    /// file's flattened text. Returns nil when the file can't be opened at all.
+    /// Lets the auto-detect flow identify the vendor before committing to a parse.
+    static func readText(from url: URL) -> (document: PDFDocument?, text: String)? {
         switch url.pathExtension.lowercased() {
         case "rtf", "rtfd":
             guard let text = readRichText(url) else { return nil }
-            return route(text: text, vendor: vendor, in: context)
+            return (nil, text)
         case "xlsx":
             guard let rows = XLSXReader.firstSheetRows(at: url) else { return nil }
             // Flatten the first sheet to tab-separated rows (cell newlines/tabs
@@ -137,29 +164,10 @@ enum PDFOrderExtractor {
                             .replacingOccurrences(of: "\t", with: " ") }
                     .joined(separator: "\t")
             }.joined(separator: "\n")
-            return route(text: text, vendor: vendor, in: context)
+            return (nil, text)
         default:
             guard let document = PDFDocument(url: url) else { return nil }
-            let layer = document.string ?? ""
-            if !layer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                let parsed = route(text: layer, vendor: vendor, in: context)
-                if !parsed.lines.isEmpty { return parsed }
-                // Text layer present but nothing parseable — e.g. a mostly-image
-                // PDF whose only real text is a footer run, or a bolt-on OCR
-                // layer that linearizes the item table into scrambled columns.
-                // Vision OCR of the rendered pages reads cleaner, so retry on it.
-                if let ocr = await PDFOCRFallback.recognize(document: document) {
-                    let viaOCR = route(text: ocr, vendor: vendor, in: context)
-                    if !viaOCR.lines.isEmpty { return viaOCR }
-                }
-                // Return the (empty) text-layer parse so the caller reports it.
-                return parsed
-            }
-            // No text layer at all — scanned / image-only PDF.
-            guard let ocr = await PDFOCRFallback.recognize(document: document) else {
-                return nil
-            }
-            return route(text: ocr, vendor: vendor, in: context)
+            return (document, document.string ?? "")
         }
     }
 
@@ -168,13 +176,10 @@ enum PDFOrderExtractor {
     /// `displayName`) the one whose `matches(text:)` signature fits is chosen, so
     /// a vendor that sends both invoices and delivery notes parses either without
     /// the user switching the profile.
-    private static func route(text: String,
-                              vendor: Vendor,
-                              in context: NSManagedObjectContext) -> ExtractedOrder {
-        if let assigned = VendorOrderImporterRegistry.importer(for: vendor) {
-            let family = VendorOrderImporterRegistry.all
-                .filter { $0.displayName == assigned.displayName }
-            let chosen = family.first { $0.matches(text: text) } ?? assigned
+    static func order(fromText text: String,
+                      vendor: Vendor,
+                      in context: NSManagedObjectContext) -> ExtractedOrder {
+        if let chosen = VendorOrderImporterRegistry.importer(for: vendor, matching: text) {
             return chosen.extract(text: text, vendor: vendor, in: context)
         }
         return ExtractedOrder(lines: extractFromText(text, vendor: vendor))

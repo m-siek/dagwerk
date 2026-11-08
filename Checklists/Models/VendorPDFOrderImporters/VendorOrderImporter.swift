@@ -87,4 +87,17 @@ enum VendorOrderImporterRegistry {
     static func importer(for vendor: Vendor) -> (any VendorOrderImporter.Type)? {
         importer(forProfile: vendor.orderImportProfile)
     }
+
+    /// The importer for `vendor` best suited to `text`: among the vendor's own
+    /// importers (those sharing the assigned one's `displayName`), the first
+    /// whose `matches(text:)` signature fits, else the assigned one. Lets a
+    /// vendor that sends both invoices and delivery notes parse either, and lets
+    /// the auto-detect flow name the detected document kind. Nil when the vendor
+    /// has no order profile.
+    static func importer(for vendor: Vendor,
+                         matching text: String) -> (any VendorOrderImporter.Type)? {
+        guard let assigned = importer(for: vendor) else { return nil }
+        let family = all.filter { $0.displayName == assigned.displayName }
+        return family.first { $0.matches(text: text) } ?? assigned
+    }
 }
