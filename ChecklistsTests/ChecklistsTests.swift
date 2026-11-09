@@ -1052,6 +1052,28 @@ struct ChecklistsTests {
         #expect(FlensburgerScanRule.strippedDesignation("VEGAN BLONDE CHOC. KRITZ") == "VEGAN BLONDE CHOC. KRITZ")
     }
 
+    // "Deleting" a product archives it (isArchived). Order-import catalog
+    // matching must exclude archived products, or a re-imported order keeps
+    // matching a product the user removed.
+    @Test func orderCatalogMatchExcludesArchivedProducts() throws {
+        let context = makeContext()
+        let vendor = makeVendor(in: context, profile: "FlensburgerDragee")
+        let product = Product(context: context)
+        product.id = UUID()
+        product.articleNumber = "9589"
+        product.designation = "Punsch Kritz"
+        product.vendor = vendor
+
+        // Active → matched.
+        let active = PDFOrderExtractor.catalogIndex(for: vendor)
+        #expect(PDFOrderExtractor.match(articleNumber: "9589", in: active).id != nil)
+
+        // Archived ("deleted") → no longer matched.
+        product.isArchived = true
+        let archived = PDFOrderExtractor.catalogIndex(for: vendor)
+        #expect(PDFOrderExtractor.match(articleNumber: "9589", in: archived).id == nil)
+    }
+
     // OCR can split a best-before keyword from its date onto the next line; the
     // label parser looks ahead one line so the date still binds.
     @Test func labelBestBeforeBindsAcrossSplitLines() throws {

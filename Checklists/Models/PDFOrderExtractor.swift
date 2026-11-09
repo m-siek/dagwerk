@@ -232,7 +232,7 @@ enum PDFOrderExtractor {
     static func catalogIndex(for vendor: Vendor) -> CatalogIndex {
         var index = CatalogIndex()
         guard let products = vendor.products as? Set<Product> else { return index }
-        for product in products {
+        for product in products where !product.isArchived {
             let article = (product.articleNumber ?? "")
                 .trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
             if !article.isEmpty, index.byArticle[article] == nil {
@@ -269,7 +269,7 @@ enum PDFOrderExtractor {
     /// as a suggestion to confirm.
     static func matchByDesignation(_ text: String,
                                    in vendor: Vendor) -> (id: NSManagedObjectID?, confidence: Confidence) {
-        let products = (vendor.products as? Set<Product>).map(Array.init) ?? []
+        let products = (vendor.products as? Set<Product>)?.filter { !$0.isArchived } ?? []
         return bestMatch(for: text, in: products)
     }
 
@@ -285,7 +285,8 @@ enum PDFOrderExtractor {
 
         let products: [Product] = (vendor.products as? Set<Product>).map { set in
             Array(set.filter {
-                !($0.designation ?? "").isEmpty || !($0.articleNumber ?? "").isEmpty
+                !$0.isArchived
+                    && (!($0.designation ?? "").isEmpty || !($0.articleNumber ?? "").isEmpty)
             })
         } ?? []
 
