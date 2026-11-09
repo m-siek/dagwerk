@@ -42,8 +42,10 @@ struct VendorEditorView: View {
     @State private var showingDeleteConfirm = false
     @State private var showingImportProductsPDF = false
     @State private var showingImportProductsCSV = false
+    @State private var showingImportIngredients = false
     @State private var importProfile: String = ""
     @State private var orderImportProfile: String = ""
+    @State private var ingredientImportProfile: String = ""
     @FocusState private var focusedEmailID: UUID?
 
     init(mode: Mode) {
@@ -62,6 +64,7 @@ struct VendorEditorView: View {
             certificatesSection
             if vendorID != nil {
                 productsImportSection
+                ingredientsImportSection
                 deleteSection
             }
         }
@@ -155,6 +158,12 @@ struct VendorEditorView: View {
                     Text(profile.displayName).tag(profile.id)
                 }
             }
+            Picker(L("vendors.ingredientImportProfile", lang), selection: $ingredientImportProfile) {
+                Text(L("vendors.importProfile.none", lang)).tag("")
+                ForEach(availableIngredientImportProfiles, id: \.id) { profile in
+                    Text(profile.displayName).tag(profile.id)
+                }
+            }
             Toggle(L("vendors.vendorSince.set", lang), isOn: $hasVendorSince)
             if hasVendorSince {
                 DatePicker(L("vendors.vendorSince", lang),
@@ -219,6 +228,30 @@ struct VendorEditorView: View {
             if let id = vendorID,
                let live = try? viewContext.existingObject(with: id) as? Vendor {
                 ImportProductsFromCSVSheet(vendor: live, profile: importProfile)
+                    .environmentObject(lang)
+            }
+        }
+    }
+
+    private var ingredientsImportSection: some View {
+        Section {
+            Button {
+                showingImportIngredients = true
+            } label: {
+                Label(L("vendors.ingredients.import", lang),
+                      systemImage: "leaf.fill")
+            }
+            .disabled(VendorIngredientImporterRegistry.importer(forProfile: ingredientImportProfile) == nil)
+            .help(L("vendors.ingredients.import", lang))
+        } footer: {
+            if VendorIngredientImporterRegistry.importer(forProfile: ingredientImportProfile) == nil {
+                Text(L("vendors.ingredients.import.requiresProfile", lang))
+            }
+        }
+        .sheet(isPresented: $showingImportIngredients) {
+            if let id = vendorID,
+               let live = try? viewContext.existingObject(with: id) as? Vendor {
+                ImportIngredientsSheet(vendor: live)
                     .environmentObject(lang)
             }
         }
@@ -390,6 +423,14 @@ struct VendorEditorView: View {
             .sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
     }
 
+    /// Ingredient-spec import profiles (`ingredientImportProfile`), a field
+    /// distinct from both the product and order import profiles.
+    private var availableIngredientImportProfiles: [ImportProfileOption] {
+        VendorIngredientImporterRegistry.all
+            .map { ImportProfileOption(id: $0.profileID, displayName: $0.displayName) }
+            .sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
+    }
+
     private func hydrate() {
         guard let id = vendorID,
               let vendor = try? viewContext.existingObject(with: id) as? Vendor else { return }
@@ -405,6 +446,7 @@ struct VendorEditorView: View {
         bioCertificateRequired = vendor.bioCertificateRequired
         importProfile = vendor.importProfile ?? ""
         orderImportProfile = vendor.orderImportProfile ?? ""
+        ingredientImportProfile = vendor.ingredientImportProfile ?? ""
         isActive   = vendor.isActive
         if let since = vendor.vendorSince {
             vendorSince = since
@@ -472,6 +514,7 @@ struct VendorEditorView: View {
         vendor.bioCertificateRequired = bioCertificateRequired
         vendor.importProfile = importProfile.trimmingCharacters(in: .whitespacesAndNewlines)
         vendor.orderImportProfile = orderImportProfile.trimmingCharacters(in: .whitespacesAndNewlines)
+        vendor.ingredientImportProfile = ingredientImportProfile.trimmingCharacters(in: .whitespacesAndNewlines)
         vendor.vendorSince = hasVendorSince ? vendorSince : nil
         vendor.isActive    = isActive
 

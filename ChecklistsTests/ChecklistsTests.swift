@@ -1210,6 +1210,159 @@ struct ChecklistsTests {
         #expect(palette.designation == "Europalette")
     }
 
+    // MARK: - Flensburger ingredient-spec importer
+
+    // A Flensburger product "Spezifikation" sheet: ingredients (Zutaten) rejoined
+    // across a hyphenated wrap, a concise allergen summary built from the EU-1169
+    // table (contains = Soja; traces = the "o" rows + the free sentence), and the
+    // origin country from the next line after "Ursprungsland:".
+    @Test func flensburgerIngredientSpecParses591() throws {
+        let text = """
+        FDF-Art.-Nr. Grundartikel: 591 FDF Art.-Nr. Fertigware:
+        D Art. Nr. 591 Vegane Blonde Kritz (weiß)
+        Zutaten: Pflanzenbasierte Schokolade: (Zucker, Kakaobutter, Reissiruppulver,
+        Kichererbsenproteinkonzentrat, Emulgator: Lecithine (SOJA), natürliches Vanillearoma),
+        Zucker, Glukosesirup, modifizierte Stärke (Tapioka, Kartoffel), Ammoniak-
+        Zuckerkulör (E150c), natürliche Aromen (Lakritz, Anisöl).
+        Kakao: 36 % mindestens in der Schokoladenkuvertüre
+        Kann Spuren von Erdnüssen, Schalenfrüchten und Milch enthalten.
+        Ursprungsland:
+        Deutschland
+        Lebensmittelallergene gemäß VO (EU) 1169/2011
+        Nr.: Bezeichnung X X Zutat / Inhaltsstoff
+        1 Glutenhaltige Getreide + -
+        erzeugnisse x nein ja
+        5 Erdnüsse + -erzeugnisse nein o ja Spuren
+        6 Soja + -erzeugnisse nein x ja Sojalecithine
+        7 Milch + -erzeugnisse, einschl.
+        Lactose nein o ja Spuren
+        8 Schalenfrüchte + -erzeugnisse x nein o ja Spuren
+        „o“: nicht deklarationspflichtig
+        """
+        let spec = try #require(FlensburgerDrageeIngredientImporter.parse(
+            text: text, fileName: "591 Vegane Blonde Kritz_WEISS.pdf"))
+
+        #expect(spec.articleCandidates.contains("591"))
+        #expect(spec.ingredients.hasPrefix("Pflanzenbasierte Schokolade:"))
+        // Hyphenated wrap rejoined into one word.
+        #expect(spec.ingredients.contains("Ammoniak-Zuckerkulör"))
+        // "Kakao: …" is a stop line, not an ingredient.
+        #expect(!spec.ingredients.contains("Kakao: 36"))
+        #expect(spec.allergens == "Enthält: Soja. Kann Spuren enthalten: Erdnüsse, Milch, Schalenfrüchte.")
+        #expect(spec.originCountry == "Deutschland")
+    }
+
+    // Milk product: the Milch row's substance wraps onto an extra line
+    // ("Süßmolkenpulver, Milchzucker"); that text must not bleed into the next
+    // row (Schalenfrüchte) and mis-mark it as Milch. Contains = Soja, Milch,
+    // Schalenfrüchte; the sentence's "anderen Schalenfrüchten" trace is dropped
+    // because Schalenfrüchte is already contained.
+    @Test func flensburgerIngredientSpecMilkRowDoesNotBleed() throws {
+        let text = """
+        FDF-Art.-Nr. Grundartikel: 220 FDF Art.-Nr. Fertigware:
+        Zutaten: Zucker, geröstete HASELNÜSSE (25 %), Kakaobutter, VOLLMILCHPULVER, Emulgator: Lecithine (SOJA).
+        Kann Spuren von Erdnüssen und anderen Schalenfrüchten enthalten.
+        Ursprungsland:
+        Deutschland
+        Lebensmittelallergene gemäß VO (EU) 1169/2011
+        5 Erdnüsse + -erzeugnisse nein o ja Spuren
+        6 Soja + -erzeugnisse nein x ja Sojalecithine
+        7 Milch + -erzeugnisse, einschl.
+        Lactose nein x ja Sahnepulver, Vollmilchpulver,
+        Süßmolkenpulver, Milchzucker
+        8 Schalenfrüchte + -erzeugnisse nein x ja Haselnüsse und Spuren anderer
+        Schalenfrüchte
+        9 Sellerie + -erzeugnisse x nein ja
+        „o“: nicht deklarationspflichtig
+        """
+        let spec = try #require(FlensburgerDrageeIngredientImporter.parse(
+            text: text, fileName: "220  Sahne Kakao Haselnüsse.pdf"))
+        #expect(spec.allergens == "Enthält: Soja, Milch, Schalenfrüchte. Kann Spuren enthalten: Erdnüsse.")
+    }
+
+    // Alternate table template ("ja (Spuren)") and an "Ursprungsland" label with
+    // no colon (value on the next line). Vegan product: contains Erdnüsse only.
+    @Test func flensburgerIngredientSpecAltTemplate() throws {
+        let text = """
+        FDF-Art.-Nr. Grundartikel: B330V FDF Art.-Nr. Fertigware:
+        Zutaten: Rohrzucker*, Kakaomasse*, ERDNÜSSE(22%)*, Kakaobutter*, Reisstärke*.
+        Kann Spuren von Schalenfrüchten und Milchbestandteilen enthalten.
+        Ursprungsland
+        Deutschland
+        Lebensmittelallergene gemäß VO (EU) 1169/2011
+        5 Erdnüsse und daraus gewonnene Erzeugnisse nein x ja Erdnüsse
+        7 Milch und daraus gewonnene Erzeugnisse
+        einschließlich Laktose nein o ja (Spuren)
+        8 Schalenfrüchte und daraus gewonnene
+        Erzeugnisse nein o ja (Spuren)
+        „o“: nicht deklarationspflichtig
+        """
+        let spec = try #require(FlensburgerDrageeIngredientImporter.parse(
+            text: text, fileName: "B330V Bio Schoko-Erdnüsse R.7(vegan).pdf"))
+        #expect(spec.allergens == "Enthält: Erdnüsse. Kann Spuren enthalten: Milch, Schalenfrüchte.")
+        #expect(spec.originCountry == "Deutschland")
+    }
+
+    // "Mandeln" is written lowercase in the Zutaten (not emphasised), yet the
+    // allergen table marks Schalenfrüchte as contained — so the summary is built
+    // from the table, not from capitalised ingredient tokens.
+    @Test func flensburgerIngredientSpecUsesTableNotCaps() throws {
+        let text = """
+        FDF-Art.-Nr. Grundartikel: 811 FDF Art.-Nr. Fertigware:
+        Zutaten: Zucker, Kakaomasse, Mandeln (10%), Kakaobutter, Glukosesirup, WEIZENMEHL.
+        Kann Spuren von Erdnüssen, anderen Schalenfrüchten und Milch enthalten.
+        Ursprungsland:
+        Deutschland
+        Lebensmittelallergene gemäß VO (EU) 1169/2011
+        1 glutenhaltiges Getreide und daraus
+        hergestellte Erzeugnisse nein x ja Weizenmehl
+        6 Soja und daraus gewonnene Erzeugnisse nein x ja Sojalecithine
+        8 Schalenfrüchte und daraus gewonnene
+        Erzeugnisse nein x ja Mandeln
+        Bestätigung
+        """
+        let spec = try #require(FlensburgerDrageeIngredientImporter.parse(
+            text: text, fileName: "811  Salmiak Marzipan Kugeln.pdf"))
+        #expect(spec.allergens.contains("Schalenfrüchte"))
+        #expect(spec.allergens.hasPrefix("Enthält: Gluten, Soja, Schalenfrüchte."))
+    }
+
+    // Article matching: the filename token wins over the in-document Grundartikel
+    // when they diverge (article 550's Grundartikel is CA552, but the catalog key
+    // is 550). The candidate loop that the import sheet runs picks 550.
+    @Test func flensburgerIngredientArticlePrefersFilename() throws {
+        let context = makeContext()
+        let vendor = makeVendor(in: context, profile: "FlensburgerDragee")
+        let product = Product(context: context)
+        product.id = UUID()
+        product.articleNumber = "550"
+        product.designation = "Zimt Nougat Mandeln"
+        product.vendor = vendor
+
+        let text = """
+        FDF-Art.-Nr. Grundartikel: CA552 FDF Art.-Nr. Fertigware: 550
+        D Art. Nr. CA552 Zimt Nougat Mandeln
+        Zutaten: Zucker, geröstete MANDELN(20 %), Kakaobutter, VOLLMILCHPULVER.
+        Kann Spuren von Erdnüssen und anderen Schalenfrüchten enthalten.
+        Ursprungsland:
+        Deutschland
+        Lebensmittelallergene gemäß VO (EU) 1169/2011
+        6 Soja + -erzeugnisse x nein ja
+        „o“: nicht deklarationspflichtig
+        """
+        let spec = try #require(FlensburgerDrageeIngredientImporter.parse(
+            text: text, fileName: "550  Gewürz Mandeln Gianduja.pdf"))
+        #expect(spec.articleCandidates.first == "550")
+        #expect(spec.articleCandidates.contains("CA552"))
+
+        // The sheet's match loop: first candidate that hits the catalog wins.
+        let index = PDFOrderExtractor.catalogIndex(for: vendor)
+        let matched = spec.articleCandidates.lazy
+            .map { PDFOrderExtractor.match(articleNumber: $0, in: index) }
+            .first { $0.id != nil }
+        #expect(matched?.id == product.objectID)
+    }
+
     // Order matching: article number is strong; when it misses, fall back to
     // the manufacturer article number (a weaker, confirm-me match).
     @Test func orderMatchFallsBackToManufacturerArticleNumber() {

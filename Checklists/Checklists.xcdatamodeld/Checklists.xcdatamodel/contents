@@ -69,6 +69,7 @@
         <attribute name="externalNumber" optional="YES" attributeType="String"/>
         <attribute name="id" optional="YES" attributeType="UUID" usesScalarValueType="NO"/>
         <attribute name="importProfile" optional="YES" attributeType="String" defaultValueString=""/>
+        <attribute name="ingredientImportProfile" optional="YES" attributeType="String" defaultValueString=""/>
         <attribute name="isActive" optional="YES" attributeType="Boolean" defaultValueString="YES" usesScalarValueType="YES"/>
         <attribute name="orderImportProfile" optional="YES" attributeType="String" defaultValueString=""/>
         <attribute name="streetAddress" optional="YES" attributeType="String" defaultValueString="" renamingIdentifier="address"/>
