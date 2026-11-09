@@ -1133,6 +1133,83 @@ struct ChecklistsTests {
         #expect(zero.amount == 0)
     }
 
+    // AllerLiebe invoice. Verbatim `PDFDocument.string` slice: only "Pos."-
+    // numbered rows are products; the un-numbered "Pfand" rows are packaging
+    // deposits and are dropped. The Mge/Einh/E-Preis tail lands inline (pos 3),
+    // on its own line (pos 2), or — across the page break — on the line *above*
+    // its position (pos 8, "10019"), carried forward. Designations wrap
+    // hyphenated ("Kräuter-" + "Walnuss-Pesto" → one word) and with spaces.
+    @Test func allerLiebeInvoiceParsesPositionsAndSkipsDeposits() throws {
+        let context = makeContext()
+        let vendor = makeVendor(in: context, profile: "AllerLiebe")
+        for (art, name) in [("10002", "Kräuter-Walnuss-Pesto"), ("10019", "Pesto Pomodoro")] {
+            let p = Product(context: context)
+            p.id = UUID(); p.articleNumber = art; p.designation = name; p.vendor = vendor
+        }
+
+        let text = """
+        Rechnung I Nr. AL12600314
+        Datum:
+        16.10.2026
+        Pos. Art-Nr. Artikel Bezeichnung + Mge. Einh. St. E-Preis (€) Ges. Preis (€)
+        2. AP00048 Tomaten gestückelt 420g für Unverpackt
+        3 6er Kasten 7% 12,00 36,00
+        e.V.
+        P90007 Pfand Circujar Glas 440ml 18 Stk 7% 0,25 4,50
+        P90006 Pfand Circujar Kasten 3 Stk 7% 2,00 6,00
+        3. AP00049 Kokosmilch 210g für Unverpackt e.V. 6 Kasten 7% 14,40 86,40
+        P90002 Pfand Circujar Glas 220ml 48 Stk 7% 0,25 12,00
+        4. 10002 ALLERLIEBE BIOLAND Kräuter-
+        2 Kasten 7% 26,40 52,80
+        Walnuss-Pesto 175g
+        P90006 Pfand Circujar Kasten 2 Stk 7% 2,00 4,00
+        Übertrag € 321,30
+        Pos. Art-Nr. Artikel Bezeichnung + Mge. Einh. St. E-Preis (€) Ges. Preis (€)
+        Übertrag € 321,30
+        1 Kasten 7% 26,40 26,40
+        8. 10019 ALLERLIEBE BIOLAND Pesto
+        Pomodoro 175g
+        P90002 Pfand Circujar Glas 220ml 8 Stk 7% 0,25 2,00
+        9. V00002 Europalette 1 Stk
+        Gesamt: Netto (€) MwSt in % MwSt. Brutto (€)
+        """
+        let extracted = AllerLiebeInvoiceOrderImporter.extract(text: text, vendor: vendor, in: context)
+
+        #expect(extracted.orderNumber == "AL12600314")
+        #expect(extracted.orderDate != nil)
+        // Four positions, no Pfand deposit rows.
+        #expect(extracted.lines.count == 4)
+        #expect(extracted.lines.allSatisfy { !$0.designation.contains("Pfand") })
+
+        let tomaten = try #require(extracted.lines.first { $0.articleNumber == "AP00048" })
+        #expect(tomaten.amount == 3)
+        #expect(tomaten.unit == "6er Kasten")
+        #expect(tomaten.unitPrice == 12.0)
+        #expect(tomaten.designation == "Tomaten gestückelt 420g für Unverpackt e.V.")
+
+        // Inline Mge/Einh/price on the position line.
+        let kokos = try #require(extracted.lines.first { $0.articleNumber == "AP00049" })
+        #expect(kokos.amount == 6)
+        #expect(kokos.designation == "Kokosmilch 210g für Unverpackt e.V.")
+
+        // Hyphenated wrap rejoined into one word + catalog match.
+        let pesto = try #require(extracted.lines.first { $0.articleNumber == "10002" })
+        #expect(pesto.designation == "ALLERLIEBE BIOLAND Kräuter-Walnuss-Pesto 175g")
+        #expect(pesto.matchedProductID != nil)
+
+        // Page-break orphan: the price line sits above the position; carried fwd.
+        let pomodoro = try #require(extracted.lines.first { $0.articleNumber == "10019" })
+        #expect(pomodoro.amount == 1)
+        #expect(pomodoro.unitPrice == 26.4)
+        #expect(pomodoro.designation == "ALLERLIEBE BIOLAND Pesto Pomodoro 175g")
+
+        // Price-less position (pallet) still parses its quantity/unit.
+        let palette = try #require(extracted.lines.first { $0.articleNumber == "V00002" })
+        #expect(palette.amount == 1)
+        #expect(palette.unit == "Stk")
+        #expect(palette.designation == "Europalette")
+    }
+
     // Order matching: article number is strong; when it misses, fall back to
     // the manufacturer article number (a weaker, confirm-me match).
     @Test func orderMatchFallsBackToManufacturerArticleNumber() {
