@@ -104,8 +104,33 @@ enum VendorOrderImporterRegistry {
     /// has no order profile.
     static func importer(for vendor: Vendor,
                          matching text: String) -> (any VendorOrderImporter.Type)? {
-        guard let assigned = importer(for: vendor) else { return nil }
-        let family = all.filter { $0.displayName == assigned.displayName }
-        return family.first { $0.matches(text: text) } ?? assigned
+        if let assigned = importer(for: vendor) {
+            let family = all.filter { $0.displayName == assigned.displayName }
+            return family.first { $0.matches(text: text) } ?? assigned
+        }
+        // No order-import profile assigned on the vendor: resolve purely by the
+        // document's signature, but only to an importer whose own vendor name
+        // matches this vendor's — so a signature can't pull in an unrelated
+        // vendor's parser. Lets the auto-detect flow parse a correctly-identified
+        // vendor even when nobody set its profile.
+        let vendorWords = nameWords("\(vendor.displayName ?? "") \(vendor.companyName ?? "")")
+        return all.first { imp in
+            imp.matches(text: text) && belongs(imp, to: vendorWords)
+        }
+    }
+
+    private static func nameWords(_ s: String) -> Set<String> {
+        Set(s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
+            .components(separatedBy: CharacterSet.alphanumerics.inverted)
+            .filter { $0.count >= 4 })
+    }
+
+    /// True when an importer's display name clearly refers to this vendor: at
+    /// least two shared significant words, or one distinctive long one (so
+    /// "Flensburger" alone suffices while a short common word never does).
+    private static func belongs(_ importer: any VendorOrderImporter.Type,
+                                to vendorWords: Set<String>) -> Bool {
+        let shared = nameWords(importer.displayName).intersection(vendorWords)
+        return shared.count >= 2 || shared.contains { $0.count >= 7 }
     }
 }

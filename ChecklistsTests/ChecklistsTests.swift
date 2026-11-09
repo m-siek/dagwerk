@@ -996,6 +996,40 @@ struct ChecklistsTests {
         #expect(extracted.lines.first { $0.articleNumber == "1204" }?.lotCode == "4010585")
     }
 
+    // A vendor can be detected by name yet have no order-import profile assigned.
+    // Routing must still pick the right importer from the document's signature —
+    // but only for an importer whose own name matches this vendor.
+    @Test func orderRoutesBySignatureWhenVendorHasNoProfile() throws {
+        let context = makeContext()
+        let flensburger = Vendor(context: context)
+        flensburger.id = UUID()
+        flensburger.companyName = "Flensburger Dragee-Fabrik GmbH + Co. KG"
+        flensburger.displayName = "Flensburger Dragee-Fabrik"
+        // Deliberately no orderImportProfile.
+
+        let text = """
+        LIEFERSCHEIN
+        Nr. Beschreibung Chargennr. Ablaufdatum Menge
+        591 VEGAN BLONDE CHOC. KRITZ 4012601 31.12.27 1,00
+        Lieferung aufgrund unserer vereinbarten Allgemeinen Vertragsbedingungen
+        """
+        let chosen = VendorOrderImporterRegistry.importer(for: flensburger, matching: text)
+        #expect(chosen?.profileID == FlensburgerDrageeDeliveryNoteImporter.profileID)
+
+        let order = PDFOrderExtractor.order(fromText: text, vendor: flensburger, in: context)
+        #expect(order.lines.count == 1)
+        #expect(order.lines.first?.lotCode == "4012601")
+        #expect(order.fullText == text)
+
+        // A different vendor with the same document must NOT borrow Flensburger's
+        // parser — its name doesn't match.
+        let other = Vendor(context: context)
+        other.id = UUID()
+        other.companyName = "Acme Trading"
+        other.displayName = "Acme Trading"
+        #expect(VendorOrderImporterRegistry.importer(for: other, matching: text) == nil)
+    }
+
     // Rieckens "Lieferschein" PDF (flattened). Rows anchored by
     // <Pos> <5-digit article>; the trailing integer is the Menge. Two rows
     // wrap (description spills, Menge lands on its own line); the footer is

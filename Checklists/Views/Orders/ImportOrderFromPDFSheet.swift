@@ -28,6 +28,10 @@ struct ImportOrderFromPDFSheet: View {
     /// Distinguishes "couldn't read any text" from "read text but found no order
     /// lines" so the empty state can say which.
     @State private var extractionFailed = false
+    /// The text the parse ran on (OCR output when rendered), shown collapsed so a
+    /// mis-parse can be diagnosed without a rebuild.
+    @State private var fullText = ""
+    @State private var showFullText = false
     @State private var pickerPresented: Bool = false
     @State private var pickedFileName: String?
     @State private var lines: [PDFOrderExtractor.CandidateLine] = []
@@ -118,22 +122,26 @@ struct ImportOrderFromPDFSheet: View {
         if !didExtract {
             pickPhase
         } else if lines.isEmpty {
-            ContentUnavailableView {
-                Label(L(extractionFailed ? "orders.import.pdf.unreadable"
-                                         : "orders.import.pdf.noLines", lang),
-                      systemImage: extractionFailed ? "doc.questionmark" : "text.magnifyingglass")
-            } description: {
-                // The unreadable string is already a full sentence; the no-lines
-                // title is short, so it gets an explanatory line.
-                if !extractionFailed {
-                    Text(L("orders.import.pdf.noLines.detail", lang))
+            VStack(spacing: 16) {
+                ContentUnavailableView {
+                    Label(L(extractionFailed ? "orders.import.pdf.unreadable"
+                                             : "orders.import.pdf.noLines", lang),
+                          systemImage: extractionFailed ? "doc.questionmark" : "text.magnifyingglass")
+                } description: {
+                    // The unreadable string is already a full sentence; the
+                    // no-lines title is short, so it gets an explanatory line.
+                    if !extractionFailed {
+                        Text(L("orders.import.pdf.noLines.detail", lang))
+                    }
+                } actions: {
+                    Button(L("orders.import.pdf.replaceFile", lang)) {
+                        didExtract = false
+                        pickedFileName = nil
+                        pickerPresented = true
+                    }
                 }
-            } actions: {
-                Button(L("orders.import.pdf.replaceFile", lang)) {
-                    didExtract = false
-                    pickedFileName = nil
-                    pickerPresented = true
-                }
+                fullTextDisclosure
+                    .padding(.horizontal)
             }
         } else {
             reviewPhase
@@ -223,6 +231,7 @@ struct ImportOrderFromPDFSheet: View {
                         pickerPresented = true
                     }
                     .help(L("orders.import.pdf.replaceFile", lang))
+                    fullTextDisclosure
                 }
                 Section {
                     ForEach(lines) { line in
@@ -238,6 +247,19 @@ struct ImportOrderFromPDFSheet: View {
                 }
             }
             .formStyle(.grouped)
+        }
+    }
+
+    /// Collapsed view of the recognized text the parse ran on — a diagnostic the
+    /// user can expand (and copy) when a file imports wrong.
+    @ViewBuilder
+    private var fullTextDisclosure: some View {
+        DisclosureGroup(L("scan.fullText", lang), isExpanded: $showFullText) {
+            Text(fullText.isEmpty ? L("scan.noText", lang) : fullText)
+                .font(.caption.monospaced())
+                .foregroundStyle(.secondary)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
@@ -388,6 +410,7 @@ struct ImportOrderFromPDFSheet: View {
             )
             await MainActor.run {
                 self.extractionFailed = (extracted == nil)
+                self.fullText = extracted?.fullText ?? ""
                 self.lines = extracted?.lines ?? []
                 self.orderNumber = extracted?.orderNumber ?? ""
                 self.orderDate = extracted?.orderDate

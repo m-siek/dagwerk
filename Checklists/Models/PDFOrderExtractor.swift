@@ -113,6 +113,9 @@ enum PDFOrderExtractor {
         var orderDate: Date? = nil
         var customerNumber: String = ""
         var lines: [CandidateLine]
+        /// The text the parse actually ran on (OCR output when the pages were
+        /// rendered). Surfaced in the review UI so a mis-parse can be diagnosed.
+        var fullText: String = ""
     }
 
     /// Extracts an order from a vendor's confirmation file. Supports PDF
@@ -125,21 +128,27 @@ enum PDFOrderExtractor {
                         vendor: Vendor,
                         in context: NSManagedObjectContext) async -> ExtractedOrder? {
         guard let (document, layer) = readText(from: url) else { return nil }
+        let trimmed = layer.trimmingCharacters(in: .whitespacesAndNewlines)
 
-        // Some vendor documents are image-based (or carry a scrambled bolt-on
-        // text layer); their importer asks to OCR the rendered pages instead of
-        // trusting the embedded text. The matching importer is chosen on the
-        // text layer — empty or signature-less layers fall back to the vendor's
-        // assigned profile, which still routes an image-only note here.
+        // OCR the rendered pages up front when the embedded text can't be
+        // trusted:
+        //  - the importer matching the layer asks for it (image-based / scrambled
+        //    bolt-on OCR layer), or
+        //  - the layer is too thin to be a real order (a mostly-image PDF often
+        //    carries only a short footer text run; a genuine order has far more),
+        //    so the generic parser can't mistake that footer for line items.
+        // Routing by signature means this fires even when the vendor has no
+        // assigned profile — the OCR text carries the document's keywords.
+        let matchingImporter = VendorOrderImporterRegistry.importer(for: vendor, matching: layer)
+        let layerTooThin = document != nil && trimmed.count < 400
         if let document,
-           let chosen = VendorOrderImporterRegistry.importer(for: vendor, matching: layer),
-           chosen.prefersRenderedText,
+           (layerTooThin || matchingImporter?.prefersRenderedText == true),
            let ocr = await PDFOCRFallback.recognize(document: document) {
             let viaOCR = order(fromText: ocr, vendor: vendor, in: context)
             if !viaOCR.lines.isEmpty { return viaOCR }
         }
 
-        if !layer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        if !trimmed.isEmpty {
             let parsed = order(fromText: layer, vendor: vendor, in: context)
             if !parsed.lines.isEmpty { return parsed }
             // Text layer present but nothing parseable — e.g. a mostly-image
@@ -193,10 +202,14 @@ enum PDFOrderExtractor {
     static func order(fromText text: String,
                       vendor: Vendor,
                       in context: NSManagedObjectContext) -> ExtractedOrder {
+        var result: ExtractedOrder
         if let chosen = VendorOrderImporterRegistry.importer(for: vendor, matching: text) {
-            return chosen.extract(text: text, vendor: vendor, in: context)
+            result = chosen.extract(text: text, vendor: vendor, in: context)
+        } else {
+            result = ExtractedOrder(lines: extractFromText(text, vendor: vendor))
         }
-        return ExtractedOrder(lines: extractFromText(text, vendor: vendor))
+        result.fullText = text
+        return result
     }
 
     /// Flattens a rich-text file (`.rtf` bundle or `.rtfd` package) to plain
