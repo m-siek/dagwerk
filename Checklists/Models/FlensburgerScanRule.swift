@@ -41,8 +41,7 @@ enum FlensburgerScanRule {
     /// would strip to nothing is kept whole.
     static func strippedDesignation(_ name: String) -> String {
         guard let digit = name.firstIndex(where: { $0.isNumber }) else { return name }
-        let head = name[..<digit]
-            .trimmingCharacters(in: CharacterSet(charactersIn: " \t-–,."))
+        let head = name[..<digit].trimmingCharacters(in: .whitespacesAndNewlines)
         return head.isEmpty ? name : head
     }
 

@@ -95,6 +95,10 @@ enum FlensburgerDrageeDeliveryNoteImporter: VendorOrderImporter {
             guard row.lot != nil || !row.name.isEmpty, let article = row.article else { return nil }
             let matched = PDFOrderExtractor.match(articleNumber: article, in: catalog)
             let amount = row.menge.map(ProductImporter.parseDecimal) ?? 1
+            // Drop the pack size printed in the name ("PUNSCH KRITZ 2,5 KG" →
+            // "PUNSCH KRITZ") so a product created from the line gets a clean
+            // designation; the quantity is the Menge column.
+            let designation = FlensburgerScanRule.strippedDesignation(row.name)
             return PDFOrderExtractor.CandidateLine(
                 rawText: "\(article) \(row.name) \(row.lot ?? "")",
                 matchedProductID: matched.id,
@@ -102,7 +106,7 @@ enum FlensburgerDrageeDeliveryNoteImporter: VendorOrderImporter {
                 amount: amount > 0 ? amount : 1,
                 articleNumber: article,
                 lotCode: row.lot ?? "",
-                designation: row.name,
+                designation: designation,
                 bestBefore: row.bestBefore)
         }
     }

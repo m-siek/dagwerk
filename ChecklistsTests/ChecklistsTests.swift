@@ -989,7 +989,8 @@ struct ChecklistsTests {
         let fragmented = try #require(extracted.lines.first { $0.articleNumber == "9519" })
         #expect(fragmented.lotCode == "4012598")
         #expect(fragmented.bestBefore != nil)
-        #expect(fragmented.designation == "SALMIAK MARZIPAN KU. 2,5 KG")
+        // Pack size stripped from the designation.
+        #expect(fragmented.designation == "SALMIAK MARZIPAN KU.")
 
         // The stray "1,00" subtotal lines don't become their own rows.
         #expect(extracted.lines.map(\.articleNumber).sorted() == ["1204", "591", "9519", "9573"])
