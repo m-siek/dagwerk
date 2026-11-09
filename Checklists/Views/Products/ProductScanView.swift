@@ -161,17 +161,29 @@ struct ProductScanView: View {
             // Vendor-specific rules apply once we know the vendor — from the
             // matched product, otherwise from the name-detected vendor.
             let vendor = match?.product.vendor ?? vendorMatch?.vendor
-            let nameGuess = LabelFieldParser.productNameGuess(lines, vendorName: vendor?.displayLabel)
+            var nameGuess = LabelFieldParser.productNameGuess(lines, vendorName: vendor?.displayLabel)
 
             if FlensburgerScanRule.applies(to: vendor) {
                 if let lot = FlensburgerScanRule.lot(fromLines: lines) {
                     fields.lotCode = lot
                 }
-                // Anchor on the matched product's name, else the guessed name.
+                // GS1 (15) date is authoritative, and survives OCR grouping of
+                // the "MHD:" line.
+                if let bb = FlensburgerScanRule.bestBefore(fromLines: lines) {
+                    fields.bestBefore = bb
+                }
+                // Anchor on the matched product's name, else the guessed name
+                // (still with its pack size, which helps locate the name line).
                 if let article = FlensburgerScanRule.articleNumber(
                     fromLines: lines,
                     designation: match?.product.designation ?? nameGuess) {
                     fields.articleNumber = article
+                }
+                // Flensburger prints the pack size in the designation line
+                // ("PUNSCH KRITZ 2,5 KG"); the quantity has its own line, so
+                // keep only the product name for the designation.
+                if let guess = nameGuess {
+                    nameGuess = FlensburgerScanRule.strippedDesignation(guess)
                 }
             }
 

@@ -33,16 +33,22 @@ enum LabelFieldParser {
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }
 
-        for line in lines {
+        for (i, line) in lines.enumerated() {
             if out.lotCode == nil,
                OrderFieldNeedles.matches(line, OrderFieldNeedles.lot),
                let value = capture("(?i)(?:lot|chargennr\\.?|charge\\w*|ch\\.?-?nr\\.?|ch\\.?)[:.\\s]*([A-Za-z0-9][A-Za-z0-9\\-./]{1,})", line) {
                 out.lotCode = value
             }
             if out.bestBefore == nil,
-               OrderFieldNeedles.matches(line, OrderFieldNeedles.bestBefore),
-               let date = LabelDateParser.firstDate(in: line) {
-                out.bestBefore = date
+               OrderFieldNeedles.matches(line, OrderFieldNeedles.bestBefore) {
+                // The date usually sits on the keyword line, but OCR can split it
+                // onto the next line ("MHD:" then "30.11.27") — so fall through.
+                if let date = LabelDateParser.firstDate(in: line) {
+                    out.bestBefore = date
+                } else if i + 1 < lines.count,
+                          let date = LabelDateParser.firstDate(in: lines[i + 1]) {
+                    out.bestBefore = date
+                }
             }
             if out.originCountry == nil,
                isOriginLine(line),

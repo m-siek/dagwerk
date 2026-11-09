@@ -34,6 +34,40 @@ enum FlensburgerScanRule {
         return lotLeftOfMHD(fromLines: lines)
     }
 
+    /// Strips the pack size from a Flensburger designation line: everything from
+    /// the first digit on ("PUNSCH KRITZ 2,5 KG" → "PUNSCH KRITZ"). The real
+    /// quantity is read from its own line, so the designation keeps just the
+    /// product name. Names without a digit are returned unchanged; a name that
+    /// would strip to nothing is kept whole.
+    static func strippedDesignation(_ name: String) -> String {
+        guard let digit = name.firstIndex(where: { $0.isNumber }) else { return name }
+        let head = name[..<digit]
+            .trimmingCharacters(in: CharacterSet(charactersIn: " \t-–,."))
+        return head.isEmpty ? name : head
+    }
+
+    /// The best-before for a Flensburger label. Prefers the GS1 Application
+    /// Identifier (15) date printed under the barcode ("(15)271130" = YYMMDD),
+    /// present and reliable on every carton and immune to how OCR groups the
+    /// human-readable "MHD:" line.
+    static func bestBefore(fromLines lines: [String]) -> Date? {
+        guard let regex = try? NSRegularExpression(pattern: "\\(15\\)\\s*([0-9]{6})") else { return nil }
+        for line in lines {
+            let range = NSRange(line.startIndex..., in: line)
+            guard let m = regex.firstMatch(in: line, range: range),
+                  let r = Range(m.range(at: 1), in: line) else { continue }
+            let digits = Array(String(line[r]))
+            guard let yy = Int(String(digits[0...1])),
+                  let mm = Int(String(digits[2...3])),
+                  let dd = Int(String(digits[4...5])),
+                  (1...12).contains(mm), (1...31).contains(dd) else { continue }
+            var c = DateComponents()
+            c.year = 2000 + yy; c.month = mm; c.day = dd
+            return Calendar(identifier: .gregorian).date(from: c)
+        }
+        return nil
+    }
+
     /// The (10) batch from the human-readable GS1 string, if present.
     private static func gs1Batch(fromLines lines: [String]) -> String? {
         guard let regex = try? NSRegularExpression(pattern: "\\(10\\)\\s*([0-9]{3,})") else { return nil }

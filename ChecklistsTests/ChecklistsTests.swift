@@ -1030,6 +1030,39 @@ struct ChecklistsTests {
         #expect(VendorOrderImporterRegistry.importer(for: other, matching: text) == nil)
     }
 
+    // The Flensburger best-before comes from the GS1 (15) barcode date (YYMMDD),
+    // which is reliable even when OCR drops or garbles the printed "MHD:" line.
+    @Test func flensburgerBestBeforeFromGS1Date() throws {
+        let lines = ["9589", "PUNSCH KRITZ 2,5 KG",
+                     "e 1x2,500 g 4012168 MHD: 30.11.27", "(10)4012168(15)271130"]
+        let date = try #require(FlensburgerScanRule.bestBefore(fromLines: lines))
+        let c = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: date)
+        #expect(c.year == 2027)
+        #expect(c.month == 11)
+        #expect(c.day == 30)
+    }
+
+    // Flensburger prints the pack size in the designation line; it's dropped so
+    // the designation is just the product name (the quantity has its own line).
+    @Test func flensburgerStripsPackSizeFromDesignation() {
+        #expect(FlensburgerScanRule.strippedDesignation("PUNSCH KRITZ 2,5 KG") == "PUNSCH KRITZ")
+        #expect(FlensburgerScanRule.strippedDesignation("SALZ KARAMELL CRISP 3 KG") == "SALZ KARAMELL CRISP")
+        #expect(FlensburgerScanRule.strippedDesignation("(BIO) SCHOKO-ERDNÜSSE 2,5 KG") == "(BIO) SCHOKO-ERDNÜSSE")
+        // No digit → unchanged.
+        #expect(FlensburgerScanRule.strippedDesignation("VEGAN BLONDE CHOC. KRITZ") == "VEGAN BLONDE CHOC. KRITZ")
+    }
+
+    // OCR can split a best-before keyword from its date onto the next line; the
+    // label parser looks ahead one line so the date still binds.
+    @Test func labelBestBeforeBindsAcrossSplitLines() throws {
+        let fields = LabelFieldParser.parse("MHD:\n30.11.27")
+        let date = try #require(fields.bestBefore)
+        let c = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: date)
+        #expect(c.year == 2027)
+        #expect(c.month == 11)
+        #expect(c.day == 30)
+    }
+
     // Rieckens "Lieferschein" PDF (flattened). Rows anchored by
     // <Pos> <5-digit article>; the trailing integer is the Menge. Two rows
     // wrap (description spills, Menge lands on its own line); the footer is
