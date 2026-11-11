@@ -27,6 +27,15 @@ enum RieckensOrderPDFImporter: VendorOrderImporter {
     static let displayName = "Rieckens Landmilch"
     static let documentKind: OrderDocumentKind = .deliveryBill
 
+    /// Distinguishes the Lieferschein from the standing-order confirmation mail
+    /// (`RieckensOrderConfirmationImporter`), so either routes to the right
+    /// parser regardless of which Rieckens profile the vendor is set to.
+    static func matches(text: String) -> Bool {
+        let lower = text.lowercased()
+        return lower.contains("lieferschein")
+            || (lower.contains("pos.") && lower.contains("menge"))
+    }
+
     private static let footerPrefixes = [
         "Alle Artikel", "Die gelieferte", "landmilch GmbH", "Sie möchten",
         "Spendenkonto", "Eichhof", "Telefon", "Seite:", "service@",

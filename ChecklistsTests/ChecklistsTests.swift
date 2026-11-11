@@ -1210,6 +1210,52 @@ struct ChecklistsTests {
         #expect(palette.designation == "Europalette")
     }
 
+    // Rieckens standing-order confirmation mail ("Änderung Dauerbestellung"),
+    // flattened from .rtf. Each item is `<Menge> × <Bezeichnung> (<Artikelnr>)`
+    // joined with non-breaking spaces; the only date is the next-delivery date.
+    @Test func rieckensOrderConfirmationParsesItems() throws {
+        let context = makeContext()
+        let vendor = makeVendor(in: context, profile: "RieckensOrderConfirmation")
+        let known = Product(context: context)
+        known.id = UUID()
+        known.articleNumber = "10601"
+        known.designation = "Pfandflasche Vollmilch"
+        known.vendor = vendor
+
+        let text = "Ihre Dauerbestellung ist bei uns eingegangen. "
+            + "Folgende Waren haben Sie bestellt:\n"
+            + "5\u{00A0}\u{00D7}\u{00A0}Pfandflasche 1 l Vollmilch (10601)\n"
+            + "1\u{00A0}\u{00D7}\u{00A0}Pfandbecher 500 ml Vollmilch (10605)\n"
+            + "3\u{00A0}\u{00D7}\u{00A0}Pfandbecher 500 g Pflaume-Zimtjoghurt (30031)\n"
+            + "Die Bestellung wird entsprechend der folgenden Einstellungen wiederholt werden:\n"
+            + "Nächste Bestellung\n"
+            + "Di\n"
+            + "10.11.2026\n"
+            + "rieckens landmilch GmbH / Zum Eichhof 2 / 24245 Großbarkau\n"
+            + "Handelsregister HR B 12906 KI"
+
+        #expect(RieckensOrderConfirmationImporter.matches(text: text))
+        #expect(!RieckensOrderPDFImporter.matches(text: text))
+
+        let extracted = RieckensOrderConfirmationImporter.extract(text: text, vendor: vendor, in: context)
+
+        #expect(extracted.lines.count == 3)   // footer / schedule lines excluded
+        #expect(extracted.orderDate != nil)
+        let cal = Calendar(identifier: .gregorian)
+        let comps = cal.dateComponents([.day, .month, .year], from: try #require(extracted.orderDate))
+        #expect(comps.day == 10 && comps.month == 11 && comps.year == 2026)
+
+        let milk = try #require(extracted.lines.first { $0.articleNumber == "10601" })
+        #expect(milk.amount == 5)
+        #expect(milk.designation == "Pfandflasche 1 l Vollmilch")
+        #expect(milk.matchedProductID != nil)
+
+        let joghurt = try #require(extracted.lines.first { $0.articleNumber == "30031" })
+        #expect(joghurt.amount == 3)
+        #expect(joghurt.designation == "Pfandbecher 500 g Pflaume-Zimtjoghurt")
+        #expect(joghurt.matchedProductID == nil)   // not in catalog
+    }
+
     // MARK: - Flensburger ingredient-spec importer
 
     // A Flensburger product "Spezifikation" sheet: ingredients (Zutaten) rejoined
