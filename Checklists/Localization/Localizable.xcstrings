@@ -5878,6 +5878,23 @@
         }
       }
     },
+    "product.moreNumbers" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weitere Artikelnummern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More article numbers"
+          }
+        }
+      }
+    },
     "product.originCountry" : {
       "extractionState" : "manual",
       "localizations" : {

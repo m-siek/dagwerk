@@ -47,6 +47,7 @@ struct ProductEditorView: View {
     @State private var hasBestBefore = false
     @State private var bestBefore = Date()
     @State private var originCountry = ""
+    @State private var showMoreNumbers = false
 
     @FocusState private var focusedField: Field?
     enum Field: Hashable { case articleNumber }
@@ -67,10 +68,18 @@ struct ProductEditorView: View {
                     .focused($focusedField, equals: .articleNumber)
                 TextField(L("product.designation", lang), text: $designation)
                 TextField(L("product.ean", lang), text: $ean)
-                TextField(L("product.manufacturerArticleNumber", lang),
-                          text: $manufacturerArticleNumber)
-                TextField(L("product.warehouseArticleNumber", lang),
-                          text: $warehouseArticleNumber)
+                // Manufacturer + warehouse numbers live behind a disclosure: in
+                // the private context the manufacturer number just mirrors the
+                // vendor number, so the common case shows one field. The group
+                // auto-opens for rows that diverge (see `hydrate`) so legacy
+                // data that needs fixing surfaces itself.
+                DisclosureGroup(L("product.moreNumbers", lang),
+                                isExpanded: $showMoreNumbers) {
+                    TextField(L("product.manufacturerArticleNumber", lang),
+                              text: $manufacturerArticleNumber)
+                    TextField(L("product.warehouseArticleNumber", lang),
+                              text: $warehouseArticleNumber)
+                }
             }
 
             Section(L("products.section.pricing", lang)) {
@@ -186,6 +195,11 @@ struct ProductEditorView: View {
         ean           = product.ean ?? ""
         manufacturerArticleNumber = product.manufacturerArticleNumber ?? ""
         warehouseArticleNumber = product.warehouseArticleNumber ?? ""
+        // Open the extra-numbers group when the manufacturer number diverges
+        // from the vendor number — the data pattern that needs manual fixing.
+        let vendorNo = articleNumber.trimmingCharacters(in: .whitespaces)
+        let manufNo = manufacturerArticleNumber.trimmingCharacters(in: .whitespaces)
+        showMoreNumbers = !manufNo.isEmpty && manufNo != vendorNo
         measure       = product.measure ?? ""
         unit          = product.unit ?? ""
         purchasePrice = product.purchasePrice
@@ -217,10 +231,17 @@ struct ProductEditorView: View {
             product.id = UUID()
             product.createdAt = Date()
         }
-        product.articleNumber             = articleNumber.trimmingCharacters(in: .whitespacesAndNewlines)
+        let vendorArticle = articleNumber.trimmingCharacters(in: .whitespacesAndNewlines)
+        let manufArticle = manufacturerArticleNumber.trimmingCharacters(in: .whitespacesAndNewlines)
+        product.articleNumber             = vendorArticle
         product.designation               = designation.trimmingCharacters(in: .whitespacesAndNewlines)
         product.ean                       = ean.trimmingCharacters(in: .whitespacesAndNewlines)
-        product.manufacturerArticleNumber = manufacturerArticleNumber.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Vendor and manufacturer numbers are identical in the private context.
+        // Mirror the vendor number into an *empty* manufacturer field only —
+        // never overwrite an existing manufacturer value, so a row whose real
+        // vendor number currently sits in the manufacturer field is preserved
+        // for manual correction rather than clobbered.
+        product.manufacturerArticleNumber = manufArticle.isEmpty ? vendorArticle : manufArticle
         product.warehouseArticleNumber    = warehouseArticleNumber.trimmingCharacters(in: .whitespacesAndNewlines)
         product.measure                   = measure.trimmingCharacters(in: .whitespacesAndNewlines)
         product.unit                      = unit.trimmingCharacters(in: .whitespacesAndNewlines)
