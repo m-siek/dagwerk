@@ -4368,13 +4368,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Über Hersteller-Artikelnr. gefunden – Namen weichen ab. Bitte bestätigen oder neu anlegen."
+            "value" : "Über Hersteller-Artikelnr. zugeordnet. Stimmt das Produkt unten, Zeile aktiviert lassen; sonst zum Ändern antippen oder „Zum Katalog hinzufügen“."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Matched by manufacturer article no. – names differ. Confirm or create new."
+            "value" : "Matched by manufacturer article no. If the product below is right, leave the row enabled; otherwise tap it to change, or “Add to catalog”."
           }
         }
       }
