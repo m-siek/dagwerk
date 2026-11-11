@@ -20,6 +20,13 @@ struct ReleaseNote: Identifiable {
 /// login prompt, so it is independent of the bundle version.
 enum ReleaseNotes {
     static let all: [ReleaseNote] = [
+        ReleaseNote(version: "1.6",
+                    date: day(2026, 11, 11),
+                    bulletKeys: ["whatsnew.1_6.ingredientImport",
+                                 "whatsnew.1_6.newImporters",
+                                 "whatsnew.1_6.smartMatching",
+                                 "whatsnew.1_6.articleNumbers",
+                                 "whatsnew.1_6.importDetect"]),
         ReleaseNote(version: "1.5",
                     date: day(2026, 11, 7),
                     bulletKeys: ["whatsnew.1_5.labelDesigner",

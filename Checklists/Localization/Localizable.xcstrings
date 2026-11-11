@@ -9754,6 +9754,91 @@
         }
       }
     },
+    "whatsnew.1_6.articleNumbers" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einfachere Produkterfassung: ein Artikelnummer-Feld; Hersteller- und Lager-Artikelnr. liegen in einem ausklappbaren Bereich."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Simpler product entry: one article-number field, with manufacturer and warehouse numbers in an expandable section."
+          }
+        }
+      }
+    },
+    "whatsnew.1_6.importDetect" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestelldatei einfach ablegen – Lieferant und Belegart werden erkannt, reine Bild-PDFs per Texterkennung gelesen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Just drop an order file — the vendor and document type are detected, and image-only PDFs are read via text recognition."
+          }
+        }
+      }
+    },
+    "whatsnew.1_6.ingredientImport" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zutaten & Allergene aus Lieferanten-Spezifikationen importieren – je Produkt zugeordnet (Flensburger Dragee-Fabrik)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import ingredients & allergens from vendor specification sheets, matched to each product (Flensburger Dragee-Fabrik)."
+          }
+        }
+      }
+    },
+    "whatsnew.1_6.newImporters" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue Bestell-Importe: AllerLiebe-Rechnungen und Rieckens-Dauerbestellungen (Auftragsbestätigung per Mail)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New order imports: AllerLiebe invoices and Rieckens standing-order confirmations (Dauerbestellung mail)."
+          }
+        }
+      }
+    },
+    "whatsnew.1_6.smartMatching" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bessere Zuordnung beim Bestell-Import: Lieferanten- und Hersteller-Artikelnr. gelten gleichwertig; eine Nummer, die mit einer Lager-Artikelnr. übereinstimmt, wird als Datenfehler gemeldet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Better order-import matching: vendor and manufacturer article numbers count equally, and a number that matches an internal warehouse number is flagged as a data error."
+          }
+        }
+      }
+    },
     "whatsnew.title" : {
       "extractionState" : "manual",
       "localizations" : {
