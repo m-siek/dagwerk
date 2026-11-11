@@ -1256,6 +1256,35 @@ struct ChecklistsTests {
         #expect(joghurt.matchedProductID == nil)   // not in catalog
     }
 
+    // A document number that matches no vendor/manufacturer number but equals a
+    // product's warehouse (internal) number is flagged as a data error, not a
+    // match — vendor documents never carry the warehouse number.
+    @Test func warehouseNumberCollisionIsFlaggedNotMatched() throws {
+        let context = makeContext()
+        let vendor = makeVendor(in: context, profile: "RieckensOrderConfirmation")
+        let product = Product(context: context)
+        product.id = UUID()
+        product.articleNumber = ""                 // no vendor number
+        product.warehouseArticleNumber = "90099"   // internal number only
+        product.designation = "Testmilch"
+        product.vendor = vendor
+
+        let text = "Ihre Dauerbestellung ist bei uns eingegangen.\n"
+            + "2\u{00A0}\u{00D7}\u{00A0}Testmilch 1 l (90099)\n"
+
+        let extracted = PDFOrderExtractor.order(fromText: text, vendor: vendor, in: context)
+        let line = try #require(extracted.lines.first { $0.articleNumber == "90099" })
+        #expect(line.matchedProductID == nil)      // not treated as a match
+        #expect(line.warehouseCollision)
+
+        // The same number as the vendor article number is a normal match.
+        product.articleNumber = "90099"
+        let matched = PDFOrderExtractor.order(fromText: text, vendor: vendor, in: context)
+        let mline = try #require(matched.lines.first { $0.articleNumber == "90099" })
+        #expect(mline.matchedProductID != nil)
+        #expect(!mline.warehouseCollision)
+    }
+
     // MARK: - Flensburger ingredient-spec importer
 
     // A Flensburger product "Spezifikation" sheet: ingredients (Zutaten) rejoined

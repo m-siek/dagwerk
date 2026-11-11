@@ -72,6 +72,12 @@ enum PDFOrderExtractor {
         /// Propagated to `OrderLine.bestBefore` on commit when present, winning
         /// over the product default. Nil when the document carries no MHD.
         var bestBefore: Date?
+        /// Set when the line's article number matched no vendor/manufacturer
+        /// number but *does* equal a catalog product's warehouse article number.
+        /// A vendor document never carries the warehouse (internal) number, so
+        /// this is a data-entry warning — not a product match — surfaced in the
+        /// review UI for manual correction of the catalog.
+        var warehouseCollision: Bool
 
         init(rawText: String,
              matchedProductID: NSManagedObjectID? = nil,
@@ -86,7 +92,8 @@ enum PDFOrderExtractor {
              measure: String = "",
              carton: String = "",
              unitPrice: Double = 0,
-             bestBefore: Date? = nil) {
+             bestBefore: Date? = nil,
+             warehouseCollision: Bool = false) {
             self.id = UUID()
             self.rawText = rawText
             self.matchedProductID = matchedProductID
@@ -102,6 +109,7 @@ enum PDFOrderExtractor {
             self.carton = carton
             self.unitPrice = unitPrice
             self.bestBefore = bestBefore
+            self.warehouseCollision = warehouseCollision
         }
     }
 
@@ -208,8 +216,27 @@ enum PDFOrderExtractor {
         } else {
             result = ExtractedOrder(lines: extractFromText(text, vendor: vendor))
         }
+        flagWarehouseCollisions(&result.lines, for: vendor)
         result.fullText = text
         return result
+    }
+
+    /// Flags any unmatched line whose article number equals a catalog product's
+    /// warehouse (internal) number. A vendor document never prints the warehouse
+    /// number, so such a collision means the catalog data is mixed up (e.g. the
+    /// warehouse number was entered in the vendor-number field). It is reported,
+    /// not matched — the user fixes the product and re-imports.
+    private static func flagWarehouseCollisions(_ lines: inout [CandidateLine],
+                                                for vendor: Vendor) {
+        let index = catalogIndex(for: vendor)
+        guard !index.byWarehouse.isEmpty else { return }
+        for i in lines.indices where lines[i].matchedProductID == nil {
+            let key = lines[i].articleNumber
+                .trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            if !key.isEmpty, index.byWarehouse[key] != nil {
+                lines[i].warehouseCollision = true
+            }
+        }
     }
 
     /// Flattens a rich-text file (`.rtf` bundle or `.rtfd` package) to plain
@@ -227,6 +254,10 @@ enum PDFOrderExtractor {
     struct CatalogIndex {
         var byArticle: [String: NSManagedObjectID] = [:]
         var byManufacturer: [String: NSManagedObjectID] = [:]
+        /// Warehouse (internal) numbers. Never used to *match* an imported line —
+        /// vendor documents don't carry them — only to flag a data-entry error
+        /// when a document number collides with one (see `warehouseCollision`).
+        var byWarehouse: [String: NSManagedObjectID] = [:]
     }
 
     static func catalogIndex(for vendor: Vendor) -> CatalogIndex {
@@ -242,6 +273,11 @@ enum PDFOrderExtractor {
                 .trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
             if !manufacturer.isEmpty, index.byManufacturer[manufacturer] == nil {
                 index.byManufacturer[manufacturer] = product.objectID
+            }
+            let warehouse = (product.warehouseArticleNumber ?? "")
+                .trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            if !warehouse.isEmpty, index.byWarehouse[warehouse] == nil {
+                index.byWarehouse[warehouse] = product.objectID
             }
         }
         return index

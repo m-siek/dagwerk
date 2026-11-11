@@ -4368,13 +4368,30 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Über Hersteller-Artikelnr. zugeordnet. Stimmt das Produkt unten, Zeile aktiviert lassen; sonst zum Ändern antippen oder „Zum Katalog hinzufügen“."
+            "value" : "Über Hersteller-Artikelnr. zugeordnet."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Matched by manufacturer article no. If the product below is right, leave the row enabled; otherwise tap it to change, or “Add to catalog”."
+            "value" : "Matched by manufacturer article no."
+          }
+        }
+      }
+    },
+    "orders.import.matchedByName" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur über den Namen zugeordnet. Stimmt das Produkt unten, Zeile aktiviert lassen; sonst zum Ändern antippen oder „Zum Katalog hinzufügen“."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Matched by name only. If the product below is right, leave the row enabled; otherwise tap it to change, or “Add to catalog”."
           }
         }
       }
@@ -4613,6 +4630,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The file contains no extractable text. Pick another file or enter the order manually."
+          }
+        }
+      }
+    },
+    "orders.import.warehouseCollision" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nummer stimmt mit einer Lager-Artikelnr. überein. Lieferantenbelege enthalten die Lagernummer nie – vermutlich sind die Artikelnummern im Katalog vertauscht. Bitte im Produkt korrigieren und erneut importieren."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This number matches a warehouse article no. Vendor documents never carry the warehouse number, so the catalog numbers are probably mixed up. Fix the product and re-import."
           }
         }
       }

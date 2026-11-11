@@ -560,11 +560,12 @@ private struct ImportLineRow: View {
                     }
                     .buttonStyle(.plain)
 
-                    // Fallback match via manufacturer article number: the
-                    // catalog and order names usually differ, so show both
-                    // and let the user confirm (tick) or create a new article.
-                    if line.matchConfidence < .articleNumber {
-                        Label(L("orders.import.matchedByMfg", lang),
+                    // A match on the vendor OR manufacturer article number is
+                    // trusted (both are printed on vendor documents); the
+                    // manufacturer case just gets a calm note of which number
+                    // matched. Only a name-only (fuzzy) match asks to confirm.
+                    if line.matchConfidence == .designation {
+                        Label(L("orders.import.matchedByName", lang),
                               systemImage: "questionmark.circle")
                             .font(.caption.bold())
                             .foregroundStyle(.orange)
@@ -580,6 +581,11 @@ private struct ImportLineRow: View {
                                 .buttonStyle(.bordered)
                                 .controlSize(.small)
                         }
+                    } else if line.matchConfidence == .mfgArticleNumber {
+                        Label(L("orders.import.matchedByMfg", lang),
+                              systemImage: "checkmark.circle")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
                 }
                 .padding(.leading, 32)
@@ -589,6 +595,14 @@ private struct ImportLineRow: View {
                         Text(line.designation)
                             .font(.callout)
                             .foregroundStyle(.primary)
+                    }
+                    // A document number that collides with a warehouse (internal)
+                    // number is a catalog data error, not a product — flag it red.
+                    if line.warehouseCollision {
+                        Label(L("orders.import.warehouseCollision", lang),
+                              systemImage: "exclamationmark.triangle")
+                            .font(.caption.bold())
+                            .foregroundStyle(.red)
                     }
                     HStack(spacing: 12) {
                         Label(L("orders.import.pdf.noMatch", lang),
