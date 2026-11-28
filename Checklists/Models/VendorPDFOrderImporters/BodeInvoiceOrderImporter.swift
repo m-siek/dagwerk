@@ -115,6 +115,7 @@ enum BodeInvoiceOrderImporter: VendorOrderImporter {
     /// quantity token, a lone `(H)`/`(V)` tax marker, or other table noise.
     private static func isDesignationLine(_ line: String) -> Bool {
         if line.range(of: "[A-Za-z]", options: .regularExpression) == nil { return false }
+        if isProductNote(line) { return false }
         if line.range(of: "^\\([A-Z]\\)$", options: .regularExpression) != nil { return false }
         if line.range(of: "^[0-9]+\\s*(Kolli|Verkaufse|Packung|Beutel)", options: .regularExpression) != nil {
             return false
@@ -122,6 +123,16 @@ enum BodeInvoiceOrderImporter: VendorOrderImporter {
         let noise = ["Zolltarifnummer", "Gesamt", "Ursprung", "Herkunft", "Artikel",
                      "Bezeichnung", "Charge", "MHD", "Horst Bode", "Rechnung"]
         return !noise.contains { line.hasPrefix($0) }
+    }
+
+    /// A free-text product note printed between items, e.g. "Diese Hanfsamen
+    /// dürfen nicht zur Aussaat verwendet werden." It belongs to no article, but
+    /// sits exactly where a wrapped designation would, so `designationBefore`
+    /// would otherwise sweep it into the *next* item's name. Notes are whole
+    /// sentences and designation fragments are not, so a closing full stop plus
+    /// several words tells them apart.
+    private static func isProductNote(_ line: String) -> Bool {
+        line.hasSuffix(".") && line.split(separator: " ").count >= 4
     }
 
     /// Reconstructs the designation fragment that reflows *above* the article
