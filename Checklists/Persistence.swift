@@ -21,9 +21,24 @@ struct PersistenceController {
     let container: NSPersistentCloudKitContainer
     let inMemory: Bool
 
+    /// The model is loaded exactly once and shared by every container.
+    /// `NSPersistentCloudKitContainer(name:)` otherwise re-reads the `.momd`
+    /// per instance, and a second copy makes `+[Entity entity]` ambiguous
+    /// ("Failed to find a unique match for an NSEntityDescription") so every
+    /// subsequent fetch throws. The app builds one container and never
+    /// noticed; the tests build one per case and died on the second.
+    private static let model: NSManagedObjectModel = {
+        guard let url = Bundle.main.url(forResource: "Checklists", withExtension: "momd"),
+              let model = NSManagedObjectModel(contentsOf: url) else {
+            fatalError("Checklists.momd missing from the bundle")
+        }
+        return model
+    }()
+
     init(inMemory: Bool = false) {
         self.inMemory = inMemory
-        container = NSPersistentCloudKitContainer(name: "Checklists")
+        container = NSPersistentCloudKitContainer(name: "Checklists",
+                                                  managedObjectModel: Self.model)
 
         if let description = container.persistentStoreDescriptions.first {
             if inMemory {
@@ -90,13 +105,5 @@ struct PersistenceController {
                 ProductPLUBackfill.runIfNeeded(in: container.viewContext)
             }
         }
-
-        // Run once after schema changes to push the new record types to the
-        // CloudKit development environment, then comment out again.
-        // (Alternative: deploy via CloudKit Dashboard → Deploy Schema Changes.)
-        #if DEBUG
-        do { try container.initializeCloudKitSchema(options: []) }
-        catch { print("CloudKit schema init failed: \(error)") }
-        #endif
     }
 }
