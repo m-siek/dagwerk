@@ -10,7 +10,24 @@ xcodebuild -scheme Checklists -destination 'generic/platform=iOS Simulator' buil
 xcodebuild -scheme Checklists -destination 'platform=macOS' test
 ```
 
-Tests use **Swift Testing** (`@Test`, `#expect`, `#require`), not XCTest. Both unit (`ChecklistsTests/`) and UI (`ChecklistsUITests/`) targets exist; the unit bundle occasionally fails to load locally with a Team-ID code-signing mismatch — that's environmental, not a code regression.
+Tests use **Swift Testing** (`@Test`, `#expect`, `#require`), not XCTest. Both unit (`ChecklistsTests/`) and UI (`ChecklistsUITests/`) targets exist. The unit suite runs in **well under a minute and is expected to be green** — treat any failure as real.
+
+**A green compile is not verification.** This file used to claim the unit bundle "occasionally fails to load with a Team-ID code-signing mismatch — environmental, not a code regression". That was wrong, and it hid three defects for months: tests were written, compiled, committed and never actually executed, so nobody saw two stale tests and a live bug in the Bode importer. The suite really was broken, by two bugs in `Persistence.swift` (an `initializeCloudKitSchema` call left enabled, costing a 30 s timeout per in-memory container, and the model being re-loaded per container, which made `+[Entity entity]` ambiguous and crashed the test host). Both are fixed.
+
+If the suite ever again reports a wall of `0.000 seconds` failures with no assertion text, the **test host crashed** — it is not a signing problem. Read the result bundle rather than guessing:
+
+```sh
+R=$(ls -dt ~/Library/Developer/Xcode/DerivedData/Checklists-*/Logs/Test/*.xcresult | head -1)
+xcrun xcresulttool get test-results summary --path "$R"
+```
+
+A `"failureText": "Crash: Dagwark"` there means the host app died (check `~/Library/Logs/DiagnosticReports/Dagwark-*.ips`). To see a value a test actually produced, assert it against an obviously wrong literal — Swift Testing prints the real one in the failure message.
+
+### Running against Production CloudKit
+
+The **`Dagwark Prod`** scheme builds the `Release-Prod` configuration: a locally signed app that talks to the **Production** public database, so Production data can be reproduced without the archive → TestFlight → install round trip. Its entitlements file sets `icloud-container-environment = Production` while `aps-environment` stays `development` (an Apple Development profile does not grant production push; the only cost is no silent push, so sync runs on launch/foreground). `CLOUDKIT_PRODUCTION` is defined alongside it so `CloudEnvironment` and the local store filename can never drift from the cloud database — `Persistence` refuses to launch if they do.
+
+**Never archive `Release-Prod` for TestFlight** — that scheme's Archive action is pinned to plain `Release` for exactly this reason. Both schemes are shared files: Xcode stops autocreating a scheme for a target once any shared scheme references it, so `Checklists.xcscheme` must stay checked in too.
 
 ## Localization
 
