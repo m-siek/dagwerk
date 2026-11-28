@@ -90,9 +90,7 @@ struct ProductScanReviewSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    ScanImageView(data: scan.imageData)
-                        .frame(maxHeight: 200)
-                        .frame(maxWidth: .infinity)
+                    ZoomableScanImage(data: scan.imageData)
                 }
 
                 targetSection
