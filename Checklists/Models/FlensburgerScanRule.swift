@@ -30,7 +30,7 @@ enum FlensburgerScanRule {
     /// (10) batch printed under the barcode ("(10)4012168(15)…") — present and
     /// reliable on every carton — then falls back to the number left of the MHD.
     static func lot(fromLines lines: [String]) -> String? {
-        if let gs1 = gs1Batch(fromLines: lines) { return gs1 }
+        if let gs1 = GS1Parser.parse(lines).lot { return gs1 }
         return lotLeftOfMHD(fromLines: lines)
     }
 
@@ -50,35 +50,9 @@ enum FlensburgerScanRule {
     /// present and reliable on every carton and immune to how OCR groups the
     /// human-readable "MHD:" line.
     static func bestBefore(fromLines lines: [String]) -> Date? {
-        guard let regex = try? NSRegularExpression(pattern: "\\(15\\)\\s*([0-9]{6})") else { return nil }
-        for line in lines {
-            let range = NSRange(line.startIndex..., in: line)
-            guard let m = regex.firstMatch(in: line, range: range),
-                  let r = Range(m.range(at: 1), in: line) else { continue }
-            let digits = Array(String(line[r]))
-            guard let yy = Int(String(digits[0...1])),
-                  let mm = Int(String(digits[2...3])),
-                  let dd = Int(String(digits[4...5])),
-                  (1...12).contains(mm), (1...31).contains(dd) else { continue }
-            var c = DateComponents()
-            c.year = 2000 + yy; c.month = mm; c.day = dd
-            return Calendar(identifier: .gregorian).date(from: c)
-        }
-        return nil
+        GS1Parser.parse(lines).bestBefore
     }
 
-    /// The (10) batch from the human-readable GS1 string, if present.
-    private static func gs1Batch(fromLines lines: [String]) -> String? {
-        guard let regex = try? NSRegularExpression(pattern: "\\(10\\)\\s*([0-9]{3,})") else { return nil }
-        for line in lines {
-            let range = NSRange(line.startIndex..., in: line)
-            if let m = regex.firstMatch(in: line, range: range),
-               let r = Range(m.range(at: 1), in: line) {
-                return String(line[r])
-            }
-        }
-        return nil
-    }
 
     private static func lotLeftOfMHD(fromLines lines: [String]) -> String? {
         for line in lines {

@@ -10,6 +10,10 @@ import Foundation
 /// The review screen lets the user correct before anything is written.
 struct LabelFields: Equatable {
     var lotCode: String?
+    /// EAN / GTIN read from the label — the only identifier that reliably ties
+    /// a manufacturer's packaging back to the catalog, because the article
+    /// numbers printed there are the manufacturer's, not the supplying vendor's.
+    var ean: String?
     var bestBefore: Date?
     var originCountry: String?
     var originClassification: String?
@@ -33,11 +37,19 @@ enum LabelFieldParser {
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }
 
+        // The GS1 element string is machine-printed in a fixed grammar, so it
+        // wins over anything scraped out of prose below.
+        let gs1 = GS1Parser.parse(lines)
+        out.ean = gs1.gtin
+        out.bestBefore = gs1.bestBefore
+        out.lotCode = gs1.lot
+
         for (i, line) in lines.enumerated() {
-            if out.lotCode == nil,
-               OrderFieldNeedles.matches(line, OrderFieldNeedles.lot),
-               let value = capture("(?i)(?:lot|chargennr\\.?|charge\\w*|ch\\.?-?nr\\.?|ch\\.?)[:.\\s]*([A-Za-z0-9][A-Za-z0-9\\-./]{1,})", line) {
+            if out.lotCode == nil, let value = lotCode(in: line) {
                 out.lotCode = value
+            }
+            if out.ean == nil, let value = ean(in: line) {
+                out.ean = value
             }
             if out.bestBefore == nil,
                OrderFieldNeedles.matches(line, OrderFieldNeedles.bestBefore) {
@@ -193,6 +205,44 @@ enum LabelFieldParser {
         }
         if l.contains("eu") {
             return OriginClassifier.euAgri
+        }
+        return nil
+    }
+
+    /// A lot / batch code. The keyword may be followed by filler words before
+    /// the value ("LOT Nr:", "Chargen-Nr.", "Charge / Lot / Parti:"), which the
+    /// previous pattern captured *as* the value — storing "Nr" or "arge" as a
+    /// lot. Failing that, a bare EU lot marking ("L105673") is accepted.
+    static func lotCode(in line: String) -> String? {
+        let keyed = "(?i)\\b(?:lot|charge|chargen|ch)[a-zäöü]*\\.?"
+            + "(?:\\s*[-/.:]?\\s*(?:nr|no|num|parti|lot|charge)[a-zäöü]*\\.?)*"
+            + "\\s*[:.\\-]?\\s*([A-Za-z0-9][A-Za-z0-9\\-./]{2,})"
+        if let value = capture(keyed, line) {
+            let trimmed = value.trimmingCharacters(in: CharacterSet(charactersIn: " .:-"))
+            let filler = ["nr", "no", "num", "parti", "lot", "charge"]
+            if trimmed.count >= 3,
+               trimmed.contains(where: \.isNumber),
+               !filler.contains(trimmed.lowercased()) {
+                return trimmed
+            }
+        }
+        return capture("(?<![A-Za-z0-9])(L[0-9]{5,8})(?![0-9])", line)
+    }
+
+    /// A printed EAN / GTIN, tolerating the spacing barcodes are set with
+    /// ("4 012346 163703"). The GS1 check digit is enforced: OCR drops and
+    /// invents digits, and an unchecked near-miss would be stored as a
+    /// plausible but wrong EAN.
+    static func ean(in line: String) -> String? {
+        guard let regex = try? NSRegularExpression(
+            pattern: "(?<![0-9])([0-9](?:[0-9 ]{6,16})[0-9])(?![0-9])") else { return nil }
+        let ns = line as NSString
+        for m in regex.matches(in: line, range: NSRange(location: 0, length: ns.length))
+        where m.numberOfRanges > 1 {
+            let digits = ns.substring(with: m.range(at: 1)).replacingOccurrences(of: " ", with: "")
+            if [8, 12, 13, 14].contains(digits.count), GS1Parser.isValidGTIN(digits) {
+                return digits
+            }
         }
         return nil
     }

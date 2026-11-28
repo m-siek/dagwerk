@@ -1289,6 +1289,66 @@ struct ChecklistsTests {
         #expect(!mline.warehouseCollision)
     }
 
+    // MARK: - Label scanning: GS1, lot and EAN
+
+    // Verbatim Vision OCR from a Lebensbaum carton photographed in a Kornkraft
+    // delivery. The GS1 element string carries GTIN, best-before and lot, so it
+    // must win over the prose above it.
+    @Test func gs1ElementStringWinsOverProseOnLabel() throws {
+        let text = """
+        LEBENSBAUM
+        Bourbon-Vanille-Schoten Bio
+        Artikel-Nr.: 1680
+        MHD: 31.05.2028
+        Chargen-Nr.
+        104230
+        (01)04012346168098(15)280531(10)104230
+        """
+        let fields = LabelFieldParser.parse(text)
+        #expect(fields.lotCode == "104230")
+        #expect(fields.ean == "04012346168098")
+        #expect(fields.bestBefore == Calendar(identifier: .gregorian)
+            .date(from: DateComponents(year: 2028, month: 5, day: 31)))
+    }
+
+    // A GS1 day of 00 means "end of that month".
+    @Test func gs1DayZeroMeansEndOfMonth() throws {
+        let date = try #require(GS1Parser.date(fromYYMMDD: "290600"))
+        let parts = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: date)
+        #expect(parts.year == 2029)
+        #expect(parts.month == 6)
+        #expect(parts.day == 30)
+    }
+
+    // Real lot lines from the sample labels. The previous pattern captured the
+    // filler word instead of the value ("Nr", "n-Nr.", "arge") or found nothing.
+    @Test func lotCodeSurvivesFillerWordsAndBareEUMarking() {
+        #expect(LabelFieldParser.lotCode(in: "LOT Nr: 0000679-2525") == "0000679-2525")
+        #expect(LabelFieldParser.lotCode(in: "Chargen-Nr. 104230") == "104230")
+        #expect(LabelFieldParser.lotCode(in: "Charge / Lot / Parti: L618032") == "L618032")
+        #expect(LabelFieldParser.lotCode(in: "Chargenummer: 91045001") == "91045001")
+        #expect(LabelFieldParser.lotCode(in: "Charge: B44187.0") == "B44187.0")
+        // Bare EU lot marking, with no keyword anywhere on the line.
+        #expect(LabelFieldParser.lotCode(in: "Mindestens haltbar bis Ende: 07/2029 L105673") == "L105673")
+        // Not a lot: a keyword with no value must not invent one.
+        #expect(LabelFieldParser.lotCode(in: "Chargen-Nr.") == nil)
+        #expect(LabelFieldParser.lotCode(in: "Trocken lagern") == nil)
+    }
+
+    // EANs are printed with barcode spacing; OCR drops and invents digits, so
+    // the GS1 check digit decides what is trustworthy.
+    @Test func eanAcceptsSpacedDigitsAndRejectsBadCheckDigit() {
+        #expect(LabelFieldParser.ean(in: "4 012346 163703") == "4012346163703")
+        #expect(LabelFieldParser.ean(in: "4005394203064") == "4005394203064")
+        // OCR lost the leading digit - a valid-looking 12-digit run that fails.
+        #expect(LabelFieldParser.ean(in: "005394203064") == nil)
+        // Mangled GTIN from the Bode label.
+        #expect(LabelFieldParser.ean(in: "Artikel-GTIN: 405384551974:") == nil)
+        // Ordinary numbers on a label must never read as an EAN.
+        #expect(LabelFieldParser.ean(in: "KJ/kcal 1515/357") == nil)
+        #expect(LabelFieldParser.ean(in: "Tel.: 02634-94340") == nil)
+    }
+
     // MARK: - Flensburger ingredient-spec importer
 
     // A Flensburger product "Spezifikation" sheet: ingredients (Zutaten) rejoined
