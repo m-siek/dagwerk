@@ -16,6 +16,9 @@ struct PendingProductScan: Identifiable {
     let matchedProductID: NSManagedObjectID?
     let matchedVendorID: NSManagedObjectID?
     let suggestedName: String?
+    /// The vendor was inferred from a brand name on the label rather than from a
+    /// matched product or the vendor's own number — surfaced as a warning.
+    var vendorIsBrandGuess: Bool = false
 }
 
 /// Review-then-apply screen for a standalone product-label scan. Either fills an
@@ -241,6 +244,12 @@ struct ProductScanReviewSheet: View {
                 #if os(macOS)
                 .pickerStyle(.menu)
                 #endif
+                if scan.vendorIsBrandGuess, vendorID == scan.matchedVendorID {
+                    Label(L("scan.vendor.brandGuess", lang),
+                          systemImage: "exclamationmark.triangle")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                }
             }
         }
     }

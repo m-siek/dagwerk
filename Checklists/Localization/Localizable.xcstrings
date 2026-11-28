@@ -7340,6 +7340,23 @@
         }
       }
     },
+    "scan.vendor.brandGuess" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus dem Markennamen auf dem Etikett geraten. Bei Großhändlern steht dort der Hersteller, nicht der Lieferant — bitte prüfen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guessed from the brand on the label. For wholesalers that is the manufacturer, not the supplying vendor — please check."
+          }
+        }
+      }
+    },
     "scan.camera" : {
       "extractionState" : "manual",
       "localizations" : {

@@ -15,6 +15,13 @@ enum VendorScanMatcher {
     struct Match {
         let vendor: Vendor
         let score: Int
+        /// True when the only evidence was the vendor's *name* appearing in the
+        /// OCR text. Packaging carries the manufacturer's brand, and for a
+        /// wholesaler (Kornkraft delivering Bode, Lebensbaum, Sonett goods) that
+        /// is never the supplying vendor — so a name-only hit is a guess for the
+        /// user to confirm, not a fact to act on. A hit on the vendor's own
+        /// external number is hard evidence and clears this.
+        let brandNameOnly: Bool
     }
 
     static func bestMatch(for text: String, in context: NSManagedObjectContext) -> Match? {
@@ -29,6 +36,7 @@ enum VendorScanMatcher {
         var best: Match?
         for vendor in vendors {
             var score = 0
+            var numberHit = false
             for word in significantWords("\(vendor.companyName ?? "") \(vendor.displayName ?? "")") {
                 if textWords.contains(word) {
                     score += 10
@@ -38,9 +46,10 @@ enum VendorScanMatcher {
             }
             if let ext = vendor.externalNumber, ext.count >= 3, compact.contains(compacted(ext)) {
                 score += 20
+                numberHit = true
             }
             if score > 0, score > (best?.score ?? 0) {
-                best = Match(vendor: vendor, score: score)
+                best = Match(vendor: vendor, score: score, brandNameOnly: !numberHit)
             }
         }
         return best

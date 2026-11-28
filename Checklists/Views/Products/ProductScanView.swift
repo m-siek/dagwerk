@@ -195,7 +195,9 @@ struct ProductScanView: View {
                                              fields: fields,
                                              matchedProductID: match?.product.objectID,
                                              matchedVendorID: (match?.product.vendor ?? vendorMatch?.vendor)?.objectID,
-                                             suggestedName: suggestedName)
+                                             suggestedName: suggestedName,
+                                             vendorIsBrandGuess: match?.product.vendor == nil
+                                                 && (vendorMatch?.brandNameOnly ?? false))
         }
     }
 }
