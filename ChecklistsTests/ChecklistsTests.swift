@@ -1177,8 +1177,9 @@ struct ChecklistsTests {
 
         #expect(extracted.orderNumber == "AL12600314")
         #expect(extracted.orderDate != nil)
-        // Four positions, no Pfand deposit rows.
-        #expect(extracted.lines.count == 4)
+        // Five positions (2., 3., 4., 8., 9.) and none of the Pfand deposit
+        // rows, which carry no position number.
+        #expect(extracted.lines.count == 5)
         #expect(extracted.lines.allSatisfy { !$0.designation.contains("Pfand") })
 
         let tomaten = try #require(extracted.lines.first { $0.articleNumber == "AP00048" })
