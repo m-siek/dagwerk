@@ -163,6 +163,14 @@ struct ProductScanView: View {
             let vendor = match?.product.vendor ?? vendorMatch?.vendor
             var nameGuess = LabelFieldParser.productNameGuess(lines, vendorName: vendor?.displayLabel)
 
+            // Kornkraft's overlay sticker is boxed, so OCR returns its captions
+            // and values as two separate runs; only this rule can pair them.
+            if KornkraftScanRule.applies(to: vendor),
+               let overlay = KornkraftScanRule.overlay(fromLines: lines) {
+                if let lot = overlay.preferredLot { fields.lotCode = lot }
+                if let bb = overlay.bestBefore { fields.bestBefore = bb }
+            }
+
             if FlensburgerScanRule.applies(to: vendor) {
                 if let lot = FlensburgerScanRule.lot(fromLines: lines) {
                     fields.lotCode = lot

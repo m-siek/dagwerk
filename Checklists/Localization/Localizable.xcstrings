@@ -7119,6 +7119,23 @@
         }
       }
     },
+    "scan.additionalLabel" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Etikett verweist auf ein Zusatzetikett. MHD und Charge stehen dort — bitte auch das Zusatzetikett scannen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This label refers to an additional sticker. The best-before and batch are printed there — scan that sticker too."
+          }
+        }
+      }
+    },
     "scan.changeProduct" : {
       "extractionState" : "manual",
       "localizations" : {

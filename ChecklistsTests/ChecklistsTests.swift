@@ -1349,6 +1349,64 @@ struct ChecklistsTests {
         #expect(LabelFieldParser.ean(in: "Tel.: 02634-94340") == nil)
     }
 
+    // MARK: - Kornkraft overlay sticker
+
+    // Verbatim Vision OCR of the boxed sticker Kornkraft applies over a Davert
+    // sack. The values sit in ruled boxes, so OCR emits every caption first and
+    // then every value - no line holds both, which is why the generic
+    // line-by-line parser cannot read it.
+    @Test func kornkraftOverlayPairsCaptionColumnWithValueColumn() throws {
+        let lines = [
+            "Nettoeinwage:",        // OCR drops a letter
+            "Chargenummer:",
+            "MHD:",
+            "LOT Nr:",
+            "Papiersäcke: Ska",
+            "91045001",
+            "05.2030šŚ",            // OCR noise after the date
+            "0000679-2525",
+            "Bio Hagelzucker"
+        ]
+        let overlay = try #require(KornkraftScanRule.overlay(fromLines: lines))
+        #expect(overlay.chargeNumber == "91045001")
+        #expect(overlay.lotNumber == "0000679-2525")
+        // Chargennummer wins: it traces to the producer, LOT Nr is Kornkraft's
+        // own repack reference.
+        #expect(overlay.preferredLot == "91045001")
+        let parts = Calendar(identifier: .gregorian)
+            .dateComponents([.year, .month], from: try #require(overlay.bestBefore))
+        #expect(parts.year == 2030)
+        #expect(parts.month == 5)
+    }
+
+    // A label without the sticker must fall through untouched.
+    @Test func kornkraftOverlayIgnoresOrdinaryLabels() {
+        let lines = ["LEBENSBAUM", "Art.-Nr.: 1637", "Mindestens haltbar bis Ende: 07/2029", "L105673"]
+        #expect(KornkraftScanRule.overlay(fromLines: lines) == nil)
+    }
+
+    // "siehe Zusatzetikett" means the value is on a second sticker. The old
+    // fallback would have read the *next* line's date as the MHD.
+    @Test func additionalLabelDeferralIsFlaggedAndBlocksTheDateFallback() {
+        let text = """
+        Bio Pasta Superiore Lasagne
+        Mindestens haltbar bis: siehe Zusatzetikett
+        Byodo Naturkost GmbH, Leisederstraße 2, DE-84453 Mühldorf
+        Hergestellt am 14.02.2026
+        """
+        let fields = LabelFieldParser.parse(text)
+        #expect(fields.refersToAdditionalLabel)
+        #expect(fields.bestBefore == nil)   // must NOT adopt 14.02.2026
+    }
+
+    @Test func additionalLabelDeferralToleratesOCRMangling() {
+        #expect(LabelFieldParser.defersToAdditionalLabel("siehe Zusatzetikett"))
+        #expect(LabelFieldParser.defersToAdditionalLabel("slehe Zusatzetikett"))
+        #expect(LabelFieldParser.defersToAdditionalLabel("s. Etikett"))
+        #expect(!LabelFieldParser.defersToAdditionalLabel("Bio Hagelzucker"))
+        #expect(!LabelFieldParser.defersToAdditionalLabel("MHD: 31.05.2028"))
+    }
+
     // MARK: - Flensburger ingredient-spec importer
 
     // A Flensburger product "Spezifikation" sheet: ingredients (Zutaten) rejoined

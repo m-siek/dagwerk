@@ -10,6 +10,10 @@ import Foundation
 /// The review screen lets the user correct before anything is written.
 struct LabelFields: Equatable {
     var lotCode: String?
+    /// The label defers a value to a second sticker ("Mindestens haltbar bis:
+    /// siehe Zusatzetikett"). Nothing is missing from the scan — the other
+    /// sticker simply has to be photographed too.
+    var refersToAdditionalLabel = false
     /// EAN / GTIN read from the label — the only identifier that reliably ties
     /// a manufacturer's packaging back to the catalog, because the article
     /// numbers printed there are the manufacturer's, not the supplying vendor's.
@@ -51,13 +55,20 @@ enum LabelFieldParser {
             if out.ean == nil, let value = ean(in: line) {
                 out.ean = value
             }
+            if defersToAdditionalLabel(line) {
+                out.refersToAdditionalLabel = true
+            }
             if out.bestBefore == nil,
                OrderFieldNeedles.matches(line, OrderFieldNeedles.bestBefore) {
                 // The date usually sits on the keyword line, but OCR can split it
                 // onto the next line ("MHD:" then "30.11.27") — so fall through.
+                // Not, though, when the line says the date is on another sticker:
+                // the next line then belongs to something else entirely, and
+                // falling through would adopt an unrelated date as the MHD.
                 if let date = LabelDateParser.firstDate(in: line) {
                     out.bestBefore = date
-                } else if i + 1 < lines.count,
+                } else if !defersToAdditionalLabel(line),
+                          i + 1 < lines.count,
                           let date = LabelDateParser.firstDate(in: lines[i + 1]) {
                     out.bestBefore = date
                 }
@@ -207,6 +218,16 @@ enum LabelFieldParser {
             return OriginClassifier.euAgri
         }
         return nil
+    }
+
+    /// "siehe Zusatzetikett" / "s. Etikett" and friends — the value is printed
+    /// on a second sticker. OCR mangles the word freely ("slehe"), so the match
+    /// is on the distinctive noun rather than the whole phrase.
+    static func defersToAdditionalLabel(_ line: String) -> Bool {
+        let key = line.lowercased().folding(options: .diacriticInsensitive, locale: nil)
+        guard key.contains("etikett") else { return false }
+        return key.range(of: "s\\.?\\s*etikett|s[il]ehe|siehe|zusatzetikett|zweitetikett",
+                         options: .regularExpression) != nil
     }
 
     /// A lot / batch code. The keyword may be followed by filler words before

@@ -113,6 +113,7 @@ struct ProductScanReviewSheet: View {
                         TextField(L("scan.country", lang), text: $country)
                             .multilineTextAlignment(.trailing)
                     }
+                    additionalLabelNotice
                 } header: {
                     Text(L("scan.extracted", lang))
                 }
@@ -224,6 +225,15 @@ struct ProductScanReviewSheet: View {
     }
 
     // MARK: - Vendor
+
+    @ViewBuilder
+    private var additionalLabelNotice: some View {
+        if scan.fields.refersToAdditionalLabel {
+            Label(L("scan.additionalLabel", lang), systemImage: "doc.on.doc")
+                .font(.caption)
+                .foregroundStyle(.orange)
+        }
+    }
 
     @ViewBuilder
     private var vendorSection: some View {
