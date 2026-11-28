@@ -1262,6 +1262,9 @@ struct ChecklistsTests {
     @Test func warehouseNumberCollisionIsFlaggedNotMatched() throws {
         let context = makeContext()
         let vendor = makeVendor(in: context, profile: "RieckensOrderConfirmation")
+        // Routing reads `orderImportProfile`, not the product-list
+        // `importProfile` that makeVendor sets.
+        vendor.orderImportProfile = "RieckensOrderConfirmation"
         let product = Product(context: context)
         product.id = UUID()
         product.articleNumber = ""                 // no vendor number
