@@ -40,6 +40,12 @@ struct PersistenceController {
                 // / App Store) on the SAME device must never share one store,
                 // or CloudKit merges the two environments' data into duplicates.
                 // See `CloudEnvironment`.
+                // Refuse to open a store whose environment contradicts the
+                // one CloudKit was signed for — crashing here is strictly
+                // better than merging the two datasets.
+                if let reason = CloudEnvironment.mismatchReason {
+                    fatalError(reason)
+                }
                 let storeName = CloudEnvironment.isDevelopment
                     ? "DagwarkPublic-dev.sqlite"
                     : "DagwarkPublic-prod.sqlite"

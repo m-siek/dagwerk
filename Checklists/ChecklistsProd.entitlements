@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Release-Prod only: a locally built/signed app that talks to the
+	     PRODUCTION CloudKit public DB, so Production data can be reproduced
+	     without the archive → TestFlight → install round trip.
+	     `aps-environment` deliberately stays `development`: an Apple
+	     Development provisioning profile does not grant the production push
+	     entitlement, so forcing it here breaks automatic signing. CloudKit
+	     picks its database from `icloud-container-environment` alone; the
+	     only cost is no silent push, i.e. sync runs on launch/foreground
+	     instead of arriving instantly. -->
+	<key>aps-environment</key>
+	<string>development</string>
+	<key>com.apple.developer.aps-environment</key>
+	<string>development</string>
+	<key>com.apple.developer.icloud-container-environment</key>
+	<string>Production</string>
+	<key>com.apple.developer.icloud-container-identifiers</key>
+	<array>
+		<string>iCloud.AnkerwerkChecklists</string>
+	</array>
+	<key>com.apple.developer.icloud-services</key>
+	<array>
+		<string>CloudKit</string>
+	</array>
+</dict>
+</plist>
