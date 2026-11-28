@@ -7918,6 +7918,57 @@
         }
       }
     },
+    "sync.alarm.body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die iCloud-Synchronisierung hat Datensätze auf diesem Gerät gelöscht. Eine solche Löschung kann nicht vorab abgefangen werden — vor der Synchronisierung wurde jedoch ein Snapshot angelegt. Wiederherstellen über Einstellungen → Backup."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud sync deleted records on this device. Such a deletion cannot be intercepted beforehand — but a snapshot was taken before syncing. Restore it via Settings → Backup."
+          }
+        }
+      }
+    },
+    "sync.alarm.snapshot" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Snapshot"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Snapshot"
+          }
+        }
+      }
+    },
+    "sync.alarm.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synchronisierung hat Daten gelöscht"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sync deleted data"
+          }
+        }
+      }
+    },
     "templates.addItem" : {
       "extractionState" : "manual",
       "localizations" : {

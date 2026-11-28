@@ -15,6 +15,7 @@ struct VollgutApp: App {
     @StateObject private var session = Session()
     @StateObject private var router = AppRouter()
     @StateObject private var syncMonitor = CloudSyncMonitor()
+    @StateObject private var syncSafeguard = SyncSafeguard()
 
     var body: some Scene {
         WindowGroup {
@@ -24,7 +25,12 @@ struct VollgutApp: App {
                 .environmentObject(session)
                 .environmentObject(router)
                 .environmentObject(syncMonitor)
+                .environmentObject(syncSafeguard)
                 .environment(\.locale, languageManager.locale)
+                .task {
+                    syncSafeguard.start(container: persistenceController.container,
+                                        inMemory: persistenceController.inMemory)
+                }
         }
 
         #if os(macOS)
@@ -47,6 +53,7 @@ struct AppEntryView: View {
     @Environment(\.scenePhase) private var scenePhase
     @EnvironmentObject private var lang: LanguageManager
     @EnvironmentObject private var session: Session
+    @EnvironmentObject private var safeguard: SyncSafeguard
     @AppStorage(AuthSettings.passwordRequiredKey) private var passwordRequired = true
 
     @State private var openRepeatingTasks: [Checklist] = []
@@ -58,6 +65,15 @@ struct AppEntryView: View {
     /// each login so the next app start (which requires a fresh login) re-asks
     /// until the user confirms.
     @State private var whatsNewPromptedThisSession = false
+
+    private func alarmMessage(_ alarm: SyncSafeguard.DeletionAlarm) -> String {
+        var text = L("sync.alarm.body", lang)
+        text += "\n\n\(alarm.total) — \(alarm.summary)"
+        if let path = alarm.snapshotPath {
+            text += "\n\n\(L("sync.alarm.snapshot", lang)): \(path)"
+        }
+        return text
+    }
 
     var body: some View {
         Group {
@@ -88,6 +104,14 @@ struct AppEntryView: View {
                 DevEnvironmentBanner()
                     .environmentObject(lang)
             }
+        }
+        .alert(L("sync.alarm.title", lang),
+               isPresented: Binding(get: { safeguard.alarm != nil },
+                                    set: { if !$0 { safeguard.alarm = nil } }),
+               presenting: safeguard.alarm) { _ in
+            Button(L("common.done", lang), role: .cancel) { safeguard.alarm = nil }
+        } message: { alarm in
+            Text(alarmMessage(alarm))
         }
         .task {
             OrphanProductLinker.linkAll(in: viewContext)
