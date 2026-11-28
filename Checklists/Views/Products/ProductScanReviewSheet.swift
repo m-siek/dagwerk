@@ -49,6 +49,7 @@ struct ProductScanReviewSheet: View {
     @State private var lot: String
     @State private var hasBestBefore: Bool
     @State private var bestBefore: Date
+    @State private var ean: String
     @State private var country: String
     @State private var ingredients: String
     @State private var allergens: String
@@ -62,6 +63,7 @@ struct ProductScanReviewSheet: View {
         _designation = State(initialValue: scan.suggestedName ?? "")
         _articleNumber = State(initialValue: scan.fields.articleNumber ?? "")
         _lot = State(initialValue: scan.fields.lotCode ?? "")
+        _ean = State(initialValue: scan.fields.ean ?? "")
         _hasBestBefore = State(initialValue: scan.fields.bestBefore != nil)
         _bestBefore = State(initialValue: scan.fields.bestBefore ?? Date())
         _country = State(initialValue: scan.fields.originCountry ?? "")
@@ -99,6 +101,10 @@ struct ProductScanReviewSheet: View {
                 Section {
                     LabeledContent(L("product.articleNumber", lang)) {
                         TextField(L("product.articleNumber", lang), text: $articleNumber)
+                            .multilineTextAlignment(.trailing)
+                    }
+                    LabeledContent(L("product.ean", lang)) {
+                        TextField(L("product.ean", lang), text: $ean)
                             .multilineTextAlignment(.trailing)
                     }
                     LabeledContent(L("orders.labels.column.lot", lang)) {
@@ -290,6 +296,7 @@ struct ProductScanReviewSheet: View {
         product.vendor = vendor
         product.manufacturer = vendor.displayLabel
         product.articleNumber = articleNumber.trimmingCharacters(in: .whitespacesAndNewlines)
+        product.ean = ean.trimmingCharacters(in: .whitespacesAndNewlines)
         product.ingredients = ingredients.trimmingCharacters(in: .whitespacesAndNewlines)
         product.allergens = allergens.trimmingCharacters(in: .whitespacesAndNewlines)
         product.originCountry = country.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -309,6 +316,7 @@ struct ProductScanReviewSheet: View {
     private func fillExisting() {
         guard let product else { return }
         fillIfEmpty(\.articleNumber, articleNumber)
+        fillIfEmpty(\.ean, ean)
         fillIfEmpty(\.ingredients, ingredients)
         fillIfEmpty(\.allergens, allergens)
         fillIfEmpty(\.originCountry, country)
