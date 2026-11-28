@@ -79,6 +79,7 @@ enum VendorOrderImporterRegistry {
         RieckensOrderPDFImporter.self,
         RieckensOrderConfirmationImporter.self,
         KornkraftOrderImporter.self,
+        KornkraftInvoiceImporter.self,
         GutRosenkrantzOrderImporter.self,
         FlensburgerDrageeOrderImporter.self,
         FlensburgerDrageeDeliveryNoteImporter.self,

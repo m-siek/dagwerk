@@ -31,6 +31,15 @@ enum KornkraftOrderImporter: VendorOrderImporter {
     static let displayName = "Kornkraft Naturkost"
     static let documentKind: OrderDocumentKind = .orderConfirmation
 
+    /// Distinguishes the mail order confirmation from the invoice PDF, which
+    /// `KornkraftInvoiceImporter` claims via "Rechnung Nr." — neither phrase
+    /// appears in the other document, so the two never collide.
+    static func matches(text: String) -> Bool {
+        let lower = text.lowercased()
+        return lower.contains("bestellung vom")
+            || (lower.contains("artnr") && lower.contains("gebinde"))
+    }
+
     private static let headerLabels: Set<String> = [
         "ArtNr", "Beschreibung", "Einzelpreis", "Gebinde", "Anzahl", "Preis"
     ]

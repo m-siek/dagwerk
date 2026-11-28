@@ -1527,6 +1527,100 @@ struct ChecklistsTests {
         #expect(soap.unit == "l")
     }
 
+    // Kornkraft invoice PDF (clean embedded text layer, one item per line).
+    // Verbatim slice of a real invoice: the eVK column is present on some rows
+    // and absent on others, one description wraps so its prices land on the
+    // next line (and its country "MG" is split M … G), and three blocks must
+    // never be imported - the Kraftstoff-Pauschale service row, the "Nicht
+    // lieferbare Artikel" block, and the Pfandlieferungen block.
+    @Test func kornkraftInvoiceImporterParsesItemsAndSkipsNonGoods() throws {
+        let context = makeContext()
+        let vendor = makeVendor(in: context, profile: "KornkraftInvoice")
+        let text = """
+        Vollgut UG
+        Krusenrotter Weg 121
+        24113 Kiel
+        Rechnung Nr. 1153589
+        Datum
+        Rechnung 26.11.2026
+        Kunden Nr. 11259
+        Artikel Menge VPE Bezeichnung BvH HK Kl IK Ld eVK(€) Einzel(€)
+        Gesamt(€)
+        97051 1 1 x Kraftstoff-Pauschale KK 5,80 5,80 N*
+        Auftrag 1082116 geliefert am 27.11.2026
+        36150 3 6 x 420 g Tomaten Passata im Pfandglas UNV C% DE 2,89 1,88 33,84
+        29910 1 20 kg Schoko Cornflakes, lose *LN* C% DE 9,69 193,80
+        44457 1 8 x 1 Stück Bourbon-Vanille Schote LEB EG M
+        3,79 2,23 17,84 N
+        G
+        61888 2 1 x 10 l Geschirrspülmittel Sensitiv SNT WP DE 30,99 19,36 38,72 *
+        Nicht lieferbare Artikel zu Auftrag 1082116
+        20145 5 kg Nackthafer Bioland Bvh KK DB DE 2,30 0,00
+        Pfandlieferungen
+        99346 1 IFCO - LiftLock (schw./grün) 3,50 3,50
+        99563 3 Circujar (6x0,44l) 3,50 10,50
+        Summe Netto-Umsatz im aktuellen Jahr (2026): 2391,85 €
+        """
+        let extracted = KornkraftInvoiceImporter.extract(text: text, vendor: vendor, in: context)
+
+        #expect(extracted.orderNumber == "1153589")
+        #expect(extracted.customerNumber == "11259")
+        #expect(extracted.orderDate != nil)
+
+        // Only the four delivered goods rows.
+        #expect(extracted.lines.count == 4)
+        let numbers = Set(extracted.lines.map(\.articleNumber))
+        #expect(numbers == ["36150", "29910", "44457", "61888"])
+        // The postal code above the table header is not an article.
+        #expect(!numbers.contains("24113"))
+
+        // Three prices: eVK / Einzel / Gesamt - the unit price is Einzel.
+        let passata = try #require(extracted.lines.first { $0.articleNumber == "36150" })
+        #expect(passata.amount == 3)
+        #expect(passata.measure == "6 x 420")
+        #expect(passata.unit == "g")
+        #expect(passata.designation == "Tomaten Passata im Pfandglas")
+        #expect(passata.unitPrice == 1.88)
+        #expect(passata.originCountry == "DE")
+
+        // Two prices only: Einzel / Gesamt, read from the right.
+        let cornflakes = try #require(extracted.lines.first { $0.articleNumber == "29910" })
+        #expect(cornflakes.designation == "Schoko Cornflakes, lose")
+        #expect(cornflakes.unitPrice == 9.69)
+        #expect(cornflakes.measure == "20")
+        #expect(cornflakes.unit == "kg")
+
+        // Wrapped row: prices pulled from the following line, split country dropped.
+        let vanilla = try #require(extracted.lines.first { $0.articleNumber == "44457" })
+        #expect(vanilla.amount == 1)
+        #expect(vanilla.designation == "Bourbon-Vanille Schote")
+        #expect(vanilla.measure == "8 x 1")
+        #expect(vanilla.unit == "Stück")
+        #expect(vanilla.unitPrice == 2.23)
+        #expect(vanilla.originCountry == "")
+    }
+
+    // The two Kornkraft importers share a displayName so the registry can route
+    // by signature; the signatures must never both claim the same document.
+    @Test func kornkraftImporterSignaturesAreMutuallyExclusive() {
+        let invoice = """
+        Rechnung Nr. 1153589
+        Kunden Nr. 11259
+        Artikel Menge VPE Bezeichnung BvH HK Kl IK Ld eVK(€) Einzel(€)
+        """
+        let confirmation = """
+        Bestellung vom 17.08.2026 15:12:43
+        Kundennummer
+        ArtNr
+        Beschreibung
+        Gebinde
+        """
+        #expect(KornkraftInvoiceImporter.matches(text: invoice))
+        #expect(!KornkraftOrderImporter.matches(text: invoice))
+        #expect(KornkraftOrderImporter.matches(text: confirmation))
+        #expect(!KornkraftInvoiceImporter.matches(text: confirmation))
+    }
+
     // Gut Rosenkrantz invoice (Ausgangsrechnung). Verbatim `PDFDocument.string`
     // slice — the real reflow scatters each item's tokens across lines: Charge
     // on its own line, Artikelnr. sometimes inline / sometimes standalone,
