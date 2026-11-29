@@ -153,9 +153,10 @@ struct ScanProductDetailsSheet: View {
             }
             ForEach($rows) { $row in
                 Section {
+                    matchedProductHeader(row)
                     rowBody($row)
                 } header: {
-                    Text(header(for: row))
+                    Text(row.fileName)
                 }
             }
         }
@@ -208,12 +209,36 @@ struct ScanProductDetailsSheet: View {
         rows.reduce(0) { $0 + $1.proposals.filter(\.isSelected).count }
     }
 
-    private func header(for row: Row) -> String {
-        guard let id = row.matchedProductID,
-              let product = try? viewContext.existingObject(with: id) as? Product else {
-            return "\(row.fileName) — \(L("scan.noMatch", lang))"
+    /// The catalog product this photo was matched to. Shown in full - name and
+    /// both article numbers - because the numbers printed on a label are the
+    /// *manufacturer's*, so it is otherwise impossible to tell whether the row
+    /// is showing a real catalog hit or something read off the packaging.
+    @ViewBuilder
+    private func matchedProductHeader(_ row: Row) -> some View {
+        if let id = row.matchedProductID,
+           let product = try? viewContext.existingObject(with: id) as? Product {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(product.designation ?? "—")
+                    .font(.callout.weight(.semibold))
+                LabeledContent(L("product.articleNumber", lang)) {
+                    Text(displayed(product.articleNumber))
+                }
+                LabeledContent(L("product.warehouseArticleNumber", lang)) {
+                    Text(displayed(product.warehouseArticleNumber))
+                }
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        } else {
+            Text(L("scan.noMatch", lang))
+                .font(.caption)
+                .foregroundStyle(.orange)
         }
-        return "\(row.fileName) → \(product.designation ?? product.articleNumber ?? "")"
+    }
+
+    private func displayed(_ value: String?) -> String {
+        let trimmed = (value ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? "—" : trimmed
     }
 
     private func assign(_ product: Product) {

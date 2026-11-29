@@ -25,11 +25,14 @@ enum ProductScanMatcher {
         guard let products = try? context.fetch(request), !products.isEmpty else { return nil }
 
         let compact = compacted(text)
-        let lowered = text.lowercased()
+        // Folded, not merely lowercased: OCR mangles umlauts freely
+        // ("Kreuzkümmel" → "Kreuzkummel"), and the project's search convention
+        // is case- and diacritic-insensitive throughout.
+        let folded = folded(text)
 
         var best: Match?
         for product in products {
-            let s = score(product, compact: compact, lowered: lowered)
+            let s = score(product, compact: compact, lowered: folded)
             if s > 0, s > (best?.score ?? 0) {
                 best = Match(product: product, score: s)
             }
@@ -45,7 +48,10 @@ enum ProductScanMatcher {
         for (number, weight) in [(product.articleNumber, 60),
                                  (product.manufacturerArticleNumber, 50),
                                  (product.warehouseArticleNumber, 50)] {
-            if let n = number, n.count >= 3, compact.contains(compacted(n)) {
+            // Four characters minimum: `compact` has had all punctuation and
+            // spacing stripped, so a three-digit number matches inside any EAN,
+            // date or nutrition figure on the label and outscores a real hit.
+            if let n = number, compacted(n).count >= 4, compact.contains(compacted(n)) {
                 score += weight
             }
         }
@@ -61,8 +67,12 @@ enum ProductScanMatcher {
     }
 
     private static func significantWords(_ s: String) -> [String] {
-        s.lowercased()
+        folded(s)
             .components(separatedBy: CharacterSet.alphanumerics.inverted)
             .filter { $0.count >= 4 }
+    }
+
+    private static func folded(_ s: String) -> String {
+        s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
     }
 }

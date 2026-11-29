@@ -1349,6 +1349,38 @@ struct ChecklistsTests {
         #expect(LabelFieldParser.ean(in: "Tel.: 02634-94340") == nil)
     }
 
+    // MARK: - Product scan matching
+
+    // OCR routinely mangles umlauts, and the label carries the *manufacturer's*
+    // article number, never Kornkraft's - so the name is all there is to go on.
+    @Test func productScanMatcherFoldsDiacriticsWhenMatchingNames() throws {
+        let context = makeContext()
+        let product = Product(context: context)
+        product.id = UUID()
+        product.designation = "Kreuzkümmel, ganz lose"
+        product.articleNumber = "44365"           // Kornkraft's, absent from the label
+
+        let text = """
+        Kreuzkummel (Kumin), Bio ganz
+        Art.-Nr.: 1637
+        L105673
+        """
+        let match = try #require(ProductScanMatcher.bestMatch(for: text, in: context))
+        #expect(match.product.objectID == product.objectID)
+    }
+
+    // `compact` has all spacing and punctuation stripped, so a short number
+    // matches inside any EAN or date on the label and outranks a real hit.
+    @Test func productScanMatcherIgnoresShortNumbersBuriedInOtherFigures() {
+        let context = makeContext()
+        let decoy = Product(context: context)
+        decoy.id = UUID()
+        decoy.designation = "Unrelated"
+        decoy.warehouseArticleNumber = "163"      // sits inside the EAN below
+
+        #expect(ProductScanMatcher.bestMatch(for: "4 012346 163703", in: context) == nil)
+    }
+
     // MARK: - Product detail proposals from a label
 
     @Test func productDetailProposalsPreselectBlanksAndNotOverwrites() throws {
