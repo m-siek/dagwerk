@@ -37,6 +37,7 @@ struct ScanReviewSheet: View {
     @State private var country: String
     @State private var classification: String
     @State private var showFullText = false
+    @State private var proposals: [ProductFieldProposal] = []
 
     init(checklist: Checklist, scan: PendingScan) {
         self.checklist = checklist
@@ -94,6 +95,19 @@ struct ScanReviewSheet: View {
                     }
                 }
 
+                if !proposals.isEmpty {
+                    Section {
+                        ForEach($proposals) { $proposal in
+                            ProductFieldProposalRow(proposal: $proposal)
+                        }
+                    } header: {
+                        Text(L("scanDetails.sectionTitle", lang))
+                    } footer: {
+                        Text(L("scanDetails.sectionHint", lang))
+                            .font(.caption)
+                    }
+                }
+
                 Section {
                     Toggle(L("scan.keepImage", lang), isOn: $keepImage)
                 }
@@ -108,6 +122,8 @@ struct ScanReviewSheet: View {
                 }
             }
             .formStyle(.grouped)
+            .onAppear { refreshProposals() }
+            .onChange(of: selectedItemID) { _, _ in refreshProposals() }
             .navigationTitle(L("scan.review.title", lang))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -136,9 +152,25 @@ struct ScanReviewSheet: View {
         return item.itemDescription ?? ""
     }
 
+    /// The product behind the currently matched checklist item, if any.
+    private var selectedProduct: Product? {
+        selectedItemID
+            .flatMap { try? viewContext.existingObject(with: $0) as? ChecklistItem }?
+            .product
+    }
+
+    /// The label is often a fuller description of the product than anything the
+    /// vendor sent, so goods-in is a natural moment to improve the catalog.
+    private func refreshProposals() {
+        proposals = ProductDetailProposals.make(from: scan.fields, for: selectedProduct)
+    }
+
     private func apply() {
         let item = selectedItemID.flatMap {
             try? viewContext.existingObject(with: $0) as? ChecklistItem
+        }
+        if let product = item?.product {
+            ProductDetailProposals.apply(proposals, to: product)
         }
         let fields = LabelFields(
             lotCode: lot.isEmpty ? nil : lot,

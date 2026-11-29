@@ -22,6 +22,7 @@ struct ProductListView: View {
     @State private var showingCreateOrder = false
     @State private var showingImportPDF = false
     @State private var showingPrintLabels = false
+    @State private var showingScanDetails = false
     @State private var search: String = ""
 
     init(vendor: Vendor? = nil, inStockOnly: Bool = false) {
@@ -93,6 +94,14 @@ struct ProductListView: View {
                     }
                     .help(L("labelsPrint.title", lang))
                 }
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        showingScanDetails = true
+                    } label: {
+                        Label(L("products.scanDetails", lang), systemImage: "text.viewfinder")
+                    }
+                    .help(L("products.scanDetails", lang))
+                }
                 if vendor == nil {
                     ToolbarItem(placement: .primaryAction) {
                         Button {
@@ -124,6 +133,11 @@ struct ProductListView: View {
                     }
                 }
             }
+        }
+        .sheet(isPresented: $showingScanDetails) {
+            ScanProductDetailsSheet()
+                .environment(\.managedObjectContext, viewContext)
+                .environmentObject(lang)
         }
         .sheet(isPresented: $showingNew) {
             NavigationStack {

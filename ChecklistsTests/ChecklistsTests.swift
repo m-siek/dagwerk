@@ -1349,6 +1349,66 @@ struct ChecklistsTests {
         #expect(LabelFieldParser.ean(in: "Tel.: 02634-94340") == nil)
     }
 
+    // MARK: - Product detail proposals from a label
+
+    @Test func productDetailProposalsPreselectBlanksAndNotOverwrites() throws {
+        let context = makeContext()
+        let product = Product(context: context)
+        product.id = UUID()
+        product.designation = "Kreuzkümmel, ganz lose"
+        product.originCountry = "Deutschland"        // already set, and wrong
+        // ean / ingredients are empty
+
+        let fields = LabelFields(ean: "4012346163703",
+                                 originCountry: "Indien",
+                                 ingredients: "Kreuzkümmel* aus ökologischem Landbau")
+        let proposals = ProductDetailProposals.make(from: fields, for: product)
+
+        let byField = Dictionary(uniqueKeysWithValues: proposals.map { ($0.field, $0) })
+        // Filling a blank is pre-selected.
+        #expect(byField[.ean]?.isSelected == true)
+        #expect(byField[.ingredients]?.isSelected == true)
+        // Replacing an existing value is offered but NOT pre-selected.
+        let country = try #require(byField[.originCountry])
+        #expect(country.overwrites)
+        #expect(country.isSelected == false)
+        #expect(country.current == "Deutschland")
+        #expect(country.scanned == "Indien")
+    }
+
+    // Nothing to decide when the label adds nothing.
+    @Test func productDetailProposalsSkipEmptyAndUnchangedFields() {
+        let context = makeContext()
+        let product = Product(context: context)
+        product.id = UUID()
+        product.ean = "4012346163703"
+        let fields = LabelFields(ean: "4012346163703")
+        #expect(ProductDetailProposals.make(from: fields, for: product).isEmpty)
+    }
+
+    @Test func productDetailProposalsApplyOnlySelectedFields() throws {
+        let context = makeContext()
+        let product = Product(context: context)
+        product.id = UUID()
+        product.originCountry = "Deutschland"
+
+        let fields = LabelFields(ean: "4012346163703", originCountry: "Indien")
+        var proposals = ProductDetailProposals.make(from: fields, for: product)
+        #expect(proposals.count == 2)
+        // Opt in to the overwrite, leave the rest as defaulted.
+        for i in proposals.indices where proposals[i].field == .originCountry {
+            proposals[i].isSelected = true
+        }
+        let changed = ProductDetailProposals.apply(proposals, to: product)
+        #expect(changed == 2)
+        #expect(product.originCountry == "Indien")
+        #expect(product.ean == "4012346163703")
+
+        // Deselecting everything writes nothing.
+        let untouched = ProductDetailProposals.make(from: fields, for: product)
+        #expect(untouched.isEmpty)
+    }
+
     // MARK: - Kornkraft overlay sticker
 
     // Verbatim Vision OCR of the boxed sticker Kornkraft applies over a Davert
