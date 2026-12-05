@@ -51,7 +51,7 @@ macOS app is sandboxed (`ENABLE_APP_SANDBOX = YES`). Sandbox file access is driv
 
 ## UI conventions
 
-- **Search**: case- AND diacritic-insensitive — `string.range(of: query, options: [.caseInsensitive, .diacriticInsensitive]) != nil`. Lowercased `.contains` is wrong here (German users type "muesli" expecting to find "Müsli").
+- **Search**: case- AND diacritic-insensitive. Fold **both** sides once and test containment — `value.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).contains(foldedQuery)` — as `ProductSearch` and `ProductScanMatcher` do. `range(of:query, options:)` returns identical results (verified case by case) but runs a locale-aware search per call; at ~1500 products × 6 fields that froze the UI on every keystroke. A plain lowercased `.contains` is still wrong: folding is what makes "musli" find "Müsli" and "weissbier" find "Weißbier". It does **not** transliterate ue↔ü — "muesli" does **not** find "Müsli", with either approach. This file previously claimed it did; it never has.
 - **Tooltips**: every toolbar / icon button has `.help(...)` with the same localized string as its `Label`.
 - **Vendor display**: use `vendor.displayLabel` (computed: `displayName ?? companyName`) for any vendor name shown in UI.
 

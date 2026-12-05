@@ -201,17 +201,7 @@ struct ProductListView: View {
     }
 
     private var filtered: [Product] {
-        let trimmed = search.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return Array(products) }
-        let opts: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
-        return products.filter { p in
-            (p.articleNumber ?? "").range(of: trimmed, options: opts) != nil
-                || (p.designation ?? "").range(of: trimmed, options: opts) != nil
-                || (p.ean ?? "").range(of: trimmed, options: opts) != nil
-                || (p.manufacturer ?? "").range(of: trimmed, options: opts) != nil
-                || (p.plu ?? "").range(of: trimmed, options: opts) != nil
-                || (p.warehouseArticleNumber ?? "").range(of: trimmed, options: opts) != nil
-        }
+        ProductSearch.filter(Array(products), query: search)
     }
 
     @ViewBuilder

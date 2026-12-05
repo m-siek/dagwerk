@@ -2990,4 +2990,69 @@ struct ChecklistsTests {
         let byNameDescending = rows.sorted(using: StockSort.designation.comparator(ascending: false))
         #expect(byNameDescending.map(\.designation) == ["Quinoa", "Mandeln", "Anis"])
     }
+
+    // MARK: - Product search
+
+    private func makeProduct(in context: NSManagedObjectContext,
+                             designation: String = "",
+                             articleNumber: String = "",
+                             plu: String = "",
+                             ean: String = "") -> Product {
+        let product = Product(context: context)
+        product.id = UUID()
+        product.designation = designation
+        product.articleNumber = articleNumber
+        product.plu = plu
+        product.ean = ean
+        return product
+    }
+
+    /// Folding lets a keyboard-lazy "musli" find "Müsli" and "weissbier" find
+    /// "Weissbier"/"Weißbier". It does NOT transliterate ue↔ü, so "muesli"
+    /// misses — true of `range(of:options:)` too, which this replaced.
+    @Test func productSearchFoldsCaseAndDiacritics() {
+        let context = makeContext()
+        let muesli = makeProduct(in: context, designation: "Müsli Knusper")
+        let beer = makeProduct(in: context, designation: "Weißbier hell")
+
+        for query in ["musli", "MÜSLI", "müsli", "Knusper"] {
+            #expect(ProductSearch.filter([muesli], query: query).count == 1,
+                    "query \(query) should match")
+        }
+        #expect(ProductSearch.filter([beer], query: "weissbier").count == 1)
+        #expect(ProductSearch.filter([muesli], query: "muesli").isEmpty)
+        #expect(ProductSearch.filter([muesli], query: "Hafer").isEmpty)
+    }
+
+    /// A query below the minimum matches nearly everything while costing a full
+    /// scan, so it is not searched at all — the list stays unfiltered.
+    @Test func productSearchLeavesShortQueriesUnfiltered() {
+        let context = makeContext()
+        let products = [makeProduct(in: context, designation: "Quinoa"),
+                        makeProduct(in: context, designation: "Mandeln")]
+
+        #expect(ProductSearch.minimumQueryLength == 4)
+        for query in ["", "Q", "Qu", "Qui", "  Qui  "] {
+            #expect(ProductSearch.filter(products, query: query).count == 2,
+                    "query \(query) should not filter")
+        }
+        #expect(ProductSearch.filter(products, query: "Quin").count == 1)
+    }
+
+    @Test func productSearchCoversEveryIndexedField() {
+        let context = makeContext()
+        let product = makeProduct(in: context,
+                                  designation: "Kreuzkümmel",
+                                  articleNumber: "44365",
+                                  plu: "1234",
+                                  ean: "4005514001234")
+        product.warehouseArticleNumber = "LAGER-7788"
+        product.manufacturer = "Lebensbaum"
+
+        for query in ["Kreuzkummel", "44365", "1234", "4005514001234",
+                      "LAGER-7788", "lebensbaum"] {
+            #expect(ProductSearch.filter([product], query: query).count == 1,
+                    "query \(query) should match")
+        }
+    }
 }
