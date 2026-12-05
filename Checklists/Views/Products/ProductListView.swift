@@ -51,6 +51,12 @@ struct ProductListView: View {
             if products.isEmpty {
                 ContentUnavailableView(L("products.empty", lang),
                                        systemImage: "shippingbox")
+            } else if inStockOnly {
+                StockTable(products: filtered,
+                           isAdmin: isAdmin,
+                           onEdit: { editingProduct = $0 },
+                           onArchive: archive)
+                    .searchable(text: $search, prompt: Text(L("products.search", lang)))
             } else {
                 List {
                     ForEach(filtered) { product in
@@ -200,6 +206,8 @@ struct ProductListView: View {
                 || (p.designation ?? "").range(of: trimmed, options: opts) != nil
                 || (p.ean ?? "").range(of: trimmed, options: opts) != nil
                 || (p.manufacturer ?? "").range(of: trimmed, options: opts) != nil
+                || (p.plu ?? "").range(of: trimmed, options: opts) != nil
+                || (p.warehouseArticleNumber ?? "").range(of: trimmed, options: opts) != nil
         }
     }
 

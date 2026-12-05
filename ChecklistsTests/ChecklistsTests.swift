@@ -2924,4 +2924,70 @@ struct ChecklistsTests {
         #expect(byLabel["Artikel"]?.textValue == nil)
         #expect(byLabel["Wie erwartet?"]?.boolValue == false)
     }
+
+    // MARK: - Storage location
+
+    @Test func storageLocationRoundTripsThroughProduct() {
+        let context = makeContext()
+        let product = Product(context: context)
+        product.id = UUID()
+
+        #expect(product.storage == nil)
+
+        product.storage = .cellar
+        #expect(product.storageLocation == "cellar")
+        #expect(product.storage == .cellar)
+
+        product.storage = nil
+        #expect(product.storageLocation == "")
+        #expect(product.storage == nil)
+    }
+
+    /// A value written by a newer build must degrade to "unassigned" rather
+    /// than crash or be reported as one of the known locations.
+    @Test func unknownStorageLocationReadsAsUnassigned() {
+        let context = makeContext()
+        let product = Product(context: context)
+        product.id = UUID()
+        product.storageLocation = "rooftop"
+
+        #expect(product.storage == nil)
+    }
+
+    @Test func stockSortMapsEveryColumnBackFromItsKeyPath() {
+        for sort in StockSort.allCases {
+            #expect(StockSort(keyPath: sort.keyPath) == sort)
+        }
+        #expect(StockSort(keyPath: nil) == nil)
+        #expect(StockSort(keyPath: \StockRow.manufacturer) == nil)
+    }
+
+    @Test func stockRowsSortByTheClickedColumn() {
+        let context = makeContext()
+        func row(plu: String, location: String, designation: String) -> StockRow {
+            let product = Product(context: context)
+            product.id = UUID()
+            return StockRow(id: product.objectID,
+                            plu: plu,
+                            warehouseNumber: "",
+                            locationLabel: location,
+                            designation: designation,
+                            articleNumber: "",
+                            manufacturerArticleNumber: "",
+                            manufacturer: "",
+                            salesPrice: 0)
+        }
+        let rows = [row(plu: "0300", location: "Laden", designation: "Quinoa"),
+                    row(plu: "0100", location: "Keller", designation: "Anis"),
+                    row(plu: "0200", location: "Ladenlager", designation: "Mandeln")]
+
+        let byPLU = rows.sorted(using: StockSort.plu.comparator(ascending: true))
+        #expect(byPLU.map(\.plu) == ["0100", "0200", "0300"])
+
+        let byLocation = rows.sorted(using: StockSort.location.comparator(ascending: true))
+        #expect(byLocation.map(\.locationLabel) == ["Keller", "Laden", "Ladenlager"])
+
+        let byNameDescending = rows.sorted(using: StockSort.designation.comparator(ascending: false))
+        #expect(byNameDescending.map(\.designation) == ["Quinoa", "Mandeln", "Anis"])
+    }
 }

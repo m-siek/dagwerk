@@ -47,6 +47,7 @@ struct ProductEditorView: View {
     @State private var hasBestBefore = false
     @State private var bestBefore = Date()
     @State private var originCountry = ""
+    @State private var storage: StorageLocation?
     @State private var showMoreNumbers = false
 
     @FocusState private var focusedField: Field?
@@ -90,6 +91,13 @@ struct ProductEditorView: View {
             }
 
             Section(L("products.section.categorization", lang)) {
+                Picker(L("product.storageLocation", lang), selection: $storage) {
+                    Text(L("storageLocation.none", lang)).tag(StorageLocation?.none)
+                    ForEach(StorageLocation.allCases) { location in
+                        Text(L(location.localizationKey, lang))
+                            .tag(StorageLocation?.some(location))
+                    }
+                }
                 TextField(L("product.measure", lang),       text: $measure)
                 TextField(L("product.unit", lang),          text: $unit)
                 TextField(L("product.depositCode", lang),   text: $depositCode)
@@ -219,6 +227,7 @@ struct ProductEditorView: View {
             hasBestBefore = true
         }
         originCountry = product.originCountry ?? ""
+        storage       = product.storage
     }
 
     private func save() {
@@ -260,6 +269,7 @@ struct ProductEditorView: View {
         product.allergens                 = allergens.trimmingCharacters(in: .whitespacesAndNewlines)
         product.bestBefore                = hasBestBefore ? bestBefore : nil
         product.originCountry             = originCountry.trimmingCharacters(in: .whitespacesAndNewlines)
+        product.storage                   = storage
         product.updatedAt                 = Date()
 
         do {
