@@ -149,9 +149,12 @@ struct ProductListView: View {
             NavigationStack {
                 ProductEditorView(mode: .create, initialVendor: vendor)
             }
+            .environmentObject(lang)
         }
         .sheet(item: $editingProduct) { product in
             NavigationStack { ProductEditorView(mode: .edit(product)) }
+                .environmentObject(lang)
+                .environment(\.managedObjectContext, viewContext)
         }
         .sheet(isPresented: $showingImport) {
             ProductImportSheet()

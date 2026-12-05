@@ -183,6 +183,10 @@ struct StockTable: View {
         }
     }
 
+    /// `Table` builds its cells in a detached context, so an `@EnvironmentObject`
+    /// injected above the table does not reach a nested view — `DeleteRowButton`
+    /// traps on `lang` the moment scrolling materialises a new row. Re-inject it
+    /// here; `List` rows inherit it, which is why this only bites in the table.
     private func archiveButton(_ product: Product) -> some View {
         DeleteRowButton(
             confirmTitle: L("products.archive.confirm", lang),
@@ -190,6 +194,7 @@ struct StockTable: View {
             actionLabel: L("products.archive.action", lang),
             systemImage: "archivebox"
         ) { onArchive(product) }
+            .environmentObject(lang)
     }
 
     @ViewBuilder
