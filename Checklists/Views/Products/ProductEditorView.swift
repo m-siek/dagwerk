@@ -48,7 +48,6 @@ struct ProductEditorView: View {
     @State private var bestBefore = Date()
     @State private var originCountry = ""
     @State private var storage: StorageLocation?
-    @State private var showMoreNumbers = false
 
     @FocusState private var focusedField: Field?
     enum Field: Hashable { case articleNumber }
@@ -67,20 +66,13 @@ struct ProductEditorView: View {
             Section(L("products.section.identification", lang)) {
                 TextField(L("product.articleNumber", lang), text: $articleNumber)
                     .focused($focusedField, equals: .articleNumber)
+                TextField(L("product.manufacturerArticleNumber", lang),
+                          text: $manufacturerArticleNumber)
+                TextField(L("product.warehouseArticleNumber", lang),
+                          text: $warehouseArticleNumber)
                 TextField(L("product.designation", lang), text: $designation)
                 TextField(L("product.ean", lang), text: $ean)
-                // Manufacturer + warehouse numbers live behind a disclosure: in
-                // the private context the manufacturer number just mirrors the
-                // vendor number, so the common case shows one field. The group
-                // auto-opens for rows that diverge (see `hydrate`) so legacy
-                // data that needs fixing surfaces itself.
-                DisclosureGroup(L("product.moreNumbers", lang),
-                                isExpanded: $showMoreNumbers) {
-                    TextField(L("product.manufacturerArticleNumber", lang),
-                              text: $manufacturerArticleNumber)
-                    TextField(L("product.warehouseArticleNumber", lang),
-                              text: $warehouseArticleNumber)
-                }
+                TextField(L("product.plu", lang), text: $plu)
             }
 
             Section(L("products.section.pricing", lang)) {
@@ -114,7 +106,6 @@ struct ProductEditorView: View {
             }
 
             Section(L("products.section.labelData", lang)) {
-                TextField(L("product.plu", lang), text: $plu)
                 TextField(L("product.ingredients", lang),
                           text: $ingredients,
                           axis: .vertical)
@@ -203,11 +194,6 @@ struct ProductEditorView: View {
         ean           = product.ean ?? ""
         manufacturerArticleNumber = product.manufacturerArticleNumber ?? ""
         warehouseArticleNumber = product.warehouseArticleNumber ?? ""
-        // Open the extra-numbers group when the manufacturer number diverges
-        // from the vendor number — the data pattern that needs manual fixing.
-        let vendorNo = articleNumber.trimmingCharacters(in: .whitespaces)
-        let manufNo = manufacturerArticleNumber.trimmingCharacters(in: .whitespaces)
-        showMoreNumbers = !manufNo.isEmpty && manufNo != vendorNo
         measure       = product.measure ?? ""
         unit          = product.unit ?? ""
         purchasePrice = product.purchasePrice
