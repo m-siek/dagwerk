@@ -51,6 +51,7 @@ final class CloudSyncMonitor: ObservableObject {
         }
         guard !active else { return }
         if let error = event.error {
+            guard !Self.isCoalescedRequest(error) else { return }
             lastError = error.localizedDescription
             return
         }
@@ -60,5 +61,18 @@ final class CloudSyncMonitor: ObservableObject {
         case .export: lastExport = event.endDate
         default: break
         }
+    }
+
+    /// The mirroring delegate drops a request when an identical one is already
+    /// queued and reports that on the event as an *error*. It is routine
+    /// coalescing, not a sync failure, but its `localizedDescription` reads
+    /// "the request was aborted because it was deferred by the system" — which
+    /// sat in front of the user as a sync error and, since `lastError` only
+    /// clears on a successful event, stayed there. Every other code still
+    /// surfaces: 134406 ("mirroring delegate never successfully initialized")
+    /// is how the unusable dev store announced itself, and that must stay loud.
+    static func isCoalescedRequest(_ error: Error) -> Bool {
+        let error = error as NSError
+        return error.domain == NSCocoaErrorDomain && error.code == 134417
     }
 }

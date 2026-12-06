@@ -3055,4 +3055,22 @@ struct ChecklistsTests {
                     "query \(query) should match")
         }
     }
+
+    // MARK: - Sync status
+
+    /// The coalescing notice is swallowed; everything else still reaches the UI.
+    /// 134406 in particular is how a mirroring delegate that never initialized
+    /// announces itself, which is exactly the failure that must stay visible.
+    @Test func syncMonitorHidesOnlyTheCoalescedRequestNotice() {
+        let coalesced = NSError(domain: NSCocoaErrorDomain, code: 134417)
+        #expect(CloudSyncMonitor.isCoalescedRequest(coalesced))
+
+        for code in [134406, 134060, 4864, 134419] {
+            #expect(!CloudSyncMonitor.isCoalescedRequest(
+                NSError(domain: NSCocoaErrorDomain, code: code)),
+                "code \(code) must still surface")
+        }
+        #expect(!CloudSyncMonitor.isCoalescedRequest(
+            NSError(domain: "CKErrorDomain", code: 134417)))
+    }
 }
