@@ -10264,6 +10264,108 @@
         }
       }
     },
+    "whatsnew.1_7.articleNumbers" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle drei Artikelnummern und die PLU stehen jetzt gemeinsam und direkt sichtbar im Produktdialog – der ausklappbare Bereich entfällt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All three article numbers and the PLU now sit together and directly visible in the product editor — the expandable section is gone."
+          }
+        }
+      }
+    },
+    "whatsnew.1_7.assignChecklist" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Admins können eine offene Checkliste einer Kollegin oder einem Kollegen zuweisen – praktisch, wenn jemand die Arbeit erledigt, aber nicht eingetragen hat."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Admins can assign an open checklist to a colleague — useful when someone did the work but forgot to record it."
+          }
+        }
+      }
+    },
+    "whatsnew.1_7.inStockFilter" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue Checkbox „Nur Artikel im Bestand“ über der Produkt- und der Lagerliste."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New “Show in stock only” checkbox above both the product list and the stock list."
+          }
+        }
+      }
+    },
+    "whatsnew.1_7.search" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Suche hängt nicht mehr beim Tippen. Sie startet ab drei Zeichen und arbeitet in allen Listen gleich; Groß-/Kleinschreibung und Umlaute spielen keine Rolle."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search no longer stalls while typing. It starts at three characters and behaves the same in every list; case and umlauts do not matter."
+          }
+        }
+      }
+    },
+    "whatsnew.1_7.stockTable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Lager als sortierbare Tabelle: PLU, Lager-Artikelnr., Lagerort und Bezeichnung in eigenen Spalten – ein Klick auf die Spaltenüberschrift sortiert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stock as a sortable table: PLU, warehouse article number, storage location and description in their own columns — click a column header to sort."
+          }
+        }
+      }
+    },
+    "whatsnew.1_7.storageLocations" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lagerorte je Produkt: Laden, Ladenlager und Keller – auch mehrere gleichzeitig, wenn ein Artikel an mehreren Stellen liegt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Storage locations per product: shop, shop storage and cellar — several at once when an article sits in more than one place."
+          }
+        }
+      }
+    },
     "whatsnew.title" : {
       "extractionState" : "manual",
       "localizations" : {
