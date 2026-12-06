@@ -3059,6 +3059,7 @@ struct ChecklistsTests {
                         makeProduct(in: context, designation: "Mandeln")]
 
         #expect(ProductSearch.minimumQueryLength == 3)
+        #expect(TextSearch.minimumQueryLength == 3)
         for query in ["", "Q", "Qu", "  Qu  "] {
             #expect(ProductSearch.filter(products, query: query).count == 2,
                     "query \(query) should not filter")
@@ -3149,5 +3150,18 @@ struct ChecklistsTests {
                                                           inStockOnly: inStockOnly)
             #expect(try context.fetch(request).isEmpty)
         }
+    }
+    /// Every searchable list goes through the one rule, so a short query is
+    /// left unfiltered and a long one is folded, wherever it is typed.
+    @Test func textSearchAppliesOneRuleToEveryList() {
+        #expect(TextSearch.needle(from: "") == nil)
+        #expect(TextSearch.needle(from: "Qu") == nil)
+        #expect(TextSearch.needle(from: "  Qu  ") == nil)
+        #expect(TextSearch.needle(from: "Müs") == "mus")
+        #expect(TextSearch.needle(from: "  WEISS  ") == "weiss")
+
+        let needle = try! #require(TextSearch.needle(from: "Müsli"))
+        #expect(TextSearch.matches(needle, anyOf: [nil, "", "Knusper-Müsli"]))
+        #expect(!TextSearch.matches(needle, anyOf: [nil, "", "Haferflocken"]))
     }
 }

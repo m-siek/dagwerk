@@ -168,12 +168,10 @@ struct CreateOrderSheet: View {
     }
 
     private func matchesSearch(_ draft: DraftLine) -> Bool {
-        let trimmed = search.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return true }
-        let opts: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
-        return draft.designation.range(of: trimmed, options: opts) != nil
-            || draft.articleNumber.range(of: trimmed, options: opts) != nil
-            || draft.ean.range(of: trimmed, options: opts) != nil
+        guard let needle = TextSearch.needle(from: search) else { return true }
+        return TextSearch.matches(needle, anyOf: [draft.designation,
+                                                  draft.articleNumber,
+                                                  draft.ean])
     }
 
     private var canConfirm: Bool {

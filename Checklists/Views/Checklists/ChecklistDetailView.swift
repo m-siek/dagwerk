@@ -440,19 +440,16 @@ struct ChecklistDetailView: View {
         if hideCompleted {
             result = result.filter { $0.resolvedAt == nil }
         }
-        let trimmed = search.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return result }
-        let opts: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
+        guard let needle = TextSearch.needle(from: search) else { return result }
         return result.filter { item in
-            let fields: [String] = [
-                item.product?.designation ?? "",
-                item.product?.articleNumber ?? "",
-                item.product?.ean ?? "",
-                item.product?.manufacturerArticleNumber ?? "",
-                item.itemDescription ?? "",
-                item.comment ?? ""
-            ]
-            return fields.contains { $0.range(of: trimmed, options: opts) != nil }
+            TextSearch.matches(needle, anyOf: [
+                item.product?.designation,
+                item.product?.articleNumber,
+                item.product?.ean,
+                item.product?.manufacturerArticleNumber,
+                item.itemDescription,
+                item.comment
+            ])
         }
     }
 

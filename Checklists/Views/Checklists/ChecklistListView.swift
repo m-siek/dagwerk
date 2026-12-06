@@ -82,13 +82,11 @@ struct ChecklistListView: View {
 
     private var displayed: [Checklist] {
         let base = showDone ? Array(checklists) : checklists.filter { !$0.isDone }
-        let trimmed = search.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return base }
-        let opts: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
+        guard let needle = TextSearch.needle(from: search) else { return base }
         return base.filter { checklist in
-            (checklist.title ?? "").range(of: trimmed, options: opts) != nil
-                || (checklist.templateName ?? "").range(of: trimmed, options: opts) != nil
-                || (checklist.responsible?.displayName ?? "").range(of: trimmed, options: opts) != nil
+            TextSearch.matches(needle, anyOf: [checklist.title,
+                                               checklist.templateName,
+                                               checklist.responsible?.displayName])
         }
     }
 

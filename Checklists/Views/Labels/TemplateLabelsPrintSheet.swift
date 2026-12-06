@@ -203,15 +203,7 @@ struct TemplateLabelsPrintSheet: View {
     }
 
     private var filteredProducts: [Product] {
-        let trimmed = search.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return Array(products) }
-        let opts: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
-        return products.filter { p in
-            (p.designation ?? "").range(of: trimmed, options: opts) != nil
-                || (p.ean ?? "").range(of: trimmed, options: opts) != nil
-                || (p.articleNumber ?? "").range(of: trimmed, options: opts) != nil
-                || (p.manufacturerArticleNumber ?? "").range(of: trimmed, options: opts) != nil
-        }
+        ProductSearch.filter(Array(products), query: search)
     }
 
     private var allFilteredSelected: Bool {
