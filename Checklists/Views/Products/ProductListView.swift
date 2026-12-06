@@ -24,62 +24,48 @@ struct ProductListView: View {
     @State private var showingPrintLabels = false
     @State private var showingScanDetails = false
     @State private var search: String = ""
+    @State private var showInStockOnly = false
 
     init(vendor: Vendor? = nil, inStockOnly: Bool = false) {
         self.vendor = vendor
         self.inStockOnly = inStockOnly
-
-        var preds: [NSPredicate] = [NSPredicate(format: "isArchived == NO")]
-        if let vendor { preds.append(NSPredicate(format: "vendor == %@", vendor)) }
-        if inStockOnly { preds.append(NSPredicate(format: "orderLines.@count > 0")) }
-        let predicate: NSPredicate? = preds.count == 1
-            ? preds[0]
-            : NSCompoundPredicate(andPredicateWithSubpredicates: preds)
 
         _products = FetchRequest(
             sortDescriptors: [
                 NSSortDescriptor(keyPath: \Product.designation, ascending: true),
                 NSSortDescriptor(keyPath: \Product.articleNumber, ascending: true)
             ],
-            predicate: predicate,
+            predicate: Self.predicate(vendor: vendor, inStockOnly: inStockOnly),
             animation: .default
         )
     }
 
+    /// Stock filtering belongs in the fetch, not in a `filter` over the
+    /// results: `orderLines.count` faults the relationship once per product,
+    /// which is ~1500 extra round trips on the products list. A single-level
+    /// `@count` is one of the aggregates SQLite does support.
+    static func predicate(vendor: Vendor?, inStockOnly: Bool) -> NSPredicate {
+        var preds: [NSPredicate] = [NSPredicate(format: "isArchived == NO")]
+        if let vendor { preds.append(NSPredicate(format: "vendor == %@", vendor)) }
+        if inStockOnly { preds.append(NSPredicate(format: "orderLines.@count > 0")) }
+        return preds.count == 1
+            ? preds[0]
+            : NSCompoundPredicate(andPredicateWithSubpredicates: preds)
+    }
+
     var body: some View {
-        Group {
-            if products.isEmpty {
-                ContentUnavailableView(L("products.empty", lang),
-                                       systemImage: "shippingbox")
-            } else if inStockOnly {
-                StockTable(products: filtered,
-                           isAdmin: isAdmin,
-                           onEdit: { editingProduct = $0 },
-                           onArchive: archive)
-                    .searchable(text: $search, prompt: Text(L("products.search", lang)))
-            } else {
-                List {
-                    ForEach(filtered) { product in
-                        HStack {
-                            Button {
-                                editingProduct = product
-                            } label: {
-                                row(for: product)
-                            }
-                            .buttonStyle(.plain)
-                            if isAdmin {
-                                DeleteRowButton(
-                                    confirmTitle: L("products.archive.confirm", lang),
-                                    message: L("products.archive.hint", lang),
-                                    actionLabel: L("products.archive.action", lang),
-                                    systemImage: "archivebox"
-                                ) { archive(product) }
-                            }
-                        }
-                    }
-                }
-                .searchable(text: $search, prompt: Text(L("products.search", lang)))
+        VStack(spacing: 0) {
+            // The stock node is already restricted to products carrying order
+            // lines, so the filter would be a permanently-on no-op there.
+            if !inStockOnly {
+                stockFilterBar
+                Divider()
             }
+            content
+        }
+        .onChange(of: showInStockOnly) { _, isOn in
+            products.nsPredicate = Self.predicate(vendor: vendor,
+                                                  inStockOnly: inStockOnly || isOn)
         }
         .navigationTitle(navigationTitle)
         .toolbar {
@@ -181,6 +167,51 @@ struct ProductListView: View {
                 .environmentObject(lang)
             }
         }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if products.isEmpty {
+            ContentUnavailableView(L("products.empty", lang),
+                                   systemImage: "shippingbox")
+        } else if inStockOnly {
+            StockTable(products: filtered,
+                       isAdmin: isAdmin,
+                       onEdit: { editingProduct = $0 },
+                       onArchive: archive)
+                .searchable(text: $search, prompt: Text(L("products.search", lang)))
+        } else {
+            List {
+                ForEach(filtered) { product in
+                    HStack {
+                        Button {
+                            editingProduct = product
+                        } label: {
+                            row(for: product)
+                        }
+                        .buttonStyle(.plain)
+                        if isAdmin {
+                            DeleteRowButton(
+                                confirmTitle: L("products.archive.confirm", lang),
+                                message: L("products.archive.hint", lang),
+                                actionLabel: L("products.archive.action", lang),
+                                systemImage: "archivebox"
+                            ) { archive(product) }
+                        }
+                    }
+                }
+            }
+            .searchable(text: $search, prompt: Text(L("products.search", lang)))
+        }
+    }
+
+    private var stockFilterBar: some View {
+        HStack {
+            Toggle(L("products.inStockOnly", lang), isOn: $showInStockOnly)
+            Spacer()
+        }
+        .padding(.horizontal)
+        .padding(.vertical, 8)
     }
 
     private func archive(_ product: Product) {

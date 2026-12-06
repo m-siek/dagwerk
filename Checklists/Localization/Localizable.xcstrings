@@ -6218,6 +6218,23 @@
         }
       }
     },
+    "products.inStockOnly" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur Artikel im Bestand"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show in stock only"
+          }
+        }
+      }
+    },
     "products.scanDetails" : {
       "extractionState" : "manual",
       "localizations" : {

@@ -3105,4 +3105,49 @@ struct ChecklistsTests {
         #expect(!CloudSyncMonitor.isCoalescedRequest(
             NSError(domain: "CKErrorDomain", code: 134417)))
     }
+    // MARK: - Product list filtering
+
+    /// `orderLines.@count > 0` is a single-level aggregate, which SQLite-backed
+    /// Core Data does support - unlike one chained across two to-many hops.
+    /// Running it against a real store is the only way to know.
+    @Test func inStockFilterKeepsOnlyProductsCarryingOrderLines() throws {
+        let context = makeContext()
+        let stocked = Product(context: context)
+        stocked.id = UUID()
+        stocked.designation = "Quinoa"
+        let line = OrderLine(context: context)
+        line.id = UUID()
+        line.product = stocked
+
+        let neverOrdered = Product(context: context)
+        neverOrdered.id = UUID()
+        neverOrdered.designation = "Mandeln"
+        try context.save()
+
+        let request = NSFetchRequest<Product>(entityName: "Product")
+        request.predicate = ProductListView.predicate(vendor: nil, inStockOnly: true)
+        #expect(try context.fetch(request).map(\.designation) == ["Quinoa"])
+
+        request.predicate = ProductListView.predicate(vendor: nil, inStockOnly: false)
+        #expect(try context.fetch(request).count == 2)
+    }
+
+    /// Archived products stay out whichever way the filter is set.
+    @Test func inStockFilterStillExcludesArchivedProducts() throws {
+        let context = makeContext()
+        let archived = Product(context: context)
+        archived.id = UUID()
+        archived.isArchived = true
+        let line = OrderLine(context: context)
+        line.id = UUID()
+        line.product = archived
+        try context.save()
+
+        let request = NSFetchRequest<Product>(entityName: "Product")
+        for inStockOnly in [true, false] {
+            request.predicate = ProductListView.predicate(vendor: nil,
+                                                          inStockOnly: inStockOnly)
+            #expect(try context.fetch(request).isEmpty)
+        }
+    }
 }
