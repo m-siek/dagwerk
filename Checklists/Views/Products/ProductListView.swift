@@ -29,6 +29,10 @@ struct ProductListView: View {
     init(vendor: Vendor? = nil, inStockOnly: Bool = false) {
         self.vendor = vendor
         self.inStockOnly = inStockOnly
+        // The stock node opens filtered, as its name promises; the products
+        // node opens on the whole catalogue. Either can be switched, so the
+        // table's columns are reachable for an article not currently in stock.
+        _showInStockOnly = State(initialValue: inStockOnly)
 
         _products = FetchRequest(
             sortDescriptors: [
@@ -55,17 +59,12 @@ struct ProductListView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // The stock node is already restricted to products carrying order
-            // lines, so the filter would be a permanently-on no-op there.
-            if !inStockOnly {
-                stockFilterBar
-                Divider()
-            }
+            stockFilterBar
+            Divider()
             content
         }
         .onChange(of: showInStockOnly) { _, isOn in
-            products.nsPredicate = Self.predicate(vendor: vendor,
-                                                  inStockOnly: inStockOnly || isOn)
+            products.nsPredicate = Self.predicate(vendor: vendor, inStockOnly: isOn)
         }
         .navigationTitle(navigationTitle)
         .toolbar {
