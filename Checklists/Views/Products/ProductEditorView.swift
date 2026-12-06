@@ -47,7 +47,7 @@ struct ProductEditorView: View {
     @State private var hasBestBefore = false
     @State private var bestBefore = Date()
     @State private var originCountry = ""
-    @State private var storage: StorageLocation?
+    @State private var storageLocations: Set<StorageLocation> = []
 
     @FocusState private var focusedField: Field?
     enum Field: Hashable { case articleNumber }
@@ -83,13 +83,6 @@ struct ProductEditorView: View {
             }
 
             Section(L("products.section.categorization", lang)) {
-                Picker(L("product.storageLocation", lang), selection: $storage) {
-                    Text(L("storageLocation.none", lang)).tag(StorageLocation?.none)
-                    ForEach(StorageLocation.allCases) { location in
-                        Text(L(location.localizationKey, lang))
-                            .tag(StorageLocation?.some(location))
-                    }
-                }
                 TextField(L("product.measure", lang),       text: $measure)
                 TextField(L("product.unit", lang),          text: $unit)
                 TextField(L("product.depositCode", lang),   text: $depositCode)
@@ -103,6 +96,13 @@ struct ProductEditorView: View {
                 }
                 TextField(L("product.lotCode", lang),       text: $lotCode)
                 TextField(L("product.carton", lang),        text: $carton)
+            }
+
+            Section(L("product.storageLocation", lang)) {
+                ForEach(StorageLocation.allCases) { location in
+                    Toggle(L(location.localizationKey, lang),
+                           isOn: storedIn(location))
+                }
             }
 
             Section(L("products.section.labelData", lang)) {
@@ -178,6 +178,19 @@ struct ProductEditorView: View {
         }
     }
 
+    /// One toggle per place, since a product can be stored in several at once.
+    private func storedIn(_ location: StorageLocation) -> Binding<Bool> {
+        Binding(
+            get: { storageLocations.contains(location) },
+            set: { isStored in
+                if isStored {
+                    storageLocations.insert(location)
+                } else {
+                    storageLocations.remove(location)
+                }
+            })
+    }
+
     @ViewBuilder
     private func priceField(_ title: String, _ value: Binding<Double>) -> some View {
         TextField(title, value: value, format: .number.precision(.fractionLength(0...4)))
@@ -213,7 +226,7 @@ struct ProductEditorView: View {
             hasBestBefore = true
         }
         originCountry = product.originCountry ?? ""
-        storage       = product.storage
+        storageLocations = product.storageLocations
     }
 
     private func save() {
@@ -255,7 +268,7 @@ struct ProductEditorView: View {
         product.allergens                 = allergens.trimmingCharacters(in: .whitespacesAndNewlines)
         product.bestBefore                = hasBestBefore ? bestBefore : nil
         product.originCountry             = originCountry.trimmingCharacters(in: .whitespacesAndNewlines)
-        product.storage                   = storage
+        product.storageLocations          = storageLocations
         product.updatedAt                 = Date()
 
         do {

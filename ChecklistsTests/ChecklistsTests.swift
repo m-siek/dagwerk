@@ -2927,31 +2927,58 @@ struct ChecklistsTests {
 
     // MARK: - Storage location
 
-    @Test func storageLocationRoundTripsThroughProduct() {
+    @Test func storageLocationsRoundTripThroughProduct() {
         let context = makeContext()
         let product = Product(context: context)
         product.id = UUID()
 
-        #expect(product.storage == nil)
+        #expect(product.storageLocations.isEmpty)
 
-        product.storage = .cellar
-        #expect(product.storageLocation == "cellar")
-        #expect(product.storage == .cellar)
+        product.storageLocations = [.cellar, .shop]
+        #expect(product.storageLocations == [.shop, .cellar])
 
-        product.storage = nil
+        product.storageLocations = []
         #expect(product.storageLocation == "")
-        #expect(product.storage == nil)
+        #expect(product.storageLocations.isEmpty)
     }
 
-    /// A value written by a newer build must degrade to "unassigned" rather
-    /// than crash or be reported as one of the known locations.
-    @Test func unknownStorageLocationReadsAsUnassigned() {
+    /// Persisted in declaration order whatever order the places were ticked,
+    /// so the stored string - and the column sorted on it - stays stable.
+    @Test func storageLocationsPersistInDeclarationOrder() {
         let context = makeContext()
         let product = Product(context: context)
         product.id = UUID()
-        product.storageLocation = "rooftop"
 
-        #expect(product.storage == nil)
+        product.storageLocations = [.cellar, .shopStorage, .shop]
+        #expect(product.storageLocation == "shop,shopStorage,cellar")
+
+        product.storageLocations = [.cellar, .shop]
+        #expect(product.storageLocation == "shop,cellar")
+    }
+
+    /// Every value the single-location build wrote is a valid one-item list,
+    /// which is why the set lives in the same attribute and needs no migration.
+    @Test func storageLocationReadsALegacySingleValue() {
+        let context = makeContext()
+        let product = Product(context: context)
+        product.id = UUID()
+        product.storageLocation = "cellar"
+
+        #expect(product.storageLocations == [.cellar])
+    }
+
+    /// A place added by a newer build degrades to "not stored there" rather
+    /// than corrupting the record or discarding the places we do understand.
+    @Test func unknownStorageLocationsAreDropped() {
+        let context = makeContext()
+        let product = Product(context: context)
+        product.id = UUID()
+
+        product.storageLocation = "rooftop"
+        #expect(product.storageLocations.isEmpty)
+
+        product.storageLocation = "rooftop,cellar"
+        #expect(product.storageLocations == [.cellar])
     }
 
     @Test func stockSortMapsEveryColumnBackFromItsKeyPath() {

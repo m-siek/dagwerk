@@ -212,7 +212,9 @@ struct StockTable: View {
                 id: product.objectID,
                 plu: trimmed(product.plu),
                 warehouseNumber: trimmed(product.warehouseArticleNumber),
-                locationLabel: product.storage.map { L($0.localizationKey, lang) } ?? "",
+                locationLabel: StorageLocation.ordered(product.storageLocations)
+                    .map { L($0.localizationKey, lang) }
+                    .joined(separator: ", "),
                 designation: trimmed(product.designation),
                 articleNumber: trimmed(product.articleNumber),
                 manufacturerArticleNumber: trimmed(product.manufacturerArticleNumber),
