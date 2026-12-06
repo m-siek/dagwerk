@@ -182,12 +182,9 @@ struct ChecklistItemEditorView: View {
         return canProcess
     }
 
-    /// When `checklist.responsible` is set, only that user can edit /
-    /// mark done / delete. Admin status doesn't override.
     private var canProcess: Bool {
-        guard let responsible = item.checklist?.responsible else { return true }
-        guard let current = session.currentUser(in: viewContext) else { return false }
-        return current.objectID == responsible.objectID
+        ChecklistResponsibility.canProcess(
+            item.checklist, as: session.currentUser(in: viewContext))
     }
 
     /// True when the user is allowed to modify the item. False when the

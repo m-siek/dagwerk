@@ -14,6 +14,10 @@ struct ChecklistDetailView: View {
 
     @ObservedObject var checklist: Checklist
 
+    @FetchRequest(
+        sortDescriptors: [NSSortDescriptor(keyPath: \AppUser.displayName, ascending: true)])
+    private var users: FetchedResults<AppUser>
+
     @State private var editingItem: ChecklistItem?
     @State private var previewCertificate: VendorCertificate?
     @State private var showingAddAdHoc = false
@@ -72,7 +76,16 @@ struct ChecklistDetailView: View {
                         .foregroundStyle(.secondary)
                 }
                 LabeledContent(L("checklists.responsible", lang)) {
-                    if let responsible = checklist.responsible {
+                    if canAssignToOthers {
+                        Picker("", selection: responsibleSelection) {
+                            Text(L("user.unassigned", lang)).tag(AppUser?.none)
+                            ForEach(users) { user in
+                                Text(user.displayName ?? "").tag(AppUser?.some(user))
+                            }
+                        }
+                        .labelsHidden()
+                        .help(L("checklists.assignToUser.help", lang))
+                    } else if let responsible = checklist.responsible {
                         Text(responsible.displayName ?? "")
                             .foregroundStyle(.secondary)
                     } else if canClaim {
@@ -393,9 +406,26 @@ struct ChecklistDetailView: View {
     /// gate (`canProcess`) flips to true for them and the quick-resolve
     /// buttons / mark-done affordances become available.
     private var canClaim: Bool {
-        guard !checklist.isDone else { return false }
-        guard checklist.responsible == nil else { return false }
-        return session.currentUser(in: viewContext) != nil
+        ChecklistResponsibility.canClaim(
+            checklist, as: session.currentUser(in: viewContext))
+    }
+
+    private var canAssignToOthers: Bool {
+        ChecklistResponsibility.canAssignToOthers(
+            checklist, as: session.currentUser(in: viewContext))
+    }
+
+    /// Reassigning hands the processing rights to the new responsible and
+    /// takes them from the old one — `canProcess` follows the assignment.
+    private var responsibleSelection: Binding<AppUser?> {
+        Binding(
+            get: { checklist.responsible },
+            set: { user in
+                guard user?.objectID != checklist.responsible?.objectID else { return }
+                checklist.responsible = user
+                checklist.updatedAt = Date()
+                try? viewContext.save()
+            })
     }
 
     private func claimResponsible() {
@@ -411,9 +441,8 @@ struct ChecklistDetailView: View {
     /// per-user assignment. If no responsible is set, anyone logged in
     /// can process it.
     private var canProcess: Bool {
-        guard let responsible = checklist.responsible else { return true }
-        guard let currentUser = session.currentUser(in: viewContext) else { return false }
-        return currentUser.objectID == responsible.objectID
+        ChecklistResponsibility.canProcess(
+            checklist, as: session.currentUser(in: viewContext))
     }
 
     private var sortedItems: [ChecklistItem] {

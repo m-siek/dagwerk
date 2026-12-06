@@ -168,7 +168,10 @@ struct CreateOrderSheet: View {
     }
 
     private func matchesSearch(_ draft: DraftLine) -> Bool {
-        guard let needle = TextSearch.needle(from: search) else { return true }
+        // One order's lines: scanning them is free, so the minimum would only
+        // cost the user a short query that works perfectly well here.
+        guard let needle = TextSearch.needle(from: search, minimumLength: 1)
+        else { return true }
         return TextSearch.matches(needle, anyOf: [draft.designation,
                                                   draft.articleNumber,
                                                   draft.ean])

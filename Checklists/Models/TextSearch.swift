@@ -20,9 +20,14 @@ enum TextSearch {
 
     /// The folded query, or nil when it is too short to search — callers then
     /// leave their list unfiltered rather than showing an empty result.
-    static func needle(from query: String) -> String? {
+    ///
+    /// `minimumLength` is for the rare list short enough that scanning it is
+    /// free, where the minimum only costs the user a usable short query. Pass
+    /// it deliberately; the default is what every catalogue-sized list uses.
+    static func needle(from query: String,
+                       minimumLength: Int = minimumQueryLength) -> String? {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard trimmed.count >= minimumQueryLength else { return nil }
+        guard !trimmed.isEmpty, trimmed.count >= minimumLength else { return nil }
         return folded(trimmed)
     }
 

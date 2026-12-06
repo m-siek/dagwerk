@@ -3164,4 +3164,80 @@ struct ChecklistsTests {
         #expect(TextSearch.matches(needle, anyOf: [nil, "", "Knusper-Müsli"]))
         #expect(!TextSearch.matches(needle, anyOf: [nil, "", "Haferflocken"]))
     }
+    // MARK: - Checklist responsibility
+
+    private func makeUser(in context: NSManagedObjectContext,
+                          name: String,
+                          isAdmin: Bool = false) -> AppUser {
+        let user = AppUser(context: context)
+        user.id = UUID()
+        user.displayName = name
+        user.isAdmin = isAdmin
+        return user
+    }
+
+    private func makeOpenChecklist(in context: NSManagedObjectContext) -> Checklist {
+        let template = makeTemplate(in: context, kinds: [.toggle])
+        return ChecklistFactory.makeChecklist(from: template, responsible: nil,
+                                              title: "T", notes: "", in: context)
+    }
+
+    /// The gate admins must not be able to walk through: once a colleague is
+    /// responsible, nobody else processes the checklist - admin included.
+    @Test func adminStillCannotProcessAColleaguesChecklist() {
+        let context = makeContext()
+        let anna = makeUser(in: context, name: "Anna")
+        let boss = makeUser(in: context, name: "Boss", isAdmin: true)
+        let checklist = makeOpenChecklist(in: context)
+
+        #expect(ChecklistResponsibility.canProcess(checklist, as: boss))
+
+        checklist.responsible = anna
+        #expect(ChecklistResponsibility.canProcess(checklist, as: anna))
+        #expect(!ChecklistResponsibility.canProcess(checklist, as: boss))
+        #expect(!ChecklistResponsibility.canProcess(checklist, as: nil))
+    }
+
+    /// Bookkeeping for others is admin-only, precisely because assigning
+    /// carries the processing rights with it.
+    @Test func onlyAdminsAssignAChecklistToSomeoneElse() {
+        let context = makeContext()
+        let anna = makeUser(in: context, name: "Anna")
+        let boss = makeUser(in: context, name: "Boss", isAdmin: true)
+        let checklist = makeOpenChecklist(in: context)
+
+        #expect(ChecklistResponsibility.canAssignToOthers(checklist, as: boss))
+        #expect(!ChecklistResponsibility.canAssignToOthers(checklist, as: anna))
+        #expect(!ChecklistResponsibility.canAssignToOthers(checklist, as: nil))
+
+        // Already assigned to the wrong person is exactly the case to correct.
+        checklist.responsible = anna
+        #expect(ChecklistResponsibility.canAssignToOthers(checklist, as: boss))
+    }
+
+    /// Processed checklists are immutable everywhere else, and that holds here.
+    @Test func aProcessedChecklistCannotBeReassignedOrClaimed() {
+        let context = makeContext()
+        let anna = makeUser(in: context, name: "Anna")
+        let boss = makeUser(in: context, name: "Boss", isAdmin: true)
+        let checklist = makeOpenChecklist(in: context)
+        checklist.isDone = true
+
+        #expect(!ChecklistResponsibility.canAssignToOthers(checklist, as: boss))
+        #expect(!ChecklistResponsibility.canClaim(checklist, as: anna))
+    }
+
+    /// Claiming stays open to everyone, and only while nobody holds it.
+    @Test func anyoneClaimsAnUnassignedChecklistButNotAHeldOne() {
+        let context = makeContext()
+        let anna = makeUser(in: context, name: "Anna")
+        let bert = makeUser(in: context, name: "Bert")
+        let checklist = makeOpenChecklist(in: context)
+
+        #expect(ChecklistResponsibility.canClaim(checklist, as: anna))
+        #expect(!ChecklistResponsibility.canClaim(checklist, as: nil))
+
+        checklist.responsible = anna
+        #expect(!ChecklistResponsibility.canClaim(checklist, as: bert))
+    }
 }
