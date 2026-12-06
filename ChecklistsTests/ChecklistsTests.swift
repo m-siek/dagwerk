@@ -3031,12 +3031,17 @@ struct ChecklistsTests {
         let products = [makeProduct(in: context, designation: "Quinoa"),
                         makeProduct(in: context, designation: "Mandeln")]
 
-        #expect(ProductSearch.minimumQueryLength == 4)
-        for query in ["", "Q", "Qu", "Qui", "  Qui  "] {
+        #expect(ProductSearch.minimumQueryLength == 3)
+        for query in ["", "Q", "Qu", "  Qu  "] {
             #expect(ProductSearch.filter(products, query: query).count == 2,
                     "query \(query) should not filter")
         }
-        #expect(ProductSearch.filter(products, query: "Quin").count == 1)
+        #expect(ProductSearch.filter(products, query: "Qui").count == 1)
+
+        // Every PLU in the catalogue is exactly three characters, so three is
+        // the shortest minimum that still lets one be typed in full.
+        let byPLU = makeProduct(in: context, designation: "Birnen", plu: "412")
+        #expect(ProductSearch.filter(products + [byPLU], query: "412").count == 1)
     }
 
     @Test func productSearchCoversEveryIndexedField() {

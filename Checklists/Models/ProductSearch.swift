@@ -15,8 +15,9 @@ import Foundation
 enum ProductSearch {
     /// Shorter queries are not searched at all. They match nearly every row
     /// while costing a full scan, which is what made typing unresponsive.
-    /// Note this also puts three-character PLUs out of reach.
-    static let minimumQueryLength = 4
+    /// Three rather than four so every PLU stays searchable — they are all
+    /// exactly three characters.
+    static let minimumQueryLength = 3
 
     /// `products` unchanged when the query is too short to search.
     static func filter(_ products: [Product], query: String) -> [Product] {
