@@ -10366,6 +10366,23 @@
         }
       }
     },
+    "whatsnew.1_7.syncMessage" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Synchronisierung meldet keinen Fehler mehr, wenn iCloud eine doppelte Anfrage nur zusammenfasst – echte Sync-Fehler werden weiterhin angezeigt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sync no longer reports an error when iCloud merely coalesces a duplicate request — real sync failures are still shown."
+          }
+        }
+      }
+    },
     "whatsnew.title" : {
       "extractionState" : "manual",
       "localizations" : {
