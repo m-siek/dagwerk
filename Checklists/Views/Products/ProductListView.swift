@@ -223,11 +223,18 @@ struct ProductListView: View {
         session.currentUser(in: viewContext)?.isAdmin ?? false
     }
 
+    /// The node decides which list this is — the stock table or the catalogue —
+    /// and the checkbox only widens or narrows it, so the title keeps naming the
+    /// node. It says so when the filter has been moved off that node's default,
+    /// because "Lager" over all 1500 articles claims something untrue.
     private var navigationTitle: String {
         if let label = vendor?.displayLabel, !label.isEmpty {
             return label
         }
-        return inStockOnly ? L("stock.title", lang) : L("products.title", lang)
+        if inStockOnly {
+            return L(showInStockOnly ? "stock.title" : "stock.title.allArticles", lang)
+        }
+        return L(showInStockOnly ? "products.title.inStock" : "products.title", lang)
     }
 
     private var filtered: [Product] {

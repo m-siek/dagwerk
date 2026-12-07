@@ -6388,6 +6388,23 @@
         }
       }
     },
+    "products.title.inStock" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Produkte – im Bestand"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Products – in stock"
+          }
+        }
+      }
+    },
     "repeating.active" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8220,6 +8237,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Stock"
+          }
+        }
+      }
+    },
+    "stock.title.allArticles" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lager – alle Artikel"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stock – all articles"
           }
         }
       }
