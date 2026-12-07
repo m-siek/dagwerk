@@ -178,6 +178,19 @@ struct ProductEditorView: View {
         }
     }
 
+    /// A new product usually carries one number that is both the vendor's and the
+    /// manufacturer's, so an empty manufacturer field is filled from the vendor
+    /// number: it saves typing and lets an order import match on either. On an
+    /// *edit* the field is taken literally — clearing it has to clear it, or a
+    /// manufacturer number entered by mistake could never be removed. A value the
+    /// user did type is never overwritten, in either mode.
+    static func manufacturerNumber(entered: String,
+                                   vendorNumber: String,
+                                   isNewProduct: Bool) -> String {
+        guard entered.isEmpty, isNewProduct else { return entered }
+        return vendorNumber
+    }
+
     /// One toggle per place, since a product can be stored in several at once.
     private func storedIn(_ location: StorageLocation) -> Binding<Bool> {
         Binding(
@@ -231,25 +244,26 @@ struct ProductEditorView: View {
 
     private func save() {
         let product: Product
+        let isNewProduct: Bool
         if let id = productID,
            let existing = try? viewContext.existingObject(with: id) as? Product {
             product = existing
+            isNewProduct = false
         } else {
             product = Product(context: viewContext)
             product.id = UUID()
             product.createdAt = Date()
+            isNewProduct = true
         }
         let vendorArticle = articleNumber.trimmingCharacters(in: .whitespacesAndNewlines)
         let manufArticle = manufacturerArticleNumber.trimmingCharacters(in: .whitespacesAndNewlines)
         product.articleNumber             = vendorArticle
         product.designation               = designation.trimmingCharacters(in: .whitespacesAndNewlines)
         product.ean                       = ean.trimmingCharacters(in: .whitespacesAndNewlines)
-        // Vendor and manufacturer numbers are identical in the private context.
-        // Mirror the vendor number into an *empty* manufacturer field only —
-        // never overwrite an existing manufacturer value, so a row whose real
-        // vendor number currently sits in the manufacturer field is preserved
-        // for manual correction rather than clobbered.
-        product.manufacturerArticleNumber = manufArticle.isEmpty ? vendorArticle : manufArticle
+        product.manufacturerArticleNumber = Self.manufacturerNumber(
+            entered: manufArticle,
+            vendorNumber: vendorArticle,
+            isNewProduct: isNewProduct)
         product.warehouseArticleNumber    = warehouseArticleNumber.trimmingCharacters(in: .whitespacesAndNewlines)
         product.measure                   = measure.trimmingCharacters(in: .whitespacesAndNewlines)
         product.unit                      = unit.trimmingCharacters(in: .whitespacesAndNewlines)

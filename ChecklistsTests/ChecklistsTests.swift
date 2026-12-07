@@ -3072,6 +3072,27 @@ struct ChecklistsTests {
         #expect(ProductSearch.filter(products + [byPLU], query: "412").count == 1)
     }
 
+    @Test func newProductMirrorsVendorNumberIntoEmptyManufacturerField() {
+        #expect(ProductEditorView.manufacturerNumber(entered: "",
+                                                     vendorNumber: "75066",
+                                                     isNewProduct: true) == "75066")
+        // A number the user typed is never replaced by the vendor's.
+        #expect(ProductEditorView.manufacturerNumber(entered: "A-991",
+                                                     vendorNumber: "75066",
+                                                     isNewProduct: true) == "A-991")
+    }
+
+    @Test func editingAProductCanClearTheManufacturerNumber() {
+        // The field used to refill itself from the article number on every save,
+        // so a manufacturer number entered by mistake could never be removed.
+        #expect(ProductEditorView.manufacturerNumber(entered: "",
+                                                     vendorNumber: "75066",
+                                                     isNewProduct: false) == "")
+        #expect(ProductEditorView.manufacturerNumber(entered: "A-991",
+                                                     vendorNumber: "75066",
+                                                     isNewProduct: false) == "A-991")
+    }
+
     @Test func productSearchCoversEveryIndexedField() {
         let context = makeContext()
         let product = makeProduct(in: context,
