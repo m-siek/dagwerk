@@ -23,6 +23,17 @@ xcrun xcresulttool get test-results summary --path "$R"
 
 A `"failureText": "Crash: Dagwark"` there means the host app died (check `~/Library/Logs/DiagnosticReports/Dagwark-*.ips`). To see a value a test actually produced, assert it against an obviously wrong literal — Swift Testing prints the real one in the failure message.
 
+A **real** Team-ID mismatch did occur once, in December 2026, and it looks nothing like that crash: the run stops before any test with `Failed to load the test bundle`, and the log spells out `dlopen(...) not valid for use in process: mapping process and mapped file (non-platform) have different Team IDs`. macOS will not inject a bundle into a host signed by another team. The cause was drift — the app target was moved to `LVK73UK4ZU` while the **project-level** default and both test targets stayed on an older team — and every target is now pinned to `LVK73UK4ZU`. If it ever returns, compare the targets rather than guessing:
+
+```sh
+codesign -dv <app>.app 2>&1 | grep TeamIdentifier
+codesign -dv <app>.app/Contents/PlugIns/ChecklistsTests.xctest 2>&1 | grep TeamIdentifier
+```
+
+A one-off run without touching the project is `xcodebuild … DEVELOPMENT_TEAM=LVK73UK4ZU test`, which overrides every target at once.
+
+The macOS **UI** target also fails intermittently with `Unable to update application state promptly for Application 'com.adobe.AdobeCRDaemon'` — that is Adobe Creative Cloud's daemon tripping up XCUITest's app enumeration, not this app. The same `testLaunch` passes on retry inside the same run. Verify with `-only-testing:ChecklistsTests`.
+
 ### Running against Production CloudKit
 
 The **`Dagwark Prod`** scheme builds the `Release-Prod` configuration: a locally signed app that talks to the **Production** public database, so Production data can be reproduced without the archive → TestFlight → install round trip. Its entitlements file sets `icloud-container-environment = Production` while `aps-environment` stays `development` (an Apple Development profile does not grant production push; the only cost is no silent push, so sync runs on launch/foreground). `CLOUDKIT_PRODUCTION` is defined alongside it so `CloudEnvironment` and the local store filename can never drift from the cloud database — `Persistence` refuses to launch if they do.
