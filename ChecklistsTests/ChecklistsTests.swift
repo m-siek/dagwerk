@@ -3261,4 +3261,98 @@ struct ChecklistsTests {
         checklist.responsible = anna
         #expect(!ChecklistResponsibility.canClaim(checklist, as: bert))
     }
+
+    // MARK: - Wishlist
+
+    /// Writing the wish down is itself the first time a customer asked for it.
+    @Test func aNewWishlistRequestStartsOpenWithOneVote() {
+        let context = makeContext()
+        let day = Date(timeIntervalSince1970: 1_765_000_000)
+        let request = WishlistRequest.make(topic: "Hafermilch", in: context, at: day)
+
+        #expect(request.status == .open)
+        #expect(request.voteCount == 1)
+        #expect(request.firstRequestedAt == day)
+        #expect(request.lastRequestedAt == day)
+        #expect(request.closedAt == nil)
+    }
+
+    /// Each vote is another customer asking, so it moves "last requested"
+    /// forward while "first requested" stays put.
+    @Test func votingRaisesTheCountAndTheLastRequestDate() {
+        let context = makeContext()
+        let first = Date(timeIntervalSince1970: 1_765_000_000)
+        let request = WishlistRequest.make(topic: "Dinkelbrot", in: context, at: first)
+
+        let later = first.addingTimeInterval(86_400 * 9)
+        request.addVote(at: first.addingTimeInterval(86_400 * 2))
+        request.addVote(at: later)
+        // Out of order on purpose: the newest vote wins, not the last written.
+        request.addVote(at: first.addingTimeInterval(86_400 * 5))
+
+        #expect(request.voteCount == 4)
+        #expect(request.firstRequestedAt == first)
+        #expect(request.lastRequestedAt == later)
+    }
+
+    @Test func closingAWishRecordsTheOutcomeAndTheDay() {
+        let context = makeContext()
+        let stocked = WishlistRequest.make(topic: "Tofu geräuchert", in: context)
+        let refused = WishlistRequest.make(topic: "Zigaretten", in: context)
+        let day = Date(timeIntervalSince1970: 1_766_000_000)
+
+        stocked.close(as: .fulfilled, at: day)
+        refused.close(as: .declined, at: day)
+
+        #expect(stocked.status == .fulfilled)
+        #expect(stocked.closedAt == day)
+        #expect(refused.status == .declined)
+        #expect(refused.statusCode == "declined")
+    }
+
+    /// Every attribute is optional for CloudKit, so a request that arrives
+    /// without a status must still read as open rather than crash a sort.
+    @Test func anUnknownOrMissingStatusReadsAsOpen() {
+        let context = makeContext()
+        let request = WishlistRequest(context: context)
+
+        #expect(request.statusCode == "open")
+        request.statusCode = nil
+        #expect(request.status == .open)
+        request.statusCode = "wirklich-egal"
+        #expect(request.status == .open)
+    }
+
+    /// Wishes are heard at the counter, so staff need the node; deciding a
+    /// wish is settled is still a management call, gated inside the view.
+    @Test func staffSeeTheWishlistButNotTheAdminSurfaces() {
+        let staff = SidebarSection.visible(forAdmin: false)
+
+        #expect(staff.contains(.wishlist))
+        #expect(staff.first == .repeatingTasks)
+        for adminOnly: SidebarSection in [.products, .orders, .stock, .checklists,
+                                          .users, .vendors, .templates] {
+            #expect(!staff.contains(adminOnly), "\(adminOnly) is admin-only")
+        }
+    }
+
+    @Test func adminsSeeEverySection() {
+        let admin = SidebarSection.visible(forAdmin: true)
+
+        #expect(admin == SidebarSection.allCases)
+        #expect(admin.contains(.wishlist))
+    }
+
+    /// Deleting a request takes its votes with it — they have no meaning alone.
+    @Test func deletingARequestCascadesToItsVotes() throws {
+        let context = makeContext()
+        let request = WishlistRequest.make(topic: "Mandelmus", in: context)
+        request.addVote()
+        try context.save()
+        #expect(try context.count(for: WishlistVote.fetchRequest()) == 2)
+
+        context.delete(request)
+        try context.save()
+        #expect(try context.count(for: WishlistVote.fetchRequest()) == 0)
+    }
 }

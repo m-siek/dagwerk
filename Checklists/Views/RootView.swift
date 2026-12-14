@@ -7,7 +7,7 @@ import SwiftUI
 import CoreData
 
 enum SidebarSection: Hashable, Identifiable, CaseIterable {
-    case users, templates, itemTemplates, labels, vendors, products, scan, orders, stock, checklists, repeatingTasks, history, settings
+    case users, templates, itemTemplates, labels, vendors, products, scan, orders, stock, wishlist, checklists, repeatingTasks, history, settings
     var id: Self { self }
 
     var titleKey: String {
@@ -21,6 +21,7 @@ enum SidebarSection: Hashable, Identifiable, CaseIterable {
         case .scan:           "sidebar.scan"
         case .orders:         "sidebar.orders"
         case .stock:          "sidebar.stock"
+        case .wishlist:       "sidebar.wishlist"
         case .checklists:     "sidebar.checklists"
         case .repeatingTasks: "sidebar.repeating"
         case .history:        "sidebar.history"
@@ -39,11 +40,26 @@ enum SidebarSection: Hashable, Identifiable, CaseIterable {
         case .scan:           "camera.viewfinder"
         case .orders:         "cart"
         case .stock:          "archivebox"
+        case .wishlist:       "list.star"
         case .checklists:     "checklist"
         case .repeatingTasks: "arrow.triangle.2.circlepath"
         case .history:        "clock.arrow.circlepath"
         case .settings:       "gear"
         }
+    }
+}
+
+extension SidebarSection {
+    /// Non-admin staff mode: only the surfaces they need to work and configure
+    /// themselves. Everything else (Templates, Vendors, Products, Orders,
+    /// Stock, the active Checklists list, Users) is admin-only. The wishlist is
+    /// open to everyone, because the wishes are heard at the counter rather
+    /// than in the office; closing one out is still admin-gated inside the
+    /// view. Repeating Tasks stays first, since `ensureValidSelection` lands a
+    /// non-admin on whatever leads this list.
+    static func visible(forAdmin isAdmin: Bool) -> [SidebarSection] {
+        guard !isAdmin else { return allCases }
+        return [.repeatingTasks, .wishlist, .history, .settings]
     }
 }
 
@@ -164,13 +180,8 @@ struct RootView: View {
     }
 
     private var visibleSections: [SidebarSection] {
-        let isAdmin = session.currentUser(in: viewContext)?.isAdmin ?? false
-        if isAdmin { return SidebarSection.allCases }
-        // Non-admin staff mode: only the surfaces they need to work and
-        // configure themselves. Everything else (Templates, Vendors,
-        // Products, Orders, Stock, the active Checklists list, Users)
-        // is admin-only.
-        return [.repeatingTasks, .history, .settings]
+        SidebarSection.visible(
+            forAdmin: session.currentUser(in: viewContext)?.isAdmin ?? false)
     }
 
     @ViewBuilder
@@ -301,6 +312,7 @@ struct RootView: View {
             case .scan:          ProductScanView()
             case .orders:        OrderListView()
             case .stock:         ProductListView(inStockOnly: true)
+            case .wishlist:      WishlistView()
             case .checklists:    ChecklistListView()
             case .repeatingTasks: RepeatingTasksOverviewView()
             case .history:       HistoryView()
