@@ -10,7 +10,22 @@ xcodebuild -scheme Checklists -destination 'generic/platform=iOS Simulator' buil
 xcodebuild -scheme Checklists -destination 'platform=macOS' test
 ```
 
-Tests use **Swift Testing** (`@Test`, `#expect`, `#require`), not XCTest. Both unit (`ChecklistsTests/`) and UI (`ChecklistsUITests/`) targets exist. The unit suite runs in **well under a minute and is expected to be green** — treat any failure as real.
+Tests use **Swift Testing** (`@Test`, `#expect`, `#require`), not XCTest.
+`ChecklistsUITests/SidebarNavigationUITests.swift` is the exception: an XCUITest, iOS-only
+(`#if os(iOS)`), that pins the iPad sidebar behaviour a unit test cannot reach. It drives the
+first-run setup screen, so it needs a **freshly erased** simulator and skips itself otherwise:
+
+```sh
+S=<iPad simulator UDID>   # xcrun simctl list devices available | grep iPad
+xcrun simctl shutdown $S; xcrun simctl erase $S; xcrun simctl boot $S
+xcodebuild -scheme Checklists -destination "platform=iOS Simulator,id=$S" \
+  -only-testing:ChecklistsUITests/SidebarNavigationUITests test
+```
+
+iOS puts a **"Use Strong Password?"** sheet over any `SecureField` the moment it is focused,
+which swallows every keystroke but the first — the test dismisses it (`app.buttons["xmark"]`)
+before typing. A password that arrives one character short is that sheet, not a typing bug.
+ Both unit (`ChecklistsTests/`) and UI (`ChecklistsUITests/`) targets exist. The unit suite runs in **well under a minute and is expected to be green** — treat any failure as real.
 
 **A green compile is not verification.** This file used to claim the unit bundle "occasionally fails to load with a Team-ID code-signing mismatch — environmental, not a code regression". That was wrong, and it hid three defects for months: tests were written, compiled, committed and never actually executed, so nobody saw two stale tests and a live bug in the Bode importer. The suite really was broken, by two bugs in `Persistence.swift` (an `initializeCloudKitSchema` call left enabled, costing a 30 s timeout per in-memory container, and the model being re-loaded per container, which made `+[Entity entity]` ambiguous and crashed the test host). Both are fixed.
 

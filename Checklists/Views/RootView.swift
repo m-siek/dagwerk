@@ -184,54 +184,96 @@ struct RootView: View {
             forAdmin: session.currentUser(in: viewContext)?.isAdmin ?? false)
     }
 
+    private func sidebarLabel(_ section: SidebarSection) -> some View {
+        Label {
+            Text(L(section.titleKey, lang))
+        } icon: {
+            Image(systemName: section.systemImage)
+        }
+    }
+
+    /// A sidebar parent that is both selectable and expandable.
+    ///
+    /// macOS keeps the native `DisclosureGroup`: its triangle is a hit target
+    /// of its own, so the label row still selects. On iPadOS the label row
+    /// *is* the toggle — touching it only expands the node, which left the
+    /// parent's own list (every vendor at once) unreachable by touch. There
+    /// the row is assembled by hand: the label carries the selection tag, a
+    /// chevron button does the expanding, and the children follow as indented
+    /// sibling rows.
+    @ViewBuilder
+    private func sidebarParent<Children: View>(
+        _ section: SidebarSection,
+        isExpanded: Binding<Bool>,
+        hasChildren: Bool,
+        @ViewBuilder children: @escaping () -> Children
+    ) -> some View {
+#if os(macOS)
+        DisclosureGroup(isExpanded: isExpanded) {
+            children()
+        } label: {
+            sidebarLabel(section)
+                .tag(SidebarSelection.section(section))
+        }
+#else
+        HStack(spacing: 0) {
+            sidebarLabel(section)
+            Spacer(minLength: 8)
+            if hasChildren {
+                Button {
+                    withAnimation { isExpanded.wrappedValue.toggle() }
+                } label: {
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .rotationEffect(.degrees(isExpanded.wrappedValue ? 90 : 0))
+                        .frame(width: 44, height: 36)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(L(isExpanded.wrappedValue
+                                      ? "sidebar.collapse" : "sidebar.expand", lang))
+            }
+        }
+        .tag(SidebarSelection.section(section))
+
+        if isExpanded.wrappedValue {
+            children()
+                .padding(.leading, 20)
+        }
+#endif
+    }
+
     @ViewBuilder
     private var productsDisclosure: some View {
-        DisclosureGroup(
-            isExpanded: $productsExpanded,
-            content: {
-                ForEach(allVendors, id: \.objectID) { vendor in
-                    Label {
-                        Text(vendor.displayLabel)
-                    } icon: {
-                        Image(systemName: "building.2.crop.circle")
-                    }
-                    .tag(SidebarSelection.productsVendor(vendor.objectID))
-                }
-            },
-            label: {
+        sidebarParent(.products,
+                      isExpanded: $productsExpanded,
+                      hasChildren: !allVendors.isEmpty) {
+            ForEach(allVendors, id: \.objectID) { vendor in
                 Label {
-                    Text(L(SidebarSection.products.titleKey, lang))
+                    Text(vendor.displayLabel)
                 } icon: {
-                    Image(systemName: SidebarSection.products.systemImage)
+                    Image(systemName: "building.2.crop.circle")
                 }
-                .tag(SidebarSelection.section(.products))
+                .tag(SidebarSelection.productsVendor(vendor.objectID))
             }
-        )
+        }
     }
 
     @ViewBuilder
     private var stockDisclosure: some View {
-        DisclosureGroup(
-            isExpanded: $stockExpanded,
-            content: {
-                ForEach(vendorsWithStock, id: \.objectID) { vendor in
-                    Label {
-                        Text(vendor.displayLabel)
-                    } icon: {
-                        Image(systemName: "building.2.crop.circle")
-                    }
-                    .tag(SidebarSelection.stockVendor(vendor.objectID))
-                }
-            },
-            label: {
+        sidebarParent(.stock,
+                      isExpanded: $stockExpanded,
+                      hasChildren: !vendorsWithStock.isEmpty) {
+            ForEach(vendorsWithStock, id: \.objectID) { vendor in
                 Label {
-                    Text(L(SidebarSection.stock.titleKey, lang))
+                    Text(vendor.displayLabel)
                 } icon: {
-                    Image(systemName: SidebarSection.stock.systemImage)
+                    Image(systemName: "building.2.crop.circle")
                 }
-                .tag(SidebarSelection.section(.stock))
+                .tag(SidebarSelection.stockVendor(vendor.objectID))
             }
-        )
+        }
     }
 
     /// Bottom-anchored sidebar footer: shows the signed-in user (with an
@@ -273,29 +315,20 @@ struct RootView: View {
 
     @ViewBuilder
     private var repeatingDisclosure: some View {
-        DisclosureGroup(
-            isExpanded: $repeatingExpanded,
-            content: {
-                ForEach(repeatingLists, id: \.objectID) { list in
-                    Label {
-                        Text(list.name ?? "")
-                    } icon: {
-                        Image(systemName: list.isActive
-                              ? "arrow.triangle.2.circlepath"
-                              : "pause.circle")
-                    }
-                    .tag(SidebarSelection.repeatingList(list.objectID))
-                }
-            },
-            label: {
+        sidebarParent(.repeatingTasks,
+                      isExpanded: $repeatingExpanded,
+                      hasChildren: !repeatingLists.isEmpty) {
+            ForEach(repeatingLists, id: \.objectID) { list in
                 Label {
-                    Text(L(SidebarSection.repeatingTasks.titleKey, lang))
+                    Text(list.name ?? "")
                 } icon: {
-                    Image(systemName: SidebarSection.repeatingTasks.systemImage)
+                    Image(systemName: list.isActive
+                          ? "arrow.triangle.2.circlepath"
+                          : "pause.circle")
                 }
-                .tag(SidebarSelection.section(.repeatingTasks))
+                .tag(SidebarSelection.repeatingList(list.objectID))
             }
-        )
+        }
     }
 
     @ViewBuilder
