@@ -6,13 +6,16 @@
 import SwiftUI
 import CoreData
 
-/// Per-article LOT history: every LOT seen on a checklist for this article, with
-/// its best-before (from the checklist, read-only) and an editable "in use
-/// since" date — when the batch was put into the sales room.
+/// Per-article LOT history: every LOT seen on a checklist for this article, plus
+/// any entered by hand. Selecting a row opens it for editing in place; the
+/// buttons above the list add and remove entries.
 struct ProductLotsView: View {
     @Environment(\.managedObjectContext) private var viewContext
     @EnvironmentObject private var lang: LanguageManager
     @ObservedObject var product: Product
+
+    @State private var selection: NSManagedObjectID?
+    @State private var confirmingDelete = false
 
     private var lots: [ProductLot] {
         ((product.lots as? Set<ProductLot>) ?? []).sorted {
@@ -20,27 +23,98 @@ struct ProductLotsView: View {
         }
     }
 
+    private var duplicates: Set<String> {
+        ProductLotRecorder.duplicateCodes(among: lots)
+    }
+
+    private var selectedLot: ProductLot? {
+        guard let selection else { return nil }
+        return lots.first { $0.objectID == selection }
+    }
+
     var body: some View {
-        Group {
-            if lots.isEmpty {
-                ContentUnavailableView(L("lots.empty", lang), systemImage: "number")
-            } else {
-                Form {
-                    ForEach(lots, id: \.objectID) { lot in
-                        Section {
-                            ProductLotRow(lot: lot) {
-                                viewContext.deleteAndSave(lot)
-                            }
-                        }
-                    }
-                }
-                .formStyle(.grouped)
-            }
+        VStack(spacing: 0) {
+            actionBar
+            Divider()
+            content
         }
         .navigationTitle(L("lots.title", lang))
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
+    }
+
+    private var actionBar: some View {
+        HStack(spacing: 12) {
+            Button(action: addLot) {
+                Label(L("lots.new", lang), systemImage: "plus")
+            }
+            .help(L("lots.new", lang))
+
+            Button(role: .destructive) {
+                confirmingDelete = true
+            } label: {
+                Label(L("common.delete", lang), systemImage: "trash")
+            }
+            .help(L("common.delete", lang))
+            .disabled(selectedLot == nil)
+
+            Spacer()
+        }
+        .padding(.horizontal)
+        .padding(.vertical, 8)
+        .confirmationDialog(L("lots.delete.confirm", lang),
+                            isPresented: $confirmingDelete,
+                            titleVisibility: .visible) {
+            Button(L("common.delete", lang), role: .destructive, action: deleteSelected)
+            Button(L("common.cancel", lang), role: .cancel) { }
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if lots.isEmpty {
+            ContentUnavailableView(L("lots.empty", lang), systemImage: "number")
+        } else {
+            List {
+                ForEach(lots, id: \.objectID) { lot in
+                    ProductLotRow(
+                        lot: lot,
+                        isSelected: selection == lot.objectID,
+                        isDuplicate: duplicates.contains(ProductLotRecorder.folded(lot.lotCode))
+                    )
+                    .contentShape(Rectangle())
+                    // A `List` selection binding ignores taps on iOS outside
+                    // edit mode, so the row carries the selection itself.
+                    .onTapGesture { toggle(lot) }
+                    .listRowBackground(selection == lot.objectID
+                                       ? Color.accentColor.opacity(0.12)
+                                       : nil)
+                }
+            }
+        }
+    }
+
+    private func toggle(_ lot: ProductLot) {
+        selection = selection == lot.objectID ? nil : lot.objectID
+    }
+
+    private func addLot() {
+        let lot = ProductLotRecorder.createBlank(for: product, in: viewContext)
+        do {
+            try viewContext.save()
+        } catch {
+            viewContext.rollback()
+            return
+        }
+        // Permanent only after the save, so the selection is read here.
+        selection = lot.objectID
+    }
+
+    private func deleteSelected() {
+        guard let lot = selectedLot else { return }
+        selection = nil
+        viewContext.deleteAndSave(lot)
     }
 }
 
@@ -48,25 +122,68 @@ private struct ProductLotRow: View {
     @Environment(\.managedObjectContext) private var viewContext
     @EnvironmentObject private var lang: LanguageManager
     @ObservedObject var lot: ProductLot
-    var onDelete: () -> Void
+    var isSelected: Bool
+    var isDuplicate: Bool
 
+    @State private var code = ""
+    @State private var hasBestBefore = false
+    @State private var bestBefore = Date()
     @State private var inUse = false
     @State private var usageDate = Date()
-    @State private var hydrated = false
+    @FocusState private var codeFocused: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
+        Group {
+            if isSelected { editor } else { summary }
+        }
+        .padding(.vertical, 2)
+        .onAppear(perform: hydrate)
+        .onChange(of: isSelected) { _, selected in
+            if selected { hydrate() } else { commitCode() }
+        }
+    }
+
+    private var summary: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
                 Text(lot.lotCode?.isEmpty == false ? (lot.lotCode ?? "") : "—")
                     .font(.headline)
                     .textSelection(.enabled)
+                if isDuplicate { duplicateBadge }
                 Spacer()
-                DeleteRowButton(confirmTitle: L("lots.delete.confirm", lang),
-                                action: onDelete)
             }
-            LabeledContent(L("orders.labels.column.mhd", lang)) {
-                Text(lot.bestBefore.map { $0.formatted(date: .abbreviated, time: .omitted) } ?? "—")
-                    .foregroundStyle(.secondary)
+            HStack(spacing: 12) {
+                labelled(L("orders.labels.column.mhd", lang), lot.bestBefore)
+                if lot.usageStartDate != nil {
+                    labelled(L("lots.inUseSince", lang), lot.usageStartDate)
+                }
+            }
+        }
+    }
+
+    private var editor: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                TextField(L("product.lotCode", lang), text: $code)
+                    .textFieldStyle(.roundedBorder)
+                    .focused($codeFocused)
+                    .onSubmit(commitCode)
+                    .onChange(of: codeFocused) { _, focused in
+                        if !focused { commitCode() }
+                    }
+                if isDuplicate { duplicateBadge }
+            }
+            Toggle(L("orders.labels.column.mhd", lang), isOn: $hasBestBefore)
+                .onChange(of: hasBestBefore) { _, on in
+                    lot.bestBefore = on ? bestBefore : nil
+                    save()
+                }
+            if hasBestBefore {
+                TypableDateField(title: L("orders.labels.column.mhd", lang),
+                                 date: $bestBefore) {
+                    lot.bestBefore = bestBefore
+                    save()
+                }
             }
             Toggle(L("lots.inUseSince", lang), isOn: $inUse)
                 .onChange(of: inUse) { _, on in
@@ -74,21 +191,55 @@ private struct ProductLotRow: View {
                     save()
                 }
             if inUse {
-                TypableDateField(title: L("lots.inUseSince", lang), date: $usageDate) {
+                TypableDateField(title: L("lots.inUseSince", lang),
+                                 date: $usageDate) {
                     lot.usageStartDate = usageDate
                     save()
                 }
             }
         }
-        .padding(.vertical, 2)
-        .onAppear {
-            guard !hydrated else { return }
-            hydrated = true
-            if let date = lot.usageStartDate {
-                inUse = true
-                usageDate = date
-            }
+    }
+
+    private var duplicateBadge: some View {
+        Text(L("lots.duplicate", lang))
+            .font(.caption2.weight(.semibold))
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(.red.opacity(0.15), in: Capsule())
+            .foregroundStyle(.red)
+    }
+
+    private func labelled(_ title: String, _ date: Date?) -> some View {
+        HStack(spacing: 4) {
+            Text(title)
+            Text(date.map { $0.formatted(date: .abbreviated, time: .omitted) } ?? "—")
         }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+    }
+
+    private func hydrate() {
+        code = lot.lotCode ?? ""
+        if let date = lot.bestBefore {
+            hasBestBefore = true
+            bestBefore = date
+        } else {
+            hasBestBefore = false
+        }
+        if let date = lot.usageStartDate {
+            inUse = true
+            usageDate = date
+        } else {
+            inUse = false
+        }
+    }
+
+    private func commitCode() {
+        let trimmed = code.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed != (lot.lotCode ?? "") else { return }
+        lot.lotCode = trimmed
+        code = trimmed
+        save()
     }
 
     private func save() {

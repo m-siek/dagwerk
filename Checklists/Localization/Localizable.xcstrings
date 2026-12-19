@@ -3498,6 +3498,23 @@
         }
       }
     },
+    "lots.duplicate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LOT-Nummer doppelt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duplicate LOT number"
+          }
+        }
+      }
+    },
     "lots.empty" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3528,6 +3545,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "In use since"
+          }
+        }
+      }
+    },
+    "lots.new" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neuer LOT-Eintrag"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New LOT entry"
           }
         }
       }

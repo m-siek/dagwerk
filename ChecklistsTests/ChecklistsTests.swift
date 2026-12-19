@@ -2364,6 +2364,56 @@ struct ChecklistsTests {
         #expect(l1.bestBefore == bb)   // filled on the second sighting
     }
 
+    @Test func manualLotStartsBlankAndJoinsTheProduct() throws {
+        let context = makeContext()
+        let product = Product(context: context)
+        product.id = UUID()
+        product.designation = "Haferflocken"
+        ProductLotRecorder.record(lotCode: "SCAN-1", bestBefore: nil, for: product, in: context)
+
+        let lot = ProductLotRecorder.createBlank(for: product, in: context)
+
+        #expect(lot.lotCode == "")
+        #expect(lot.createdAt != nil)
+        #expect(lot.product == product)
+        // The scanned entry is untouched; the blank one is simply added.
+        #expect(((product.lots as? Set<ProductLot>) ?? []).count == 2)
+    }
+
+    @Test func duplicateLotCodesAreFoundRegardlessOfCaseAndSpacing() throws {
+        let context = makeContext()
+        let product = Product(context: context)
+        product.id = UUID()
+        product.designation = "Dinkelmehl"
+
+        ProductLotRecorder.record(lotCode: "CH-7", bestBefore: nil, for: product, in: context)
+        ProductLotRecorder.record(lotCode: "CH-9", bestBefore: nil, for: product, in: context)
+        // Typing by hand is the only way to get a second entry with one code.
+        let typed = ProductLotRecorder.createBlank(for: product, in: context)
+        typed.lotCode = " ch-7 "
+        let blank = ProductLotRecorder.createBlank(for: product, in: context)
+
+        let lots = Array((product.lots as? Set<ProductLot>) ?? [])
+        let duplicates = ProductLotRecorder.duplicateCodes(among: lots)
+
+        #expect(duplicates == ["ch-7"])
+        // A blank entry is never a duplicate, however many there are.
+        #expect(!duplicates.contains(ProductLotRecorder.folded(blank.lotCode)))
+    }
+
+    @Test func distinctLotCodesProduceNoDuplicates() throws {
+        let context = makeContext()
+        let product = Product(context: context)
+        product.id = UUID()
+        product.designation = "Sonnenblumenkerne"
+
+        ProductLotRecorder.record(lotCode: "A1", bestBefore: nil, for: product, in: context)
+        ProductLotRecorder.record(lotCode: "A2", bestBefore: nil, for: product, in: context)
+
+        let lots = Array((product.lots as? Set<ProductLot>) ?? [])
+        #expect(ProductLotRecorder.duplicateCodes(among: lots).isEmpty)
+    }
+
     @Test func productLotRecorderReadsItemFields() throws {
         let context = makeContext()
         let product = Product(context: context)
