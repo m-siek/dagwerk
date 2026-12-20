@@ -73,6 +73,21 @@ enum ProductLotRecorder {
         return Set(counts.filter { $0.value > 1 }.keys)
     }
 
+    /// Ordered the way the shop thinks about a LOT: by the day the batch went
+    /// into the sales room, newest first. Creation order is no use once LOTs
+    /// are backfilled from older orders, because a batch sold last year can be
+    /// entered today. Entries with no such day lead the list — they are the
+    /// ones still waiting for one, and it puts a freshly created entry in
+    /// sight. `createdAt` only breaks ties.
+    static func sortedByUsage(_ lots: [ProductLot]) -> [ProductLot] {
+        lots.sorted { left, right in
+            let l = left.usageStartDate ?? .distantFuture
+            let r = right.usageStartDate ?? .distantFuture
+            guard l == r else { return l > r }
+            return (left.createdAt ?? .distantPast) > (right.createdAt ?? .distantPast)
+        }
+    }
+
     /// Records the LOT (and best-before) carried by a checklist item's composite
     /// fields, for the item's product. Used for manual edits and backfill.
     static func recordFromFields(of item: ChecklistItem, in context: NSManagedObjectContext) {

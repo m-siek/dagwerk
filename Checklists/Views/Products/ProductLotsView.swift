@@ -18,9 +18,7 @@ struct ProductLotsView: View {
     @State private var confirmingDelete = false
 
     private var lots: [ProductLot] {
-        ((product.lots as? Set<ProductLot>) ?? []).sorted {
-            ($0.createdAt ?? .distantPast) > ($1.createdAt ?? .distantPast)
-        }
+        ProductLotRecorder.sortedByUsage(Array((product.lots as? Set<ProductLot>) ?? []))
     }
 
     private var duplicates: Set<String> {

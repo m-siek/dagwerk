@@ -2380,6 +2380,55 @@ struct ChecklistsTests {
         #expect(((product.lots as? Set<ProductLot>) ?? []).count == 2)
     }
 
+    @Test func lotsSortByTheDayTheyWentIntoTheSalesRoom() throws {
+        let context = makeContext()
+        let product = Product(context: context)
+        product.id = UUID()
+        product.designation = "Linsen"
+        let cal = Calendar(identifier: .gregorian)
+        func day(_ y: Int, _ m: Int, _ d: Int) -> Date {
+            cal.date(from: DateComponents(year: y, month: m, day: d))!
+        }
+
+        // Entered in an order that says nothing about when the batch was sold:
+        // the oldest batch is backfilled last.
+        let recent = ProductLotRecorder.createBlank(for: product, in: context)
+        recent.lotCode = "NEU"
+        recent.createdAt = day(2026, 1, 1)
+        recent.usageStartDate = day(2026, 11, 2)
+
+        let undated = ProductLotRecorder.createBlank(for: product, in: context)
+        undated.lotCode = "OHNE"
+        undated.createdAt = day(2026, 2, 1)
+
+        let old = ProductLotRecorder.createBlank(for: product, in: context)
+        old.lotCode = "ALT"
+        old.createdAt = day(2026, 3, 1)
+        old.usageStartDate = day(2025, 6, 14)
+
+        let sorted = ProductLotRecorder.sortedByUsage([recent, undated, old])
+
+        #expect(sorted.map { $0.lotCode } == ["OHNE", "NEU", "ALT"])
+    }
+
+    @Test func undatedLotsKeepNewestFirstAmongThemselves() throws {
+        let context = makeContext()
+        let product = Product(context: context)
+        product.id = UUID()
+        product.designation = "Hirse"
+        let cal = Calendar(identifier: .gregorian)
+
+        let first = ProductLotRecorder.createBlank(for: product, in: context)
+        first.lotCode = "A"
+        first.createdAt = cal.date(from: DateComponents(year: 2026, month: 5, day: 1))!
+        let second = ProductLotRecorder.createBlank(for: product, in: context)
+        second.lotCode = "B"
+        second.createdAt = cal.date(from: DateComponents(year: 2026, month: 5, day: 2))!
+
+        // A new blank entry has to surface at the top, where it was just created.
+        #expect(ProductLotRecorder.sortedByUsage([first, second]).map { $0.lotCode } == ["B", "A"])
+    }
+
     @Test func duplicateLotCodesAreFoundRegardlessOfCaseAndSpacing() throws {
         let context = makeContext()
         let product = Product(context: context)
