@@ -10420,6 +10420,23 @@
         }
       }
     },
+    "whatsnew.1_7.shelfLabel" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regaletiketten scannen: Das eigene Etikett ist die beste Quelle – gelesen werden jetzt PLU, Preis, MHD, Charge und Anbauart. Der Preis wird auf die Einheit des Artikels umgerechnet (6,56 € / 100 g werden zu 65,60 € / kg) und im Prüfdialog neben dem aufgedruckten Wert gezeigt. Über die PLU wird der Artikel sicherer gefunden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shelf-label scanning: the shop's own label is the richest source, so PLU, price, best-before, batch and farming type are now read from it. The price is converted to the article's unit (6.56 € / 100 g becomes 65.60 € / kg) and shown next to the printed figure in the review sheet. The PLU also makes the article match more reliable."
+          }
+        }
+      }
+    },
     "whatsnew.1_7.sidebarTap" : {
       "extractionState" : "manual",
       "localizations" : {
