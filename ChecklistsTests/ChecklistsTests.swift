@@ -8,6 +8,7 @@
 import Testing
 import CoreData
 import CryptoKit
+import CoreGraphics
 @testable import Checklists
 
 @MainActor
@@ -2430,6 +2431,100 @@ struct ChecklistsTests {
         #expect(lots.count == 2)
         let l1 = try #require(lots.first { ($0.lotCode ?? "").caseInsensitiveCompare("L1") == .orderedSame })
         #expect(l1.bestBefore == bb)   // filled on the second sighting
+    }
+
+    // MARK: - The shop's own shelf label
+
+    private func ocr(_ text: String, _ x: Double, _ y: Double,
+                     _ w: Double, _ h: Double) -> ImageTextRecognizer.RecognizedText {
+        ImageTextRecognizer.RecognizedText(text: text,
+                                          rect: CGRect(x: x, y: y, width: w, height: h))
+    }
+
+    /// Verbatim Vision output — text and box — for a photographed shelf label:
+    /// PLU 656, "Würziger Reistaler", 6.56 € per 100 g, Anbauart "konventionell
+    /// nicht EU-Landwirtschaft". Kept whole because the fields that matter can
+    /// only be told apart by their geometry.
+    private func reistalerLabel() -> [ImageTextRecognizer.RecognizedText] {
+        [ocr("Würziger Reistaler", 0.342, 0.556, 0.317, 0.025),
+         ocr("656", 0.125, 0.534, 0.117, 0.047),
+         ocr("Zutaten: Reis 83.39 %, Sonnenblumenöl 6,00 %, Zucker 2,46", 0.121, 0.509, 0.550, 0.019),
+         ocr("%, Schwarzer Sesam 1,43 %, Maltodextrin 1,40 %, Salz 1,13", 0.121, 0.494, 0.529, 0.019),
+         ocr("%, Knoblauchpulver 0,94 %, Schwarzer Pfeffer 0,94 %,", 0.125, 0.478, 0.492, 0.019),
+         ocr("Vollmilchpulver 0,76 %, Meersalz 0,76 %, Zwiebelpulver 0.38", 0.121, 0.459, 0.555, 0.022),
+         ocr("% Antioxidationsmittel: E306 0,18 %, Hefeextrakt 0,11 %,", 0.121, 0.440, 0.517, 0.027),
+         ocr("Geschmacksverstärker: E627 0,06 %: E631 0,06%.", 0.121, 0.424, 0.455, 0.023),
+         ocr("Allergene: SESAM, Evtl. Spuren v. MILCH, Laktose, Senf,", 0.117, 0.391, 0.604, 0.024),
+         ocr("Glutamat, Sulfit", 0.117, 0.378, 0.179, 0.016),
+         ocr("Charge", 0.217, 0.359, 0.067, 0.016),
+         ocr("MHD", 0.117, 0.359, 0.050, 0.016),
+         ocr("6.56 €/ 100 g", 0.558, 0.339, 0.222, 0.028),
+         ocr("konventionell nicht EU-", 0.317, 0.344, 0.179, 0.016)]
+    }
+
+    @Test func shelfLabelYieldsPLUPriceAndAnbauart() throws {
+        let reading = ShopLabelRule.read(reistalerLabel())
+
+        #expect(reading.plu == "656")
+        let price = try #require(reading.price)
+        #expect(price.amount == Decimal(string: "6.56"))
+        #expect(price.basis == .hundredGrams)
+        #expect(reading.originClassification == "konventionell nicht EU-")
+    }
+
+    // The label is full of numbers that read like a PLU — percentages, E-numbers,
+    // the price. Only the printed size tells them apart.
+    @Test func thePLUIsFoundByItsSizeNotItsDigits() {
+        let label = reistalerLabel()
+        #expect(ShopLabelRule.plu(in: label) == "656")
+        // Same label, PLU printed no larger than the body text: better no answer
+        // than the wrong one.
+        let flattened = label.map {
+            ImageTextRecognizer.RecognizedText(
+                text: $0.text,
+                rect: CGRect(x: $0.rect.minX, y: $0.rect.minY,
+                             width: $0.rect.width, height: 0.02))
+        }
+        #expect(ShopLabelRule.plu(in: flattened) == nil)
+    }
+
+    // "83,39 %" and "E306 0,18 %" are shaped exactly like money.
+    @Test func onlyAmountsCarryingAEuroSignCountAsAPrice() {
+        #expect(ShopLabelRule.price(in: "6.56 €/ 100 g")?.amount == Decimal(string: "6.56"))
+        #expect(ShopLabelRule.price(in: "Zutaten: Reis 83.39 %, Zucker 2,46") == nil)
+        #expect(ShopLabelRule.price(in: "Hefeextrakt 0,11 %,") == nil)
+        #expect(ShopLabelRule.price(in: "2,49 €/kg")?.basis == .kilogram)
+        #expect(ShopLabelRule.price(in: "€ 1,29 / Stk.")?.basis == .piece)
+        #expect(ShopLabelRule.price(in: "3,90 €")?.basis == .unknown)
+    }
+
+    // Reading order is what the app had until now, and it is not enough: the
+    // PLU arrives glued to the product name, the Anbauart to the price.
+    @Test func readingOrderAloneCannotSeparateTheShelfLabelsFields() {
+        let lines = ImageTextRecognizer.linesInReadingOrder(reistalerLabel())
+        #expect(lines.first == "656 Würziger Reistaler")
+        #expect(lines.contains("konventionell nicht EU- 6.56 €/ 100 g"))
+    }
+
+    // What the existing parser gets from the same label, so a regression in the
+    // free-text blocks shows up here too.
+    @Test func shelfLabelIngredientsAndAllergensSurviveTheSameScan() throws {
+        let text = ImageTextRecognizer.linesInReadingOrder(reistalerLabel()).joined(separator: "\n")
+        let fields = LabelFieldParser.parse(text)
+
+        let ingredients = try #require(fields.ingredients)
+        #expect(ingredients.hasPrefix("Reis 83.39 %"))
+        #expect(ingredients.contains("Geschmacksverstärker"))
+        #expect(!ingredients.contains("Allergene"))
+
+        let allergens = try #require(fields.allergens)
+        #expect(allergens.hasPrefix("SESAM"))
+        #expect(allergens.contains("Glutamat, Sulfit"))
+
+        // MHD and Charge are printed as empty captions — nothing may be invented
+        // for them, least of all the Anbauart text sitting underneath.
+        #expect(fields.bestBefore == nil)
+        #expect(fields.lotCode == nil)
     }
 
     // MARK: - Resetting a PIN

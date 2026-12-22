@@ -17,12 +17,26 @@ import UIKit
 /// into reading-order lines, left-to-right within each visual row.
 enum ImageTextRecognizer {
 
-    /// Recognized text as visual lines, top-to-bottom, left-to-right.
-    static func recognizeLines(in image: CGImage) async -> [String] {
+    /// One recognized piece of text and where it sits on the image, in Vision's
+    /// normalized coordinates (origin bottom-left, 0…1). Reading order throws
+    /// the geometry away — it glues a shop label's PLU to the product name
+    /// beside it — so rules that need position or size take these instead.
+    struct RecognizedText: Equatable {
+        let text: String
+        let rect: CGRect
+
+        var height: CGFloat { rect.height }
+    }
+
+    /// Recognized text with its geometry, in no particular order.
+    static func recognize(in image: CGImage) async -> [RecognizedText] {
         await withCheckedContinuation { continuation in
             let request = VNRecognizeTextRequest { request, _ in
                 let observations = (request.results as? [VNRecognizedTextObservation]) ?? []
-                continuation.resume(returning: linesInReadingOrder(observations))
+                continuation.resume(returning: observations.compactMap { obs in
+                    guard let candidate = obs.topCandidates(1).first else { return nil }
+                    return RecognizedText(text: candidate.string, rect: obs.boundingBox)
+                })
             }
             request.recognitionLevel = .accurate
             request.usesLanguageCorrection = true
@@ -36,6 +50,11 @@ enum ImageTextRecognizer {
         }
     }
 
+    /// Recognized text as visual lines, top-to-bottom, left-to-right.
+    static func recognizeLines(in image: CGImage) async -> [String] {
+        linesInReadingOrder(await recognize(in: image))
+    }
+
     /// Convenience: recognized lines joined with newlines.
     static func recognizeText(in image: CGImage) async -> String {
         await recognizeLines(in: image).joined(separator: "\n")
@@ -44,16 +63,14 @@ enum ImageTextRecognizer {
     /// Vision returns one observation per word/region. Group them into
     /// visually-aligned lines using a Y-tolerance, then sort each line
     /// left-to-right.
-    static func linesInReadingOrder(_ observations: [VNRecognizedTextObservation]) -> [String] {
+    static func linesInReadingOrder(_ texts: [RecognizedText]) -> [String] {
         struct Item {
             let text: String
             let midY: CGFloat
             let minX: CGFloat
         }
-        let items: [Item] = observations.compactMap { obs in
-            guard let candidate = obs.topCandidates(1).first else { return nil }
-            let box = obs.boundingBox
-            return Item(text: candidate.string, midY: box.midY, minX: box.minX)
+        let items: [Item] = texts.map {
+            Item(text: $0.text, midY: $0.rect.midY, minX: $0.rect.minX)
         }
         guard !items.isEmpty else { return [] }
 
