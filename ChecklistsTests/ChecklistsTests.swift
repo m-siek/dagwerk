@@ -2432,6 +2432,35 @@ struct ChecklistsTests {
         #expect(l1.bestBefore == bb)   // filled on the second sighting
     }
 
+    // MARK: - Resetting a PIN
+
+    @Test func onlyAnAdminMayResetSomeoneElsesPIN() {
+        #expect(AuthSettings.canResetPassword(isAdmin: true, isEditingSelf: false,
+                                              passwordRequired: true))
+        #expect(!AuthSettings.canResetPassword(isAdmin: false, isEditingSelf: false,
+                                               passwordRequired: true))
+        #expect(!AuthSettings.canResetPassword(isAdmin: false, isEditingSelf: false,
+                                               passwordRequired: false))
+    }
+
+    // In password mode the own PIN is changed, never reset: the old one has to
+    // be proven, because it was proven at login too.
+    @Test func ownPINCannotBeResetWhileThePasswordIsRequired() {
+        #expect(!AuthSettings.canResetPassword(isAdmin: true, isEditingSelf: true,
+                                               passwordRequired: true))
+    }
+
+    // Passwordless mode let whoever is at the device in without a PIN, so
+    // demanding the forgotten one guards nothing — and it is the only way back
+    // for a shop's single admin.
+    @Test func anAdminMayResetTheirOwnPINOnAPasswordlessDevice() {
+        #expect(AuthSettings.canResetPassword(isAdmin: true, isEditingSelf: true,
+                                              passwordRequired: false))
+        // Still an admin's privilege, not everyone's.
+        #expect(!AuthSettings.canResetPassword(isAdmin: false, isEditingSelf: true,
+                                               passwordRequired: false))
+    }
+
     @Test func manualLotStartsBlankAndJoinsTheProduct() throws {
         let context = makeContext()
         let product = Product(context: context)

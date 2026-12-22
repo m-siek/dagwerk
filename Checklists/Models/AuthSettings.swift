@@ -23,4 +23,17 @@ enum AuthSettings {
     static var passwordRequired: Bool {
         UserDefaults.standard.object(forKey: passwordRequiredKey) as? Bool ?? true
     }
+
+    /// Whether the edited user's PIN may be set outright, without knowing the
+    /// old one. An admin may do that for someone else. On a device where
+    /// `passwordRequired` is false an admin may also do it for themselves: that
+    /// device already lets anyone in without a PIN, so demanding the forgotten
+    /// one protects nothing — and it is the only way back for the only admin,
+    /// who otherwise cannot reach their own account again.
+    static func canResetPassword(isAdmin: Bool,
+                                 isEditingSelf: Bool,
+                                 passwordRequired: Bool) -> Bool {
+        guard isAdmin else { return false }
+        return !isEditingSelf || !passwordRequired
+    }
 }

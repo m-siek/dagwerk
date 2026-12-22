@@ -25,9 +25,10 @@ struct UserEditorView: View {
     @State private var isAdmin: Bool = false
     @State private var hasPassword: Bool = false
 
+    @AppStorage(AuthSettings.passwordRequiredKey) private var passwordRequired = true
+
     @State private var showingChangePassword = false
     @State private var showingResetPassword = false
-    @State private var showingSetInitialPassword = false
 
     init(mode: Mode) {
         self.mode = mode
@@ -63,17 +64,17 @@ struct UserEditorView: View {
                     } label: {
                         Text(L("users.password.section", lang))
                     }
-                    if isEditingSelf {
+                    if canResetPassword {
+                        Button(L("users.password.reset", lang)) {
+                            showingResetPassword = true
+                        }
+                        .help(L("users.password.reset", lang))
+                    } else if isEditingSelf {
                         Button(L("users.password.change", lang)) {
                             showingChangePassword = true
                         }
                         .disabled(!hasPassword)
                         .help(L("users.password.change", lang))
-                    } else if currentUserIsAdmin {
-                        Button(L("users.password.reset", lang)) {
-                            showingResetPassword = true
-                        }
-                        .help(L("users.password.reset", lang))
                     }
                 }
                 .sheet(isPresented: $showingChangePassword) {
@@ -119,6 +120,12 @@ struct UserEditorView: View {
 
     private var currentUserIsAdmin: Bool {
         session.currentUser(in: viewContext)?.isAdmin ?? false
+    }
+
+    private var canResetPassword: Bool {
+        AuthSettings.canResetPassword(isAdmin: currentUserIsAdmin,
+                                      isEditingSelf: isEditingSelf,
+                                      passwordRequired: passwordRequired)
     }
 
     private var isEditingSelf: Bool {
