@@ -43,6 +43,8 @@ enum ShopLabelRule {
         var plu: String?
         var price: Price?
         var originClassification: String?
+        var bestBefore: Date?
+        var lotCode: String?
     }
 
     /// A PLU has to stand out: the label prints it far larger than anything
@@ -51,9 +53,13 @@ enum ShopLabelRule {
     static let pluHeightFactor: CGFloat = 1.3
 
     static func read(_ texts: [ImageTextRecognizer.RecognizedText]) -> Reading {
-        Reading(plu: plu(in: texts),
-                price: price(in: texts),
-                originClassification: originClassification(in: texts))
+        let columns = captionValues(in: texts)
+        return Reading(
+            plu: plu(in: texts),
+            price: price(in: texts),
+            originClassification: columns[.origin] ?? originClassification(in: texts),
+            bestBefore: columns[.bestBefore].flatMap(LabelDateParser.firstDate(in:)),
+            lotCode: columns[.lot])
     }
 
     static func plu(in texts: [ImageTextRecognizer.RecognizedText]) -> String? {
@@ -148,6 +154,69 @@ enum ShopLabelRule {
         }
         guard let target = unitSize(unit), target.dimension == basis.dimension else { return nil }
         return price.amount * target.size / basis.size
+    }
+
+    /// The shelf label prints "MHD", "Charge" and "Anbauart" as one row of
+    /// captions with each value directly beneath its own caption. Reading order
+    /// glues that into "27.02.2027 327640/51 EU-Landwirtschaft", so the three
+    /// are told apart by the one thing the layout guarantees: a value starts at
+    /// the same x as its caption.
+    enum Caption: Hashable { case bestBefore, lot, origin }
+
+    static let captionColumnTolerance: CGFloat = 0.03
+    static let captionColumnDepth: CGFloat = 0.08
+
+    /// Vision reads the small, letter-spaced "MHD" as "MHID" on a real scan,
+    /// so the captions are matched loosely rather than compared.
+    static func caption(of text: String) -> Caption? {
+        let letters = text
+            .folding(options: .diacriticInsensitive, locale: nil)
+            .lowercased()
+            .filter(\.isLetter)
+        guard letters.count <= 12 else { return nil }
+        if letters.hasPrefix("charg") { return .lot }
+        if letters.hasPrefix("anbau") { return .origin }
+        if letters.hasPrefix("mh"), letters.hasSuffix("d"), letters.count <= 4 { return .bestBefore }
+        return nil
+    }
+
+    static func captionValues(in texts: [ImageTextRecognizer.RecognizedText]) -> [Caption: String] {
+        var out: [Caption: String] = [:]
+        for header in texts {
+            guard let caption = caption(of: header.text), out[caption] == nil else { continue }
+            let value = texts
+                .filter { candidate in
+                    candidate.rect.midY < header.rect.minY
+                        && candidate.rect.midY > header.rect.minY - captionColumnDepth
+                        && abs(candidate.rect.minX - header.rect.minX) <= captionColumnTolerance
+                }
+                .sorted { $0.rect.midY > $1.rect.midY }
+                .map { withoutPrice($0.text) }
+                .filter { !$0.isEmpty }
+                .joined(separator: " ")
+            if !value.isEmpty { out[caption] = joinWrapped(value) }
+        }
+        return out
+    }
+
+    /// A value wrapped onto the next line breaks at the hyphen it already
+    /// carries: "Konventionell EU-/Nicht" + "-EU-Landwirtschaft".
+    static func joinWrapped(_ value: String) -> String {
+        value
+            .replacingOccurrences(of: "- ", with: "-")
+            .replacingOccurrences(of: " -", with: "-")
+            .trimmingCharacters(in: .whitespaces)
+    }
+
+    /// Vision merges the Anbauart with the price beside it into a single
+    /// observation ("Konventionell EU-/Nicht 17.00 €/ 1 kg"), so the column
+    /// alone cannot keep them apart.
+    static func withoutPrice(_ text: String) -> String {
+        let pattern = "(?:€\\s*)?[0-9]{1,4}[.,][0-9]{2}\\s*(?:€|EUR)\\s*(?:/|je |pro )?\\s*(?:[0-9]{0,4}\\s*(?:kg|g|ml|l|stk\\.?|stück)\\b)?"
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return text }
+        let stripped = regex.stringByReplacingMatches(
+            in: text, range: NSRange(text.startIndex..., in: text), withTemplate: " ")
+        return joinWrapped(stripped.replacingOccurrences(of: "  ", with: " "))
     }
 
     /// German origin labelling: "EU-Landwirtschaft", "Nicht-EU-Landwirtschaft"

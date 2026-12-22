@@ -2462,6 +2462,92 @@ struct ChecklistsTests {
          ocr("konventionell nicht EU-", 0.317, 0.344, 0.179, 0.016)]
     }
 
+    /// Verbatim Vision output for IMG_8348 — a shelf label whose MHD, Charge
+    /// and Anbauart captions all have values printed beneath them.
+    private func erbsenBohnenLabel() -> [ImageTextRecognizer.RecognizedText] {
+        [ocr("Erbsen+ Bohnen, o.", 0.317, 0.728, 0.513, 0.075),
+         ocr("Geschmacksverst.", 0.322, 0.697, 0.472, 0.048),
+         ocr("723", 0.030, 0.671, 0.249, 0.089),
+         ocr("Zutaten: 20 % schwarze SOJABOHNEN, 20 % EDAMAME-", 0.040, 0.628, 0.671, 0.033),
+         ocr("BOHNEN, 19 % SOJABOHNEN, 13 % Erbsen, 8 % Saubohnen,", 0.042, 0.605, 0.702, 0.032),
+         ocr("Sonnenblumenöl, WEIZENMEHL, Maisstärke, Zucker, Salz,", 0.042, 0.584, 0.668, 0.033),
+         ocr("Maltodextrin, Sojasauce (Wasser, SOJABOHNE, WEIZEN,", 0.044, 0.563, 0.654, 0.030),
+         ocr("Salz), Backtriebmittel: Natriumhydrogencarbobat,", 0.046, 0.544, 0.559, 0.027),
+         ocr("Ammoniumhydrogencarbonat", 0.046, 0.526, 0.343, 0.023),
+         ocr("Allergene: SOJABOHNEN, EDAMAME-BOHNEN,", 0.050, 0.482, 0.733, 0.029),
+         ocr("WEIZENMEHL, WEIZEN", 0.052, 0.458, 0.380, 0.028),
+         ocr("Anbauart", 0.275, 0.424, 0.087, 0.015),
+         ocr("MHD", 0.047, 0.424, 0.054, 0.013),
+         ocr("Charge", 0.162, 0.422, 0.069, 0.015),
+         ocr("26.80 €/ 1 kg", 0.492, 0.399, 0.327, 0.040),
+         ocr("Konventionell aus Nicht", 0.277, 0.405, 0.221, 0.017),
+         ocr("27.02.2027", 0.048, 0.398, 0.105, 0.013),
+         ocr("327640/51", 0.163, 0.396, 0.101, 0.015),
+         ocr("EU-Landwirtschaft", 0.277, 0.389, 0.169, 0.017),
+         ocr("P(10)NL", 0.165, 0.380, 0.082, 0.016)]
+    }
+
+    /// Verbatim Vision output for IMG_8349 — the same layout, but read less
+    /// cleanly: "MHD" came back as "MHID", the Charge value is mangled beyond
+    /// repair, and the Anbauart arrived glued to the price in one observation.
+    private func fruchtNussMixLabel() -> [ImageTextRecognizer.RecognizedText] {
+        [ocr("Frucht-Nuss-Mix", 0.361, 0.713, 0.428, 0.037),
+         ocr("151", 0.099, 0.641, 0.202, 0.084),
+         ocr("Zutaten: 39% Weinbeeren, 37% Nusskerne, 15% andere", 0.106, 0.605, 0.580, 0.024),
+         ocr("Trockenfrüchten, 4% Kokoswürfeln, 3% Saaten Weinbeeren,", 0.106, 0.584, 0.626, 0.026),
+         ocr("MANDELN, CASHEWS, PARANUSSE, MANDELN blanchiert,", 0.109, 0.567, 0.651, 0.020),
+         ocr("WALNÜSSE, HASELNÜSSE, Cranberrys (Cranberrys, Zucker,", 0.110, 0.546, 0.644, 0.027),
+         ocr("Sonnenblumenöl), Ananas (Ananas, Rohrzucker), Mango", 0.110, 0.524, 0.592, 0.026),
+         ocr("(Mango, Zucker), Papaya (Papaya, Zucker), Kokoswürfel (Koko", 0.110, 0.506, 0.650, 0.024),
+         ocr("Allergene: Spuren von GLUTEN, ERDNUSSEN, SOJA,", 0.116, 0.469, 0.742, 0.023),
+         ocr("MILCH (LAKTOSE), anderen Schalenfrüchten,", 0.116, 0.449, 0.645, 0.020),
+         ocr("SESAM, und Schwefeldioxid (SULFITE) möglich.", 0.114, 0.426, 0.678, 0.023),
+         ocr("Anbauart", 0.320, 0.413, 0.083, 0.014),
+         ocr("MHID", 0.107, 0.413, 0.050, 0.013),
+         ocr("Charge", 0.217, 0.412, 0.063, 0.014),
+         ocr("Konventionell EU-/Nicht 17.00 €/ 1 kg", 0.316, 0.389, 0.510, 0.036),
+         ocr("13.06.2027", 0.109, 0.388, 0.095, 0.015),
+         ocr("15.09.202ćł", 0.215, 0.387, 0.099, 0.014),
+         ocr("-EU-Landwirtschaft", 0.320, 0.379, 0.169, 0.015),
+         ocr("-01", 0.217, 0.374, 0.029, 0.010)]
+    }
+
+    @Test func shelfLabelCaptionsAreReadAsColumnsNotAsReadingOrder() throws {
+        let reading = ShopLabelRule.read(erbsenBohnenLabel())
+        #expect(reading.plu == "723")
+        #expect(reading.price == ShopLabelRule.Price(amount: Decimal(string: "26.80")!, basis: .kilogram))
+        #expect(reading.lotCode == "327640/51 P(10)NL")
+        #expect(reading.originClassification == "Konventionell aus Nicht EU-Landwirtschaft")
+
+        let mhd = try #require(reading.bestBefore)
+        let parts = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: mhd)
+        #expect(parts.year == 2027 && parts.month == 2 && parts.day == 27)
+    }
+
+    @Test func shelfLabelSurvivesAMisreadCaptionAndAPriceGluedToTheAnbauart() throws {
+        let reading = ShopLabelRule.read(fruchtNussMixLabel())
+        // "MHD" came back as "MHID": the caption is matched loosely, or the
+        // date below it is lost.
+        let mhd = try #require(reading.bestBefore)
+        let parts = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: mhd)
+        #expect(parts.year == 2027 && parts.month == 6 && parts.day == 13)
+
+        // Vision returned "Konventionell EU-/Nicht 17.00 €/ 1 kg" as ONE
+        // observation, so the column alone cannot separate the two.
+        #expect(reading.originClassification == "Konventionell EU-/Nicht-EU-Landwirtschaft")
+        #expect(reading.price == ShopLabelRule.Price(amount: Decimal(string: "17.00")!, basis: .kilogram))
+        #expect(reading.plu == "151")
+    }
+
+    @Test func aCaptionWithNothingBeneathItYieldsNothing() throws {
+        // The Reistaler label prints MHD and Charge but leaves both empty; the
+        // nearest text below belongs to another column entirely.
+        let reading = ShopLabelRule.read(reistalerLabel())
+        #expect(reading.bestBefore == nil)
+        #expect(reading.lotCode == nil)
+        #expect(reading.originClassification == "konventionell nicht EU-")
+    }
+
     @Test func printedPriceIsRestatedInTheCataloguesEinheit() throws {
         let perHundred = ShopLabelRule.Price(amount: Decimal(string: "6.56")!, basis: .hundredGrams)
         #expect(ShopLabelRule.amount(perHundred, inCatalogueUnit: "kg") == Decimal(string: "65.60"))

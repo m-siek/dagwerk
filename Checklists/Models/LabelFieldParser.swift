@@ -44,12 +44,6 @@ enum LabelFieldParser {
     static func parse(_ text: String,
                       texts: [ImageTextRecognizer.RecognizedText] = []) -> LabelFields {
         var out = LabelFields()
-        if !texts.isEmpty {
-            let shelf = ShopLabelRule.read(texts)
-            out.plu = shelf.plu
-            out.price = shelf.price
-            out.originClassification = shelf.originClassification ?? out.originClassification
-        }
         let lines = text
             .split(whereSeparator: { $0.isNewline })
             .map { $0.trimmingCharacters(in: .whitespaces) }
@@ -61,6 +55,15 @@ enum LabelFieldParser {
         out.ean = gs1.gtin
         out.bestBefore = gs1.bestBefore
         out.lotCode = gs1.lot
+
+        if !texts.isEmpty {
+            let shelf = ShopLabelRule.read(texts)
+            out.plu = shelf.plu
+            out.price = shelf.price
+            out.originClassification = shelf.originClassification
+            out.bestBefore = out.bestBefore ?? shelf.bestBefore
+            out.lotCode = out.lotCode ?? shelf.lotCode
+        }
 
         for (i, line) in lines.enumerated() {
             if out.lotCode == nil, let value = lotCode(in: line) {
