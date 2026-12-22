@@ -10307,13 +10307,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alle drei Artikelnummern und die PLU stehen jetzt gemeinsam und direkt sichtbar im Produktdialog – der ausklappbare Bereich entfällt."
+            "value" : "Alle drei Artikelnummern und die PLU stehen jetzt gemeinsam und direkt sichtbar im Produktdialog – der ausklappbare Bereich entfällt. Die Herstellernummer lässt sich dabei auch wieder leeren."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "All three article numbers and the PLU now sit together and directly visible in the product editor — the expandable section is gone."
+            "value" : "All three article numbers and the PLU now sit together and directly visible in the product editor — the expandable section is gone. The manufacturer number can also be cleared again."
           }
         }
       }
@@ -10352,6 +10352,57 @@
         }
       }
     },
+    "whatsnew.1_7.labelText" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Etiketten scannen: Zutaten und Allergene werden nicht mehr abgeschnitten. Bisher endete die Zutatenliste nach acht Zeilen und der Allergenhinweis nach einer – jetzt wird bis zum nächsten Abschnitt gelesen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Label scanning: ingredients and allergens are no longer cut off. The ingredient list used to stop after eight lines and the allergen note after one; both now run to the next section."
+          }
+        }
+      }
+    },
+    "whatsnew.1_7.lotEntries" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LOT-Einträge lassen sich jetzt von Hand anlegen und löschen – über die Knöpfe über der Liste. Ein ausgewählter Eintrag wird direkt bearbeitet; LOT-Nummer und MHD sind dabei änderbar. Sortiert wird nach „In Verkauf seit“, neueste zuerst; Einträge ohne Datum stehen oben."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LOT entries can now be created and deleted by hand, with the buttons above the list. Selecting an entry edits it in place, and the LOT number and best-before can be corrected there. The list is ordered by “in use since”, newest first, with undated entries on top."
+          }
+        }
+      }
+    },
+    "whatsnew.1_7.passwordReset" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ist „Passwort erforderlich“ auf einem Gerät ausgeschaltet, können Admins ihr eigenes Passwort neu setzen, ohne das alte zu kennen. Damit sperrt sich niemand mehr dauerhaft aus."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Where “password required” is switched off on a device, admins can set their own password anew without knowing the old one — so nobody can lock themselves out for good."
+          }
+        }
+      }
+    },
     "whatsnew.1_7.search" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10365,6 +10416,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Search no longer stalls while typing. It starts at three characters and behaves the same in every list; case and umlauts do not matter."
+          }
+        }
+      }
+    },
+    "whatsnew.1_7.sidebarTap" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPad: Ein Tippen auf „Produkte“, „Lager“ oder „Regelmäßige Aufgaben“ öffnet wieder deren ganze Liste über alle Lieferanten hinweg. Zum Auf- und Zuklappen dient der Pfeil am rechten Rand."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPad: tapping Products, Stock or Repeating tasks opens their full list across all vendors again. The chevron on the right expands and collapses the node."
           }
         }
       }
@@ -10416,6 +10484,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sync no longer reports an error when iCloud merely coalesces a duplicate request — real sync failures are still shown."
+          }
+        }
+      }
+    },
+    "whatsnew.1_7.wishlist" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue Wunschliste: Was Kundinnen und Kunden sich wünschen, wird gesammelt – mit Thema, wann es zuerst und zuletzt gewünscht wurde und wie oft. Eintragen und mitzählen darf jede und jeder; abschließen (erfüllt oder endgültig abgelehnt) dürfen Admins."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New wishlist: what customers ask us to stock or change is collected — topic, when it was first and last asked for, and how often. Everyone can add a wish and add a vote; closing one (fulfilled or finally declined) is for admins."
           }
         }
       }
