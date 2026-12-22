@@ -1491,6 +1491,74 @@ struct ChecklistsTests {
         #expect(fields.bestBefore == nil)   // must NOT adopt 14.02.2026
     }
 
+    // Small print on a real label comes back from OCR as a long run of short
+    // lines. The list used to stop after eight of them, so everything from
+    // "Haselnüsse" on was silently dropped.
+    @Test func longIngredientListIsNotCutOffAfterEightLines() {
+        let text = """
+        Bio Studentenfutter
+        Zutaten: Rosinen*,
+        Cashewkerne*,
+        Mandeln*,
+        Walnusskerne*,
+        Sonnenblumenkerne*,
+        Kürbiskerne*,
+        Haselnüsse*,
+        Paranüsse*,
+        Sultaninen*,
+        Sesam*,
+        Reismehl*.
+        *aus kontrolliert biologischem Anbau
+        Nährwerte je 100 g
+        """
+        let fields = LabelFieldParser.parse(text)
+        let ingredients = fields.ingredients ?? ""
+        #expect(ingredients.hasPrefix("Rosinen*"))
+        #expect(ingredients.contains("Haselnüsse*"))
+        #expect(ingredients.contains("Reismehl*"))
+        #expect(ingredients.contains("biologischem Anbau"))
+        // The nutrition table is the next block and stays out of it.
+        #expect(!ingredients.contains("Nährwerte"))
+    }
+
+    // The allergen note wraps too; only its first line used to survive.
+    @Test func allergenNoteIsReadAcrossItsWrappedLines() {
+        let text = """
+        Bio Mehrkornbrot
+        Zutaten: Weizenmehl*, Wasser, Roggenmehl*, Salz.
+        Enthält: Weizen, Roggen, Gerste,
+        Hafer, Sesam.
+        Kann Spuren von Milch,
+        Soja und Schalenfrüchten enthalten.
+        Mindestens haltbar bis: 14.02.2027
+        """
+        let fields = LabelFieldParser.parse(text)
+        let allergens = fields.allergens ?? ""
+        #expect(allergens.contains("Weizen"))
+        #expect(allergens.contains("Hafer"))
+        #expect(allergens.contains("Sesam"))
+        #expect(allergens.contains("Schalenfrüchten"))
+        // The best-before line below is a block of its own.
+        #expect(!allergens.contains("14.02.2027"))
+        // The allergen note is no longer swallowed by the ingredients list.
+        #expect(!(fields.ingredients ?? "").contains("Roggen, Gerste"))
+    }
+
+    // Without the eight-line cap, a list with no closing section must still not
+    // run on into the producer's address.
+    @Test func ingredientsStopAtTheProducerAddressWithoutASectionCue() {
+        let text = """
+        Bio Dinkelnudeln
+        Zutaten: Dinkelvollkornmehl*,
+        Wasser.
+        Byodo Naturkost GmbH
+        Leisederstraße 2, DE-84453 Mühldorf
+        """
+        let fields = LabelFieldParser.parse(text)
+        let ingredients = fields.ingredients ?? ""
+        #expect(ingredients == "Dinkelvollkornmehl*, Wasser")
+    }
+
     @Test func additionalLabelDeferralToleratesOCRMangling() {
         #expect(LabelFieldParser.defersToAdditionalLabel("siehe Zusatzetikett"))
         #expect(LabelFieldParser.defersToAdditionalLabel("slehe Zusatzetikett"))

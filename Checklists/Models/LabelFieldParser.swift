@@ -99,12 +99,34 @@ enum LabelFieldParser {
         return out
     }
 
-    /// Lines (lowercased contains) that end an ingredients block.
-    private static let ingredientStops: [String] =
-        OrderFieldNeedles.bestBefore + OrderFieldNeedles.lot + OrderFieldNeedles.allergens +
+    /// Lines (lowercased contains) that end any free-text block on a label: the
+    /// next section's heading, the storage advice, the producer's address. The
+    /// address words matter because a German label often names the producer
+    /// without a "Hersteller:" cue, and that is where a long ingredients list
+    /// would otherwise run on.
+    private static let blockStops: [String] =
         ["nährwert", "nutrition", "brennwert", "energie", "hersteller", "vertrieb",
          "hergestellt", "produziert", "mindestens haltbar", "netto", "füllmenge",
-         "kühl", "trocken lagern", "aufbewahren", "ungeöffnet"]
+         "kühl", "trocken lagern", "aufbewahren", "ungeöffnet",
+         "gmbh", "e.k.", "straße", "strasse", "www.", "tel."]
+
+    /// Lines that end an ingredients block. The allergen note starts one of its
+    /// own, so it ends this one.
+    private static let ingredientStops: [String] =
+        OrderFieldNeedles.bestBefore + OrderFieldNeedles.lot + OrderFieldNeedles.allergens +
+        blockStops + ["enthält", "kann spuren"]
+
+    /// Lines that end an allergen note. The ingredients cue belongs here: on
+    /// many labels the note sits above the list rather than below it.
+    private static let allergenStops: [String] =
+        OrderFieldNeedles.bestBefore + OrderFieldNeedles.lot + OrderFieldNeedles.ingredients +
+        blockStops
+
+    /// A label's free-text block can be long — a bio ingredients list in small
+    /// print comes back from OCR as twenty-odd short lines. The stop words end
+    /// the block; this is only a guard against running off a label that has
+    /// none of them.
+    private static let blockLineLimit = 40
 
     /// Pulls the ingredients list (from the "Zutaten"/"Ingredients" cue up to the
     /// next section) and any allergen note. Heuristic and OCR-dependent — the
@@ -117,24 +139,21 @@ enum LabelFieldParser {
                !head.isEmpty {
                 collected.append(head)
             }
-            var i = start + 1
-            while i < lines.count, collected.count < 8 {
-                let lower = lines[i].lowercased()
-                if ingredientStops.contains(where: { lower.contains($0) }) { break }
-                collected.append(lines[i])
-                i += 1
-            }
+            collected.append(contentsOf: block(of: lines, from: start + 1, until: ingredientStops))
             let joined = cleanup(collected.joined(separator: " "))
             if joined.count >= 3 { ingredients = joined }
         }
 
         var allergens: String?
-        if let line = lines.first(where: {
+        if let start = lines.firstIndex(where: {
             let l = $0.lowercased()
             return l.contains("allergen") || l.contains("enthält") || l.contains("kann spuren")
         }) {
-            let value = capture("(?i)(?:allergene?|enthält)[:.\\s]*(.+)", line) ?? line
-            let cleaned = cleanup(value)
+            // The note carries on over as many lines as the print needs; only
+            // the first one names it.
+            var collected = [capture("(?i)(?:allergene?|enthält)[:.\\s]*(.+)", lines[start]) ?? lines[start]]
+            collected.append(contentsOf: block(of: lines, from: start + 1, until: allergenStops))
+            let cleaned = cleanup(collected.joined(separator: " "))
             if cleaned.count >= 2 { allergens = cleaned }
         }
 
@@ -186,6 +205,22 @@ enum LabelFieldParser {
     }
 
     /// Trims, collapses runs of whitespace, and drops a trailing period.
+    /// The run of lines starting at `start` up to the first one that reads like
+    /// the beginning of another block.
+    private static func block(of lines: [String],
+                              from start: Int,
+                              until stops: [String]) -> [String] {
+        var collected: [String] = []
+        var i = start
+        while i < lines.count, collected.count < blockLineLimit {
+            let lower = lines[i].lowercased()
+            if stops.contains(where: { lower.contains($0) }) { break }
+            collected.append(lines[i])
+            i += 1
+        }
+        return collected
+    }
+
     private static func cleanup(_ s: String) -> String {
         var out = s.trimmingCharacters(in: .whitespacesAndNewlines)
         out = out.replacingOccurrences(of: "\\s{2,}", with: " ", options: .regularExpression)
