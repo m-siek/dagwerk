@@ -149,13 +149,17 @@ struct ProductScanView: View {
     private func process(_ data: Data) {
         processing = true
         Task {
-            let lines = await Task.detached { () -> [String] in
+            let texts = await Task.detached { () -> [ImageTextRecognizer.RecognizedText] in
                 guard let cgImage = ImageTextRecognizer.cgImage(from: data) else { return [] }
-                return await ImageTextRecognizer.recognizeLines(in: cgImage)
+                return await ImageTextRecognizer.recognize(in: cgImage)
             }.value
+            let lines = ImageTextRecognizer.linesInReadingOrder(texts)
             let text = lines.joined(separator: "\n")
-            var fields = LabelFieldParser.parse(text)
-            let match = ProductScanMatcher.bestMatch(for: text, in: viewContext)
+            var fields = LabelFieldParser.parse(text, texts: texts)
+            // A PLU off the shop's own label identifies the article outright.
+            let match = ProductScanMatcher.bestMatch(for: text,
+                                                     plu: fields.plu,
+                                                     in: viewContext)
             let vendorMatch = VendorScanMatcher.bestMatch(for: text, in: viewContext)
 
             // Vendor-specific rules apply once we know the vendor — from the

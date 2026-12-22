@@ -252,17 +252,18 @@ struct ScanProductDetailsSheet: View {
     private func process(_ urls: [URL]) {
         isProcessing = true
         Task {
-            var parsed: [(name: String, data: Data, lines: [String])] = []
+            var parsed: [(name: String, data: Data,
+                          texts: [ImageTextRecognizer.RecognizedText])] = []
             for url in urls {
                 let scoped = url.startAccessingSecurityScopedResource()
                 defer { if scoped { url.stopAccessingSecurityScopedResource() } }
                 guard let data = try? Data(contentsOf: url) else { continue }
-                let lines = await Task.detached { () -> [String] in
+                let texts = await Task.detached { () -> [ImageTextRecognizer.RecognizedText] in
                     guard let cg = ImageTextRecognizer.cgImage(from: data) else { return [] }
-                    return await ImageTextRecognizer.recognizeLines(in: cg)
+                    return await ImageTextRecognizer.recognize(in: cg)
                 }.value
-                guard !lines.isEmpty else { continue }
-                parsed.append((url.lastPathComponent, data, lines))
+                guard !texts.isEmpty else { continue }
+                parsed.append((url.lastPathComponent, data, texts))
             }
             await MainActor.run {
                 buildRows(parsed)
@@ -272,11 +273,16 @@ struct ScanProductDetailsSheet: View {
         }
     }
 
-    private func buildRows(_ parsed: [(name: String, data: Data, lines: [String])]) {
+    private func buildRows(_ parsed: [(name: String, data: Data,
+                                       texts: [ImageTextRecognizer.RecognizedText])]) {
         rows = parsed.map { item in
-            let text = item.lines.joined(separator: "\n")
-            let fields = LabelFieldParser.parse(text)
-            let product = ProductScanMatcher.bestMatch(for: text, in: viewContext)?.product
+            let text = ImageTextRecognizer.linesInReadingOrder(item.texts).joined(separator: "\n")
+            let fields = LabelFieldParser.parse(text, texts: item.texts)
+            // A PLU read off the shop's own label identifies the article
+            // outright; without one the match falls back to the prose.
+            let product = ProductScanMatcher.bestMatch(for: text,
+                                                       plu: fields.plu,
+                                                       in: viewContext)?.product
             return Row(fileName: item.name,
                        imageData: item.data,
                        fields: fields,

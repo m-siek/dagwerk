@@ -26,6 +26,10 @@ struct LabelFields: Equatable {
     /// Only set by vendor-specific rules (e.g. Flensburger) — the generic parser
     /// leaves it nil.
     var articleNumber: String? = nil
+    /// Only the shop's own shelf label carries these, and only a scan that kept
+    /// its geometry can tell them from the other numbers on the label.
+    var plu: String? = nil
+    var price: ShopLabelRule.Price? = nil
 }
 
 /// Extracts batch/origin fields from a package label's recognized text. Looks
@@ -34,8 +38,18 @@ struct LabelFields: Equatable {
 /// aren't mistaken for the best-before or lot.
 enum LabelFieldParser {
 
-    static func parse(_ text: String) -> LabelFields {
+    /// `texts` is the same scan with its geometry intact. Pass it where it is
+    /// available: the shop's own shelf label keeps its PLU, price and Anbauart
+    /// in positions that reading order destroys.
+    static func parse(_ text: String,
+                      texts: [ImageTextRecognizer.RecognizedText] = []) -> LabelFields {
         var out = LabelFields()
+        if !texts.isEmpty {
+            let shelf = ShopLabelRule.read(texts)
+            out.plu = shelf.plu
+            out.price = shelf.price
+            out.originClassification = shelf.originClassification ?? out.originClassification
+        }
         let lines = text
             .split(whereSeparator: { $0.isNewline })
             .map { $0.trimmingCharacters(in: .whitespaces) }

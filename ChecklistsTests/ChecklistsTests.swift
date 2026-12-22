@@ -2462,6 +2462,95 @@ struct ChecklistsTests {
          ocr("konventionell nicht EU-", 0.317, 0.344, 0.179, 0.016)]
     }
 
+    @Test func printedPriceIsRestatedInTheCataloguesEinheit() throws {
+        let perHundred = ShopLabelRule.Price(amount: Decimal(string: "6.56")!, basis: .hundredGrams)
+        #expect(ShopLabelRule.amount(perHundred, inCatalogueUnit: "kg") == Decimal(string: "65.60"))
+        #expect(ShopLabelRule.amount(perHundred, inCatalogueUnit: "g") == Decimal(string: "0.0656"))
+
+        let perKilo = ShopLabelRule.Price(amount: Decimal(string: "2.49")!, basis: .kilogram)
+        #expect(ShopLabelRule.amount(perKilo, inCatalogueUnit: "kg") == Decimal(string: "2.49"))
+        #expect(ShopLabelRule.amount(perKilo, inCatalogueUnit: "Stck.") == nil)   // mass onto a count
+
+        // No basis printed means the article's own unit, whatever that is.
+        let bare = ShopLabelRule.Price(amount: Decimal(string: "3.90")!, basis: .unknown)
+        #expect(ShopLabelRule.amount(bare, inCatalogueUnit: "Stk") == Decimal(string: "3.90"))
+        // An Einheit nobody filled in cannot be converted into.
+        #expect(ShopLabelRule.amount(perHundred, inCatalogueUnit: "") == nil)
+    }
+
+    @Test func shelfLabelProposesThePLUAndTheConvertedPrice() throws {
+        let context = makeContext()
+        let product = Product(context: context)
+        product.id = UUID()
+        product.designation = "Würziger Reistaler"
+        product.unit = "kg"
+        product.isArchived = false
+
+        let text = ImageTextRecognizer.linesInReadingOrder(reistalerLabel()).joined(separator: "\n")
+        let fields = LabelFieldParser.parse(text, texts: reistalerLabel())
+        let proposals = ProductDetailProposals.make(from: fields, for: product)
+
+        let plu = try #require(proposals.first { $0.field == .plu })
+        #expect(plu.scanned == "656")
+        #expect(plu.isSelected)   // the article has none yet
+
+        let price = try #require(proposals.first { $0.field == .salesPrice })
+        #expect(price.scannedPrice == 65.60)          // 6,56 per 100 g, sold by the kilo
+        #expect(price.scanned.contains("6,56 / 100g"))  // what the label printed, for checking
+        #expect(price.isSelected)
+
+        ProductDetailProposals.apply(proposals, to: product)
+        #expect(product.plu == "656")
+        #expect(product.salesPrice == 65.60)
+    }
+
+    // A price already in the catalogue is never overwritten behind the user's
+    // back, and an Einheit that cannot take the label's basis proposes nothing.
+    @Test func anExistingPriceIsOfferedButNotPreselectedAndMismatchedUnitsAreSkipped() throws {
+        let context = makeContext()
+        let priced = Product(context: context)
+        priced.id = UUID()
+        priced.unit = "kg"
+        priced.salesPrice = 59.00
+        let fields = LabelFieldParser.parse(
+            ImageTextRecognizer.linesInReadingOrder(reistalerLabel()).joined(separator: "\n"),
+            texts: reistalerLabel())
+
+        let offered = try #require(ProductDetailProposals.make(from: fields, for: priced)
+            .first { $0.field == .salesPrice })
+        #expect(offered.current == "59,00")
+        #expect(!offered.isSelected)
+
+        let byPiece = Product(context: context)
+        byPiece.id = UUID()
+        byPiece.unit = "Stk"
+        #expect(!ProductDetailProposals.make(from: fields, for: byPiece)
+            .contains { $0.field == .salesPrice })
+    }
+
+    @Test func aScannedPLUIdentifiesTheArticle() throws {
+        let context = makeContext()
+        for (plu, name) in [("656", "Würziger Reistaler"), ("65", "Etwas anderes")] {
+            let product = Product(context: context)
+            product.id = UUID()
+            product.plu = plu
+            product.designation = name
+            product.isArchived = false
+        }
+
+        let label = "656 Würziger Reistaler"
+        let match = try #require(ProductScanMatcher.bestMatch(for: label, plu: "656", in: context))
+        #expect(match.product.plu == "656")
+        #expect(match.score >= 100)
+
+        // Exact, never contained: "65" must not be found inside "656".
+        let other = ProductScanMatcher.bestMatch(for: "Nichts erkennbar", plu: "656", in: context)
+        #expect(other?.product.plu == "656")
+        // And a scan without a PLU falls back to the words, as before.
+        let byName = ProductScanMatcher.bestMatch(for: "Würziger Reistaler", in: context)
+        #expect(byName?.product.designation == "Würziger Reistaler")
+    }
+
     @Test func shelfLabelYieldsPLUPriceAndAnbauart() throws {
         let reading = ShopLabelRule.read(reistalerLabel())
 

@@ -20,14 +20,16 @@ enum ShopLabelRule {
     enum PriceBasis: String, Equatable {
         case kilogram, hundredGrams, gram, litre, piece, unknown
 
-        /// How many of the basis go into one kilogram / litre / piece, so a
-        /// printed price can be restated in the catalogue's own Einheit.
-        var perCatalogueUnit: Decimal? {
+        /// Spelled the way the catalogue's Einheit is spelled, so one table
+        /// converts both sides.
+        var unitText: String? {
             switch self {
-            case .kilogram, .litre, .piece: return 1
-            case .hundredGrams: return 10
-            case .gram: return 1000
-            case .unknown: return nil
+            case .kilogram:     "kg"
+            case .hundredGrams: "100g"
+            case .gram:         "g"
+            case .litre:        "l"
+            case .piece:        "stk"
+            case .unknown:      nil
             }
         }
     }
@@ -109,6 +111,43 @@ enum ShopLabelRule {
         case "stk", "stk.", "stück", "1stk", "1stück": return .piece
         default: return .unknown
         }
+    }
+
+    /// What a unit of measure is worth in a common base — grams for mass,
+    /// millilitres for volume, one for a count — so a printed price can be
+    /// restated. The catalogue's Einheit is free text typed by people, hence
+    /// the spelling variants.
+    enum Dimension { case mass, volume, count }
+
+    static func unitSize(_ text: String?) -> (dimension: Dimension, size: Decimal)? {
+        let compact = (text ?? "")
+            .lowercased()
+            .replacingOccurrences(of: " ", with: "")
+            .replacingOccurrences(of: ".", with: "")
+        switch compact {
+        case "kg", "kilo", "kilogramm":      return (.mass, 1000)
+        case "100g":                         return (.mass, 100)
+        case "g", "gr", "gramm":             return (.mass, 1)
+        case "l", "ltr", "liter":            return (.volume, 1000)
+        case "ml":                           return (.volume, 1)
+        case "stk", "stck", "stück", "st",
+             "pkg", "packung":               return (.count, 1)
+        default:                             return nil
+        }
+    }
+
+    /// The printed price restated in the catalogue's own Einheit: 6,56 € per
+    /// 100 g becomes 65,60 for an article sold by the kilo, so prices stay
+    /// comparable across the catalogue. A label that prints no basis at all
+    /// means the obvious one — the unit the article is sold in — and is taken
+    /// as printed. Across dimensions (a price per litre onto an article sold by
+    /// weight) nothing is proposed: that is a data error, not a conversion.
+    static func amount(_ price: Price, inCatalogueUnit unit: String?) -> Decimal? {
+        guard let basis = unitSize(price.basis.unitText) else {
+            return price.basis == .unknown ? price.amount : nil
+        }
+        guard let target = unitSize(unit), target.dimension == basis.dimension else { return nil }
+        return price.amount * target.size / basis.size
     }
 
     /// German origin labelling: "EU-Landwirtschaft", "Nicht-EU-Landwirtschaft"

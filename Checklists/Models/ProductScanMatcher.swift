@@ -19,7 +19,14 @@ enum ProductScanMatcher {
         let score: Int
     }
 
-    static func bestMatch(for text: String, in context: NSManagedObjectContext) -> Match? {
+    /// `plu` comes from the shop's own shelf label, where it is printed large
+    /// and alone. It identifies an article as surely as an EAN does — but only
+    /// as an exact match: three digits found anywhere in the text would hit
+    /// inside every EAN, date and nutrition figure, which is why the scanned
+    /// PLU is passed separately instead of being looked for in the prose.
+    static func bestMatch(for text: String,
+                          plu: String? = nil,
+                          in context: NSManagedObjectContext) -> Match? {
         let request = Product.fetchRequest()
         request.predicate = NSPredicate(format: "isArchived == NO")
         guard let products = try? context.fetch(request), !products.isEmpty else { return nil }
@@ -32,7 +39,7 @@ enum ProductScanMatcher {
 
         var best: Match?
         for product in products {
-            let s = score(product, compact: compact, lowered: folded)
+            let s = score(product, compact: compact, lowered: folded, plu: plu)
             if s > 0, s > (best?.score ?? 0) {
                 best = Match(product: product, score: s)
             }
@@ -40,8 +47,17 @@ enum ProductScanMatcher {
         return best
     }
 
-    private static func score(_ product: Product, compact: String, lowered: String) -> Int {
+    private static func score(_ product: Product,
+                              compact: String,
+                              lowered: String,
+                              plu: String?) -> Int {
         var score = 0
+        if let plu, !plu.isEmpty,
+           let stored = product.plu?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !stored.isEmpty,
+           stored.compare(plu, options: .caseInsensitive) == .orderedSame {
+            score += 100
+        }
         if let ean = product.ean, ean.count >= 8, compact.contains(compacted(ean)) {
             score += 100
         }
