@@ -10403,6 +10403,23 @@
         }
       }
     },
+    "whatsnew.1_7.repeatingDuplicates" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regelmäßige Aufgaben erscheinen nicht mehr doppelt. Wurden App und iPad kurz nacheinander geöffnet, legten beide denselben Durchlauf an – jetzt wird ein bereits vorhandener Durchlauf erkannt und übernommen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Repeating tasks no longer appear twice. When two devices were opened at nearly the same time, both created the same run; an existing run is now recognised and adopted."
+          }
+        }
+      }
+    },
     "whatsnew.1_7.search" : {
       "extractionState" : "manual",
       "localizations" : {

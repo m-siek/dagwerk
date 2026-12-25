@@ -34,6 +34,7 @@ enum ReleaseNotes {
                                  "whatsnew.1_7.assignChecklist",
                                  "whatsnew.1_7.sidebarTap",
                                  "whatsnew.1_7.passwordReset",
+                                 "whatsnew.1_7.repeatingDuplicates",
                                  "whatsnew.1_7.syncMessage"]),
         ReleaseNote(version: "1.6",
                     date: day(2026, 11, 11),
