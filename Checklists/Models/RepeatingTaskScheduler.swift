@@ -54,18 +54,23 @@ enum RepeatingTaskScheduler {
     @discardableResult
     static func catchUp(now: Date = .now,
                         in context: NSManagedObjectContext) -> Int {
-        let request = RepeatingTaskList.fetchRequest()
-        request.predicate = NSPredicate(format: "isActive == YES")
-        guard let lists = try? context.fetch(request) else { return 0 }
-
         var created = 0
-        for list in lists {
+        var touched = false
+        for (list, fireDate) in pendingFires(now: now, in: context) {
             guard let template = list.template else { continue }
-            guard let fireDate = mostRecentMissedFire(now: now,
-                                                       since: list.lastFiredAt,
-                                                       list: list) else { continue }
-            let title = "\(list.name ?? "") – \(fireDate.formatted(date: .abbreviated, time: .omitted))"
-                .trimmingCharacters(in: .whitespaces)
+            let title = runTitle(for: list, fireDate: fireDate)
+
+            // `lastFiredAt` lives on the shared list record, so a device that
+            // catches up before importing another device's update still sees
+            // this fire as missed and spawns a twin. If the run is already
+            // there, adopt the fire date rather than making one.
+            if hasRun(for: list, titled: title, in: context) {
+                list.lastFiredAt = fireDate
+                list.updatedAt = now
+                touched = true
+                continue
+            }
+
             // Generated runs are left unassigned so any user can claim and
             // process them (see ChecklistDetailView.canClaim / canProcess).
             let checklist = ChecklistFactory.makeChecklist(
@@ -81,10 +86,45 @@ enum RepeatingTaskScheduler {
             created += 1
         }
 
-        if created > 0 {
+        if created > 0 || touched {
             try? context.save()
         }
         return created
+    }
+
+    /// What `catchUp` would fire right now, without writing anything. The app
+    /// uses it to decide whether a launch is worth waiting for the first
+    /// CloudKit import before catching up.
+    static func pendingFires(now: Date = .now,
+                             in context: NSManagedObjectContext) -> [(RepeatingTaskList, Date)] {
+        let request = RepeatingTaskList.fetchRequest()
+        request.predicate = NSPredicate(format: "isActive == YES")
+        guard let lists = try? context.fetch(request) else { return [] }
+        return lists.compactMap { list in
+            guard list.template != nil,
+                  let fireDate = mostRecentMissedFire(now: now,
+                                                      since: list.lastFiredAt,
+                                                      list: list) else { return nil }
+            return (list, fireDate)
+        }
+    }
+
+    /// The title a generated run carries. Deterministic for a given list and
+    /// fire-date, which is what makes a twin recognizable: two devices firing
+    /// the same missed slot write the same string.
+    static func runTitle(for list: RepeatingTaskList, fireDate: Date) -> String {
+        "\(list.name ?? "") – \(fireDate.formatted(date: .abbreviated, time: .omitted))"
+            .trimmingCharacters(in: .whitespaces)
+    }
+
+    static func hasRun(for list: RepeatingTaskList,
+                       titled title: String,
+                       in context: NSManagedObjectContext) -> Bool {
+        let request = Checklist.fetchRequest()
+        request.predicate = NSPredicate(format: "repeatingTaskList == %@ AND title == %@",
+                                        list, title)
+        request.fetchLimit = 1
+        return ((try? context.count(for: request)) ?? 0) > 0
     }
 
     /// Bulk admin backfill: marks every currently-open run (Checklist

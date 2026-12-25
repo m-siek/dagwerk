@@ -2302,6 +2302,68 @@ struct ChecklistsTests {
         #expect(checklist.responsible == nil)
     }
 
+    // Two devices share one `RepeatingTaskList`, so they share `lastFiredAt`.
+    // A device that has not yet imported the other's update still sees the
+    // fire as missed — it must adopt the existing run, not make a twin.
+    @Test func repeatingSchedulerDoesNotSpawnATwinOfAnImportedRun() throws {
+        let context = makeContext()
+        let list = makeRepeatingList(in: context, kind: .daily, timeOfDay: "09:00")
+        try context.save()
+
+        let now = date(2026, 5, 25, 10, 0)
+        #expect(RepeatingTaskScheduler.catchUp(now: now, in: context) == 1)
+
+        // What an import from the other device looks like here: the run is in
+        // the store, but this device's `lastFiredAt` was never updated.
+        list.lastFiredAt = nil
+
+        #expect(RepeatingTaskScheduler.catchUp(now: now, in: context) == 0)
+        #expect(try context.count(for: Checklist.fetchRequest()) == 1)
+        // The fire date is adopted, so the next launch does not re-check.
+        #expect(list.lastFiredAt == date(2026, 5, 25, 9, 0))
+    }
+
+    // The guard is per list and per fire-date: a *different* day must still
+    // fire, or a daily task would only ever run once.
+    @Test func repeatingSchedulerStillFiresTheNextDay() throws {
+        let context = makeContext()
+        let list = makeRepeatingList(in: context, kind: .daily, timeOfDay: "09:00")
+        try context.save()
+
+        #expect(RepeatingTaskScheduler.catchUp(now: date(2026, 5, 25, 10, 0), in: context) == 1)
+        #expect(RepeatingTaskScheduler.catchUp(now: date(2026, 5, 26, 10, 0), in: context) == 1)
+        #expect(try context.count(for: Checklist.fetchRequest()) == 2)
+        #expect(list.lastFiredAt == date(2026, 5, 26, 9, 0))
+    }
+
+    // Two lists can carry the same name; the guard must not let one swallow
+    // the other's run.
+    @Test func repeatingSchedulerKeepsTwoListsApart() throws {
+        let context = makeContext()
+        _ = makeRepeatingList(in: context, name: "Reinigung", kind: .daily, timeOfDay: "09:00")
+        _ = makeRepeatingList(in: context, name: "Reinigung", kind: .daily, timeOfDay: "09:00")
+        try context.save()
+
+        #expect(RepeatingTaskScheduler.catchUp(now: date(2026, 5, 25, 10, 0), in: context) == 2)
+        #expect(try context.count(for: Checklist.fetchRequest()) == 2)
+    }
+
+    // `pendingFires` decides whether a launch waits for the first CloudKit
+    // import, so it has to agree with `catchUp` and write nothing itself.
+    @Test func pendingFiresAgreesWithCatchUpAndWritesNothing() throws {
+        let context = makeContext()
+        let list = makeRepeatingList(in: context, kind: .daily, timeOfDay: "09:00")
+        try context.save()
+
+        let now = date(2026, 5, 25, 10, 0)
+        #expect(RepeatingTaskScheduler.pendingFires(now: now, in: context).count == 1)
+        #expect(try context.count(for: Checklist.fetchRequest()) == 0)
+        #expect(list.lastFiredAt == nil)
+
+        #expect(RepeatingTaskScheduler.catchUp(now: now, in: context) == 1)
+        #expect(RepeatingTaskScheduler.pendingFires(now: now, in: context).isEmpty)
+    }
+
     // One-shot cleanup frees only OPEN generated runs; done runs (historical)
     // and non-repeating (ad-hoc) checklists keep their assignee.
     @Test func repeatingResponsibleCleanupFreesOpenRunsOnly() throws {

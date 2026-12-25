@@ -54,6 +54,7 @@ struct AppEntryView: View {
     @EnvironmentObject private var lang: LanguageManager
     @EnvironmentObject private var session: Session
     @EnvironmentObject private var safeguard: SyncSafeguard
+    @EnvironmentObject private var syncMonitor: CloudSyncMonitor
     @AppStorage(AuthSettings.passwordRequiredKey) private var passwordRequired = true
 
     @State private var openRepeatingTasks: [Checklist] = []
@@ -115,17 +116,17 @@ struct AppEntryView: View {
         }
         .task {
             OrphanProductLinker.linkAll(in: viewContext)
-            runCatchUpAndPrompt()
+            await runCatchUpAndPrompt()
         }
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .active {
-                runCatchUpAndPrompt()
+                Task { await runCatchUpAndPrompt() }
             }
         }
         .onChange(of: session.isLoggedIn) { _, loggedIn in
             if loggedIn {
                 whatsNewPromptedThisSession = false
-                runCatchUpAndPrompt()
+                Task { await runCatchUpAndPrompt() }
             }
         }
         .sheet(isPresented: Binding(
@@ -153,8 +154,16 @@ struct AppEntryView: View {
         }
     }
 
-    private func runCatchUpAndPrompt() {
+    private func runCatchUpAndPrompt() async {
         guard session.isLoggedIn else { return }
+
+        // Only a catch-up that is about to create something has to wait: the
+        // fire it is about to make may already exist on another device, and
+        // until the first import lands this store cannot know. Every other
+        // launch — and every offline one — carries on without a pause.
+        if !RepeatingTaskScheduler.pendingFires(in: viewContext).isEmpty {
+            await syncMonitor.waitForFirstImport()
+        }
         RepeatingTaskScheduler.catchUp(in: viewContext)
         let request = Checklist.fetchRequest()
         request.predicate = NSPredicate(format: "repeatingTaskList != nil AND isDone == NO")

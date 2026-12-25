@@ -18,6 +18,9 @@ final class CloudSyncMonitor: ObservableObject {
     @Published private(set) var lastImport: Date?
     @Published private(set) var lastExport: Date?
     @Published private(set) var lastError: String?
+    /// Set once an import has *finished*, successfully or not. A failed import
+    /// is still an answer: waiting longer will not make the store any fresher.
+    @Published private(set) var importSettled = false
 
     /// True while any import/export is in flight.
     var isBusy: Bool { importing || exporting }
@@ -50,6 +53,7 @@ final class CloudSyncMonitor: ObservableObject {
         @unknown default: break
         }
         guard !active else { return }
+        if event.type == .import { importSettled = true }
         if let error = event.error {
             guard !Self.isCoalescedRequest(error) else { return }
             lastError = error.localizedDescription
@@ -60,6 +64,20 @@ final class CloudSyncMonitor: ObservableObject {
         case .import: lastImport = event.endDate
         case .export: lastExport = event.endDate
         default: break
+        }
+    }
+
+    /// Resolves once the first import has finished, or after `timeout` —
+    /// whichever comes first. Acting on the store before that means acting on
+    /// a stale copy: `RepeatingTaskScheduler` would see another device's fire
+    /// as still missed and spawn a twin run. The timeout is what keeps the app
+    /// offline-first, where no import will ever arrive.
+    func waitForFirstImport(timeout: Duration = .seconds(12)) async {
+        guard !importSettled else { return }
+        let deadline = ContinuousClock.now.advanced(by: timeout)
+        while !importSettled, ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(200))
+            if Task.isCancelled { return }
         }
     }
 
