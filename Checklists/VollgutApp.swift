@@ -116,6 +116,13 @@ struct AppEntryView: View {
         }
         .task {
             OrphanProductLinker.linkAll(in: viewContext)
+            if RepeatingRunDuplicateCleanup.isPending {
+                // Judge on a synced store, not a half-imported one: a device
+                // that has not yet seen the other's work would read a
+                // half-finished run as blank and remove it.
+                await syncMonitor.waitForFirstImport()
+                RepeatingRunDuplicateCleanup.runIfNeeded(in: viewContext)
+            }
             await runCatchUpAndPrompt()
         }
         .onChange(of: scenePhase) { _, newPhase in

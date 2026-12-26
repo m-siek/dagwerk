@@ -2364,6 +2364,97 @@ struct ChecklistsTests {
         #expect(RepeatingTaskScheduler.pendingFires(now: now, in: context).isEmpty)
     }
 
+    // MARK: - RepeatingRunDuplicateCleanup
+
+    /// Two runs of one list claiming the same slot, exactly as the duplicate
+    /// bug left them: same list, same title.
+    private func makeTwinRuns(in context: NSManagedObjectContext,
+                              count: Int = 2) -> [Checklist] {
+        let list = makeRepeatingList(in: context, kind: .daily, timeOfDay: "09:00")
+        return (0..<count).map { index in
+            let run = ChecklistFactory.makeChecklist(
+                from: list.template!, responsible: nil,
+                title: "Reinigung – 23. Dez. 2026", notes: "", in: context)
+            run.repeatingTaskList = list
+            run.id = UUID()
+            // Distinct creation instants, so the deterministic keeper is the
+            // earliest rather than whatever the set happened to yield.
+            run.createdAt = date(2026, 12, 23, 9, index)
+            return run
+        }
+    }
+
+    private func touch(_ run: Checklist) {
+        let items = (run.items as? Set<ChecklistItem>) ?? []
+        let first = items.sorted { $0.order < $1.order }.first!
+        first.boolValue = true
+        first.resolvedAt = Date()
+    }
+
+    @Test func duplicateCleanupKeepsTheCopyThatCarriesTheWork() throws {
+        let context = makeContext()
+        let runs = makeTwinRuns(in: context)
+        touch(runs[1])
+        try context.save()
+
+        let surplus = RepeatingRunDuplicateCleanup.surplus(among: runs)
+        #expect(surplus.count == 1)
+        #expect(surplus.first?.objectID == runs[0].objectID)
+    }
+
+    // The dangerous case: the work is spread over both copies, so merging is
+    // a judgement call. Nothing may be removed.
+    @Test func duplicateCleanupLeavesSplitWorkAlone() throws {
+        let context = makeContext()
+        let runs = makeTwinRuns(in: context)
+        runs.forEach(touch)
+        try context.save()
+
+        #expect(RepeatingRunDuplicateCleanup.surplus(among: runs).isEmpty)
+    }
+
+    @Test func duplicateCleanupKeepsOneWhenEveryCopyIsBlank() throws {
+        let context = makeContext()
+        let runs = makeTwinRuns(in: context, count: 3)
+        try context.save()
+
+        let surplus = RepeatingRunDuplicateCleanup.surplus(among: runs)
+        #expect(surplus.count == 2)
+        // The earliest survives, and it is chosen from synced attributes only
+        // so two devices cannot each delete the other's keeper.
+        #expect(!surplus.contains { $0.objectID == runs[0].objectID })
+    }
+
+    @Test func duplicateCleanupSparesAnAssignedOrAnnotatedCopy() throws {
+        let context = makeContext()
+        let assigned = makeTwinRuns(in: context)
+        assigned[0].responsible = makeUser(in: context, name: "Anna", isAdmin: false)
+        touch(assigned[1])
+        #expect(RepeatingRunDuplicateCleanup.surplus(among: assigned).isEmpty)
+
+        let annotated = makeTwinRuns(in: context)
+        annotated[0].notes = "Nachbestellen"
+        touch(annotated[1])
+        #expect(RepeatingRunDuplicateCleanup.surplus(among: annotated).isEmpty)
+    }
+
+    @Test func duplicateCleanupIgnoresRunsOfDifferentListsAndSlots() throws {
+        let context = makeContext()
+        let sameSlot = makeTwinRuns(in: context)
+        let otherList = makeTwinRuns(in: context)
+        otherList.forEach { $0.title = "Reinigung – 24. Dez. 2026" }
+        try context.save()
+
+        let all = sameSlot + otherList
+        let groups = RepeatingRunDuplicateCleanup.groups(of: all)
+        #expect(groups.count == 2)
+        #expect(groups.values.allSatisfy { $0.count == 2 })
+
+        // A lone run is never a duplicate of anything.
+        let single = Array(makeTwinRuns(in: context).prefix(1))
+        #expect(RepeatingRunDuplicateCleanup.surplus(among: single).isEmpty)
+    }
+
     // One-shot cleanup frees only OPEN generated runs; done runs (historical)
     // and non-repeating (ad-hoc) checklists keep their assignee.
     @Test func repeatingResponsibleCleanupFreesOpenRunsOnly() throws {
