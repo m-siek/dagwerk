@@ -2702,6 +2702,52 @@ struct ChecklistsTests {
         #expect(reading.originClassification == "konventionell nicht EU-")
     }
 
+    @Test func twoColumnsPrintedAsOneObservationAreSplitBetweenThem() throws {
+        // Where the columns sit close together Vision returns the MHD and the
+        // Charge in a single box. Assigning the whole box to the column it
+        // starts in files the Charge as part of the best-before and leaves the
+        // Charge empty.
+        let fused = ImageTextRecognizer.RecognizedText(
+            text: "18.10.2026 0193911",
+            rect: CGRect(x: 0.209, y: 0.455, width: 0.109, height: 0.010))
+        let label = [
+            ocr("MHD", 0.209, 0.468, 0.031, 0.008),
+            ocr("Charge", 0.273, 0.468, 0.038, 0.008),
+            ocr("Anbauart", 0.333, 0.468, 0.049, 0.008),
+            fused,
+            ocr("Bio aus nicht EU", 0.335, 0.459, 0.082, 0.008),
+            ocr("Landwirtschaft", 0.333, 0.450, 0.076, 0.008),
+        ]
+        let columns = ShopLabelRule.captionValues(in: label)
+        #expect(columns[.bestBefore] == "18.10.2026")
+        #expect(columns[.lot] == "0193911")
+        #expect(columns[.origin] == "Bio aus nicht EU Landwirtschaft")
+    }
+
+    @Test func aColumnWithNothingStartingUnderItStaysEmpty() throws {
+        // A column runs to the next caption, so the last one reaches the right
+        // edge of the label. On the Reistaler label the Anbauart caption is
+        // never recognised, and without this its value would be filed as the
+        // Charge — which has nothing printed under it at all.
+        let columns = ShopLabelRule.captionValues(in: reistalerLabel())
+        #expect(columns[.lot] == nil)
+        #expect(columns[.bestBefore] == nil)
+    }
+
+    @Test func aChargeContainingBracketTenIsNotAGS1LotCode() throws {
+        // The shop's own Charge reads "327640/51 P(10)NL". Matching (10)
+        // anywhere took the "NL" out of it and called that the lot code — and
+        // GS1 outranks every other source, so the real code was replaced.
+        #expect(GS1Parser.parse(["327640/51 P(10)NL"]).lot == nil)
+        #expect(GS1Parser.parse(["(10)4012168(15)271130"]).lot == "4012168")
+        #expect(GS1Parser.parse(["LOT (10)104230"]).lot == "104230")
+
+        let reading = ShopLabelRule.read(erbsenBohnenLabel())
+        let fields = LabelFieldParser.parse("327640/51 P(10)NL", texts: erbsenBohnenLabel())
+        #expect(reading.lotCode == "327640/51 P(10)NL")
+        #expect(fields.lotCode == "327640/51 P(10)NL")
+    }
+
     @Test func thePhotosEXIFOrientationSurvivesDecoding() throws {
         // Every shop photo carries EXIF tag 6, a quarter turn. Vision still
         // reads sideways text, so dropping the tag breaks nothing visibly \u2014

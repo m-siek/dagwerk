@@ -30,7 +30,8 @@ enum GS1Parser {
 
     static func parse(_ lines: [String]) -> Fields {
         var out = Fields()
-        for line in lines {
+        for raw in lines {
+            guard let line = elementString(in: raw) else { continue }
             if out.gtin == nil, let raw = capture("\\(01\\)\\s*([0-9]{8,14})", in: line),
                isValidGTIN(raw) {
                 out.gtin = raw
@@ -51,6 +52,28 @@ enum GS1Parser {
             }
         }
         return out
+    }
+
+    /// An element string is a run of `(ai)value` groups, so the groups after
+    /// the first are preceded by the previous value \u2014 a digit or a letter. That
+    /// makes "preceded by a letter" useless as a test on its own, and matching
+    /// `(10)` wherever it appears let a shop label's own Charge, printed
+    /// "327640/51 P(10)NL", be read as the lot code "NL": two letters replacing
+    /// the real code, and GS1 outranks everything else. So the run has to begin
+    /// somewhere: at the start of the line, or after something that is not
+    /// itself part of a value.
+    static func elementString(in line: String) -> String? {
+        guard let regex = try? NSRegularExpression(pattern: "\\([0-9]{2,4}\\)") else { return nil }
+        let ns = line as NSString
+        for match in regex.matches(in: line, range: NSRange(location: 0, length: ns.length)) {
+            let start = match.range.location
+            guard start > 0 else { return ns.substring(from: start) }
+            let before = ns.substring(with: NSRange(location: start - 1, length: 1))
+            if before.rangeOfCharacter(from: .alphanumerics) == nil {
+                return ns.substring(from: start)
+            }
+        }
+        return nil
     }
 
     /// `YYMMDD`. GS1 allows a day of `00`, meaning "end of that month", which is

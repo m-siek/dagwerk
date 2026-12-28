@@ -261,23 +261,91 @@ enum ShopLabelRule {
     }
 
     static func captionValues(in texts: [ImageTextRecognizer.RecognizedText]) -> [Caption: String] {
+        let row = captionRow(in: texts)
+        guard let floor = row.map(\.rect.minY).min() else { return [:] }
+
+        var collected: [Caption: [ImageTextRecognizer.RecognizedText]] = [:]
+        for word in texts.filter({ $0.rect.midY < floor && $0.rect.midY > floor - captionColumnDepth })
+                         .flatMap(words(in:)) {
+            guard let caption = column(holding: word.rect.minX, in: row) else { continue }
+            collected[caption, default: []].append(word)
+        }
+
         var out: [Caption: String] = [:]
-        for header in texts {
-            guard let caption = caption(of: header.text), out[caption] == nil else { continue }
-            let value = texts
-                .filter { candidate in
-                    candidate.rect.midY < header.rect.minY
-                        && candidate.rect.midY > header.rect.minY - captionColumnDepth
-                        && abs(candidate.rect.minX - header.rect.minX) <= captionColumnTolerance
-                }
-                .sorted { $0.rect.midY > $1.rect.midY }
-                .map { withoutPrice($0.text) }
-                .filter { !$0.isEmpty }
-                .joined(separator: " ")
-            if !value.isEmpty { out[caption] = joinWrapped(value) }
+        for (caption, words) in collected {
+            // A column owns the strip up to the next caption, so without this
+            // the last caption would swallow everything to its right \u2014 on a
+            // label whose Anbauart caption went unread, the Anbauart value
+            // itself would be filed as the Charge. The caption says where its
+            // value starts, so something has to start there.
+            guard let start = row.first(where: { $0.caption == caption })?.rect.minX,
+                  words.contains(where: { abs($0.rect.minX - start) <= captionColumnTolerance })
+            else { continue }
+            let value = words.sorted { left, right in
+                abs(left.rect.midY - right.rect.midY) > sameLine
+                    ? left.rect.midY > right.rect.midY
+                    : left.rect.minX < right.rect.minX
+            }
+            let joined = joinWrapped(withoutPrice(value.map(\.text).joined(separator: " ")))
+            if !joined.isEmpty { out[caption] = joined }
         }
         return out
     }
+
+    /// The topmost printing of each caption. They sit on one line, and after
+    /// `subject(in:)` there is only one label in play, so the first of each
+    /// kind is that label's own.
+    static func captionRow(in texts: [ImageTextRecognizer.RecognizedText]) -> [(caption: Caption, rect: CGRect)] {
+        var seen: [Caption: CGRect] = [:]
+        for text in texts.sorted(by: { $0.rect.midY > $1.rect.midY }) {
+            guard let caption = caption(of: text.text), seen[caption] == nil else { continue }
+            seen[caption] = text.rect
+        }
+        return seen.map { (caption: $0.key, rect: $0.value) }
+                   .sorted { $0.rect.minX < $1.rect.minX }
+    }
+
+    /// The captions mark where the columns begin, so each one owns the strip
+    /// from its own left edge to the next caption's. Matching a value to the
+    /// caption it starts under instead leaves everything in mid-column
+    /// homeless \u2014 "Konventionell aus Nicht" begins under Anbauart, but the
+    /// "aus" that follows it begins nowhere in particular.
+    static func column(holding x: CGFloat,
+                       in row: [(caption: Caption, rect: CGRect)]) -> Caption? {
+        var holder: Caption?
+        for entry in row {
+            guard x >= entry.rect.minX - captionColumnTolerance else { break }
+            holder = entry.caption
+        }
+        return holder
+    }
+
+    /// Where the columns are set close together Vision prints two of them as
+    /// one observation \u2014 "18.10.2026 0193911" is the MHD and the Charge in a
+    /// single box \u2014 and the whole of it then counts as the MHD's, leaving the
+    /// Charge empty. Dividing the box evenly across its characters is coarse
+    /// for a proportional font, but it only has to land each word inside a
+    /// column several characters wide.
+    static func words(in text: ImageTextRecognizer.RecognizedText) -> [ImageTextRecognizer.RecognizedText] {
+        let characters = Array(text.text)
+        guard !characters.isEmpty else { return [] }
+        let step = text.rect.width / CGFloat(characters.count)
+        var out: [ImageTextRecognizer.RecognizedText] = []
+        var index = 0
+        while index < characters.count {
+            guard !characters[index].isWhitespace else { index += 1; continue }
+            let start = index
+            while index < characters.count, !characters[index].isWhitespace { index += 1 }
+            out.append(.init(text: String(characters[start..<index]),
+                             rect: CGRect(x: text.rect.minX + CGFloat(start) * step,
+                                          y: text.rect.minY,
+                                          width: CGFloat(index - start) * step,
+                                          height: text.rect.height)))
+        }
+        return out
+    }
+
+    static let sameLine: CGFloat = 0.005
 
     /// A value wrapped onto the next line breaks at the hyphen it already
     /// carries: "Konventionell EU-/Nicht" + "-EU-Landwirtschaft".
