@@ -338,8 +338,7 @@ struct ChecklistDetailView: View {
         scanProcessing = true
         Task {
             let text = await Task.detached { () -> String in
-                guard let cgImage = ImageTextRecognizer.cgImage(from: data) else { return "" }
-                return await ImageTextRecognizer.recognizeText(in: cgImage)
+                await ImageTextRecognizer.recognizeText(in: data)
             }.value
             let fields = LabelFieldParser.parse(text)
             let match = ChecklistScanMatcher.bestMatch(for: text, in: checklist)

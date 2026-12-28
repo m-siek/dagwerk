@@ -10454,6 +10454,23 @@
         }
       }
     },
+    "whatsnew.1_7.shelfLabelNeighbours" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beim Scannen eines Regalschilds werden die Nachbarschilder im Bild jetzt erkannt und übersprungen \u2014 bisher konnte der Preis oder die PLU vom Schild nebenan übernommen werden. Auf iPad und iPhone wurde das Foto außerdem seitwärts ausgewertet; auch das ist behoben."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scanning a shelf label now recognises the neighbouring labels in the photo and leaves them alone \u2014 until now the price or PLU could be taken from the label next to it. On iPad and iPhone the photo was also being read sideways; that is fixed too."
+          }
+        }
+      }
+    },
     "whatsnew.1_7.sidebarTap" : {
       "extractionState" : "manual",
       "localizations" : {

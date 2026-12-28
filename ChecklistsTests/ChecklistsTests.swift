@@ -9,6 +9,7 @@ import Testing
 import CoreData
 import CryptoKit
 import CoreGraphics
+import ImageIO
 @testable import Checklists
 
 @MainActor
@@ -2699,6 +2700,185 @@ struct ChecklistsTests {
         #expect(reading.bestBefore == nil)
         #expect(reading.lotCode == nil)
         #expect(reading.originClassification == "konventionell nicht EU-")
+    }
+
+    @Test func thePhotosEXIFOrientationSurvivesDecoding() throws {
+        // Every shop photo carries EXIF tag 6, a quarter turn. Vision still
+        // reads sideways text, so dropping the tag breaks nothing visibly \u2014
+        // the boxes simply come back in the rotated frame and every rule that
+        // reads position or size measures the wrong axis. Decoding has to hand
+        // the tag on; the recogniser gives it to Vision rather than re-render.
+        let pixels = try #require(makeImage(width: 40, height: 10))
+
+        let sideways = try #require(encodeJPEG(pixels, exifOrientation: 6))
+        let turned = try #require(ImageTextRecognizer.decode(sideways))
+        #expect(turned.orientation == .right)
+        #expect(turned.image.width == 40)
+
+        let plain = try #require(encodeJPEG(pixels, exifOrientation: 1))
+        let asStored = try #require(ImageTextRecognizer.decode(plain))
+        #expect(asStored.orientation == .up)
+
+        #expect(ImageTextRecognizer.decode(Data("not an image".utf8)) == nil)
+    }
+
+    private func makeImage(width: Int, height: Int) -> CGImage? {
+        let context = CGContext(data: nil, width: width, height: height,
+                                bitsPerComponent: 8, bytesPerRow: 0,
+                                space: CGColorSpaceCreateDeviceRGB(),
+                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        context?.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
+        context?.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        return context?.makeImage()
+    }
+
+    private func encodeJPEG(_ image: CGImage, exifOrientation tag: Int) -> Data? {
+        let out = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(out, "public.jpeg" as CFString, 1, nil)
+        else { return nil }
+        CGImageDestinationAddImage(destination, image,
+                                   [kCGImagePropertyOrientation: tag] as CFDictionary)
+        guard CGImageDestinationFinalize(destination) else { return nil }
+        return out as Data
+    }
+
+    @Test func theLabelThePhotoWasAimedAtWinsOverALargerNeighbour() throws {
+        // A shelf shot of three dispensers. The right-hand label's PLU is
+        // printed LARGER in the frame than the subject's, because that jar
+        // stands nearer the camera — picking the biggest digits alone reads
+        // 487 off a neighbour and pairs it with this label's 4.49.
+        let shelf = basmatiShelf()
+        let reading = ShopLabelRule.read(shelf)
+        #expect(reading.plu == "219")
+        #expect(reading.price?.amount == Decimal(string: "4.49"))
+        #expect(reading.bestBefore == LabelDateParser.firstDate(in: "30.07.2027"))
+
+        let neighbour = try #require(shelf.first { $0.text == "487" })
+        let subject = try #require(shelf.first { $0.text == "219" })
+        #expect(neighbour.height > subject.height)
+    }
+
+    @Test func aSignElsewhereInTheFrameDoesNotWeldTwoLabelsTogether() throws {
+        // Two scraps of a sign on the shelf below ("Bei H", "Allorcen") sit at
+        // the foot of this frame, horizontally between the two labels. Judged
+        // on horizontal gaps alone they bridge the gutter and both labels
+        // become one, which drags the neighbour's MHD onto this product.
+        let shelf = thaiRiceShelfWithASignBelow()
+        let subject = ShopLabelRule.subject(in: shelf)
+
+        #expect(ShopLabelRule.plu(in: subject) == "613")
+        #expect(!subject.contains { $0.text.contains("Allorcen") })
+        #expect(!subject.contains { $0.text == "219" })
+        #expect(ShopLabelRule.read(shelf).price?.amount == Decimal(string: "6.39"))
+    }
+
+    @Test func aRaisedDecimalPointIsStillAPrice() throws {
+        // The shop's price font sets the point raised and Vision returns a
+        // bullet: "3•30 €/ 100 g". Insisting on . or , loses the price.
+        let reading = ShopLabelRule.read(brazilNutLabel())
+        #expect(reading.plu == "775")
+        #expect(reading.price?.amount == Decimal(string: "3.30"))
+        #expect(reading.price?.basis == .hundredGrams)
+    }
+
+    @Test func aSingleLabelFillingTheFrameIsReadWhole() throws {
+        // Clustering must not narrow a close-up that has no neighbours: one
+        // group means there is nothing to choose between.
+        let label = erbsenBohnenLabel()
+        #expect(ShopLabelRule.clusters(in: label).count == 1)
+        #expect(ShopLabelRule.subject(in: label).count == label.count)
+    }
+
+    private func basmatiShelf() -> [ImageTextRecognizer.RecognizedText] {
+        [
+            .init(text: "Thai-", rect: CGRect(x: -0.000, y: 0.877, width: 0.076, height: 0.0204)),
+            .init(text: "Basmati Reis weiß", rect: CGRect(x: 0.399, y: 0.867, width: 0.245, height: 0.0237)),
+            .init(text: "Bas", rect: CGRect(x: 0.950, y: 0.862, width: 0.048, height: 0.0160)),
+            .init(text: "natur", rect: CGRect(x: -0.000, y: 0.856, width: 0.066, height: 0.0149)),
+            .init(text: "Bio", rect: CGRect(x: 0.399, y: 0.850, width: 0.048, height: 0.0189)),
+            .init(text: "219", rect: CGRect(x: 0.250, y: 0.831, width: 0.126, height: 0.0534)),
+            .init(text: "487", rect: CGRect(x: 0.817, y: 0.817, width: 0.129, height: 0.0634)),
+            .init(text: "Zutaten: Reis*", rect: CGRect(x: 0.255, y: 0.817, width: 0.086, height: 0.0112)),
+            .init(text: "Zutaten: Basmati Reis, natur*", rect: CGRect(x: 0.822, y: 0.804, width: 0.165, height: 0.0126)),
+            .init(text: "*aus kontrolliert biologischer Landwirtschaft", rect: CGRect(x: 0.254, y: 0.751, width: 0.194, height: 0.0141)),
+            .init(text: "*aus kontrolliert biologischer Landwirtsch", rect: CGRect(x: 0.820, y: 0.743, width: 0.176, height: 0.0073)),
+            .init(text: "Allergene: -", rect: CGRect(x: 0.253, y: 0.739, width: 0.092, height: 0.0155)),
+            .init(text: "Allergene: Kann in Spu", rect: CGRect(x: 0.822, y: 0.728, width: 0.176, height: 0.0117)),
+            .init(text: "Macadamianüsse, Dink", rect: CGRect(x: 0.820, y: 0.717, width: 0.178, height: 0.0102)),
+            .init(text: "MHD", rect: CGRect(x: 0.250, y: 0.708, width: 0.027, height: 0.0073)),
+            .init(text: "Charge", rect: CGRect(x: 0.307, y: 0.704, width: 0.037, height: 0.0109)),
+            .init(text: "Gerste, Roggen, Soja, H", rect: CGRect(x: 0.820, y: 0.701, width: 0.179, height: 0.0144)),
+            .init(text: "Anbauart", rect: CGRect(x: 0.364, y: 0.704, width: 0.047, height: 0.0081)),
+            .init(text: "€/ 1 kg", rect: CGRect(x: 0.000, y: 0.696, width: 0.089, height: 0.0204)),
+            .init(text: "Charge", rect: CGRect(x: 0.874, y: 0.695, width: 0.037, height: 0.0073)),
+            .init(text: "MHD", rect: CGRect(x: 0.816, y: 0.695, width: 0.029, height: 0.0073)),
+            .init(text: "Bio aus Nicht-EU", rect: CGRect(x: 0.362, y: 0.692, width: 0.086, height: 0.0109)),
+            .init(text: "30.07.2027 B25112700", rect: CGRect(x: 0.250, y: 0.692, width: 0.114, height: 0.0088)),
+            .init(text: "4.49 €/ 1 kg", rect: CGRect(x: 0.480, y: 0.683, width: 0.158, height: 0.0241)),
+            .init(text: "Bio aus Nicht-", rect: CGRect(x: 0.932, y: 0.686, width: 0.066, height: 0.0073)),
+            .init(text: "Landwirtschaft", rect: CGRect(x: 0.362, y: 0.683, width: 0.074, height: 0.0102)),
+            .init(text: "01-DRU1;", rect: CGRect(x: 0.304, y: 0.683, width: 0.050, height: 0.0073)),
+            .init(text: "805.2027 00.95.2027", rect: CGRect(x: 0.822, y: 0.680, width: 0.111, height: 0.0087)),
+            .init(text: "Landwirtscha", rect: CGRect(x: 0.932, y: 0.677, width: 0.066, height: 0.0073)),
+            .init(text: "18.07", rect: CGRect(x: 0.831, y: 0.673, width: 0.029, height: 0.0073)),
+            .init(text: "n zu", rect: CGRect(x: 0.570, y: 0.029, width: 0.079, height: 0.0189)),
+        ]
+    }
+
+    private func thaiRiceShelfWithASignBelow() -> [ImageTextRecognizer.RecognizedText] {
+        [
+            .init(text: "italienische Thai-", rect: CGRect(x: 0.453, y: 0.850, width: 0.221, height: 0.0173)),
+            .init(text: "Reis-Sorte natur", rect: CGRect(x: 0.455, y: 0.830, width: 0.209, height: 0.0204)),
+            .init(text: "219", rect: CGRect(x: 0.852, y: 0.813, width: 0.121, height: 0.0475)),
+            .init(text: "inoa", rect: CGRect(x: 0.000, y: 0.828, width: 0.054, height: 0.0160)),
+            .init(text: "613", rect: CGRect(x: 0.315, y: 0.804, width: 0.120, height: 0.0533)),
+            .init(text: "Zutaten: Reis*", rect: CGRect(x: 0.855, y: 0.799, width: 0.085, height: 0.0088)),
+            .init(text: "Zutaten: Reis*", rect: CGRect(x: 0.322, y: 0.792, width: 0.079, height: 0.0102)),
+            .init(text: "*aus kontrolliert biologischer Lan", rect: CGRect(x: 0.853, y: 0.737, width: 0.145, height: 0.0088)),
+            .init(text: "*aus kontrolliert biologischer Landwirtschaft", rect: CGRect(x: 0.320, y: 0.731, width: 0.184, height: 0.0087)),
+            .init(text: "Allergene: -", rect: CGRect(x: 0.852, y: 0.723, width: 0.092, height: 0.0121)),
+            .init(text: "Allergene: -", rect: CGRect(x: 0.321, y: 0.717, width: 0.090, height: 0.0124)),
+            .init(text: "haft", rect: CGRect(x: -0.000, y: 0.717, width: 0.016, height: 0.0058)),
+            .init(text: "n enthalten von:", rect: CGRect(x: 0.000, y: 0.703, width: 0.114, height: 0.0103)),
+            .init(text: "kel, Paranüsse, Weizen,", rect: CGRect(x: -0.000, y: 0.692, width: 0.161, height: 0.0103)),
+            .init(text: "Anbaua", rect: CGRect(x: 0.965, y: 0.690, width: 0.033, height: 0.0073)),
+            .init(text: "MHD", rect: CGRect(x: 0.847, y: 0.690, width: 0.029, height: 0.0073)),
+            .init(text: "Charge", rect: CGRect(x: 0.906, y: 0.688, width: 0.037, height: 0.0109)),
+            .init(text: "Charge", rect: CGRect(x: 0.372, y: 0.686, width: 0.035, height: 0.0073)),
+            .init(text: "MHD", rect: CGRect(x: 0.318, y: 0.686, width: 0.027, height: 0.0073)),
+            .init(text: "Anbauart", rect: CGRect(x: 0.426, y: 0.686, width: 0.043, height: 0.0073)),
+            .init(text: "lafer, Sesam, Senf, Cashewnüs", rect: CGRect(x: -0.000, y: 0.678, width: 0.210, height: 0.0139)),
+            .init(text: "Bio aus", rect: CGRect(x: 0.963, y: 0.680, width: 0.035, height: 0.0073)),
+            .init(text: "6.39 €/ 1 kg", rect: CGRect(x: 0.536, y: 0.671, width: 0.152, height: 0.0247)),
+            .init(text: "30.07.2027 B25112700", rect: CGRect(x: 0.845, y: 0.675, width: 0.119, height: 0.0110)),
+            .init(text: "Bio aus EU-", rect: CGRect(x: 0.426, y: 0.676, width: 0.054, height: 0.0073)),
+            .init(text: "Landwi", rect: CGRect(x: 0.961, y: 0.672, width: 0.037, height: 0.0073)),
+            .init(text: "01-DRU1;", rect: CGRect(x: 0.905, y: 0.669, width: 0.048, height: 0.0073)),
+            .init(text: "Landwirtschaft", rect: CGRect(x: 0.426, y: 0.666, width: 0.068, height: 0.0099)),
+            .init(text: "7.99 €/ 1 kg", rect: CGRect(x: 0.048, y: 0.659, width: 0.136, height: 0.0197)),
+            .init(text: "-EU", rect: CGRect(x: -0.000, y: 0.663, width: 0.019, height: 0.0073)),
+            .init(text: "ıft", rect: CGRect(x: 0.000, y: 0.654, width: 0.010, height: 0.0073)),
+            .init(text: "Bei H", rect: CGRect(x: 0.755, y: 0.023, width: 0.099, height: 0.0342)),
+            .init(text: "Allorcen", rect: CGRect(x: 0.682, y: 0.001, width: 0.167, height: 0.0209)),
+        ]
+    }
+
+    private func brazilNutLabel() -> [ImageTextRecognizer.RecognizedText] {
+        [
+            .init(text: "Paranusse", rect: CGRect(x: 0.285, y: 0.683, width: 0.250, height: 0.0291)),
+            .init(text: "775", rect: CGRect(x: 0.029, y: 0.606, width: 0.223, height: 0.0799)),
+            .init(text: "Zutaten: Paranüsse*", rect: CGRect(x: 0.040, y: 0.577, width: 0.208, height: 0.0186)),
+            .init(text: "DE-ÖKO-009", rect: CGRect(x: 0.680, y: 0.504, width: 0.048, height: 0.0073)),
+            .init(text: "EU-/Nicht EU-", rect: CGRect(x: 0.680, y: 0.496, width: 0.052, height: 0.0074)),
+            .init(text: "Landwirtschaft", rect: CGRect(x: 0.680, y: 0.488, width: 0.056, height: 0.0073)),
+            .init(text: "*aus kontrolliert biologischer Landwirtschaft", rect: CGRect(x: 0.048, y: 0.468, width: 0.335, height: 0.0161)),
+            .init(text: "Allergene: angefragt", rect: CGRect(x: 0.052, y: 0.446, width: 0.275, height: 0.0204)),
+            .init(text: "MHD", rect: CGRect(x: 0.048, y: 0.390, width: 0.047, height: 0.0131)),
+            .init(text: "Anbauart", rect: CGRect(x: 0.250, y: 0.389, width: 0.078, height: 0.0135)),
+            .init(text: "Charge", rect: CGRect(x: 0.149, y: 0.388, width: 0.061, height: 0.0125)),
+            .init(text: "nich u-Landwirtschaft 3•30 €/ 100 g", rect: CGRect(x: 0.248, y: 0.368, width: 0.510, height: 0.0382)),
+            .init(text: "26.03.202", rect: CGRect(x: 0.050, y: 0.366, width: 0.084, height: 0.0130)),
+        ]
     }
 
     @Test func printedPriceIsRestatedInTheCataloguesEinheit() throws {

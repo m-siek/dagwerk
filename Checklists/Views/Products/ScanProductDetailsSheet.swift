@@ -259,8 +259,7 @@ struct ScanProductDetailsSheet: View {
                 defer { if scoped { url.stopAccessingSecurityScopedResource() } }
                 guard let data = try? Data(contentsOf: url) else { continue }
                 let texts = await Task.detached { () -> [ImageTextRecognizer.RecognizedText] in
-                    guard let cg = ImageTextRecognizer.cgImage(from: data) else { return [] }
-                    return await ImageTextRecognizer.recognize(in: cg)
+                    await ImageTextRecognizer.recognize(in: data)
                 }.value
                 guard !texts.isEmpty else { continue }
                 parsed.append((url.lastPathComponent, data, texts))

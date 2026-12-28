@@ -28,6 +28,7 @@ enum ReleaseNotes {
                                  "whatsnew.1_7.inStockFilter",
                                  "whatsnew.1_7.lotEntries",
                                  "whatsnew.1_7.shelfLabel",
+                                 "whatsnew.1_7.shelfLabelNeighbours",
                                  "whatsnew.1_7.labelText",
                                  "whatsnew.1_7.search",
                                  "whatsnew.1_7.articleNumbers",

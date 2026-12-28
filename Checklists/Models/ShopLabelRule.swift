@@ -53,13 +53,88 @@ enum ShopLabelRule {
     static let pluHeightFactor: CGFloat = 1.3
 
     static func read(_ texts: [ImageTextRecognizer.RecognizedText]) -> Reading {
-        let columns = captionValues(in: texts)
+        let label = subject(in: texts)
+        let columns = captionValues(in: label)
         return Reading(
-            plu: plu(in: texts),
-            price: price(in: texts),
-            originClassification: columns[.origin] ?? originClassification(in: texts),
+            plu: plu(in: label),
+            price: price(in: label),
+            originClassification: columns[.origin] ?? originClassification(in: label),
             bestBefore: columns[.bestBefore].flatMap(LabelDateParser.firstDate(in:)),
             lotCode: columns[.lot])
+    }
+
+    /// A shelf photo catches the neighbouring labels too, and their text reads
+    /// exactly like the subject's — same captions, same shape of price, a PLU
+    /// that is often *larger* because that dispenser stands nearer the camera.
+    /// Read the wrong one and a neighbour's price is written onto this product,
+    /// which no later check can catch. So the observations are grouped into
+    /// labels first and only one group is read.
+    /// Horizontally, the width of the white gutter between two labels; the
+    /// narrowest real gap measured over the sample is 0.10. Vertically, the
+    /// space a label leaves between its own lines, which never exceeded 0.066
+    /// there, while the nearest unrelated text — a sign on the shelf below —
+    /// sat 0.15 away.
+    static let horizontalGap: CGFloat = 0.06
+    static let verticalGap: CGFloat = 0.10
+    static let frameEdge: CGFloat = 0.01
+
+    /// Gaps alone are not enough to tell labels apart: a stray scrap of a sign
+    /// elsewhere in the frame lines up horizontally with the gutter and welds
+    /// two labels into one. Growing each group in both directions keeps that
+    /// scrap out, because it is nowhere near the label's own rows.
+    static func clusters(in texts: [ImageTextRecognizer.RecognizedText]) -> [[ImageTextRecognizer.RecognizedText]] {
+        var unvisited = Set(texts.indices)
+        var out: [[ImageTextRecognizer.RecognizedText]] = []
+        while let seed = unvisited.popFirst() {
+            var group = [seed]
+            var frontier = [seed]
+            while let current = frontier.popLast() {
+                let near = unvisited.filter { adjoins(texts[$0].rect, texts[current].rect) }
+                unvisited.subtract(near)
+                group.append(contentsOf: near)
+                frontier.append(contentsOf: near)
+            }
+            out.append(group.map { texts[$0] })
+        }
+        return out
+    }
+
+    static func adjoins(_ one: CGRect, _ other: CGRect) -> Bool {
+        let dx = max(0, max(one.minX - other.maxX, other.minX - one.maxX))
+        let dy = max(0, max(one.minY - other.maxY, other.minY - one.maxY))
+        return dx <= horizontalGap && dy <= verticalGap
+    }
+
+    /// The label the photo is about. A neighbour is cut off by the frame edge
+    /// where the subject was framed whole; when that leaves several, the one
+    /// nearest the middle is the one the camera was aimed at.
+    static func subject(in texts: [ImageTextRecognizer.RecognizedText]) -> [ImageTextRecognizer.RecognizedText] {
+        let groups = clusters(in: texts)
+        guard groups.count > 1 else { return texts }
+        let labels = groups.filter(looksLikeALabel)
+        guard !labels.isEmpty else { return texts }
+        let whole = labels.filter { !isClipped($0) }
+        let candidates = whole.isEmpty ? labels : whole
+        return candidates.min { offCentre($0) < offCentre($1) } ?? texts
+    }
+
+    static func looksLikeALabel(_ cluster: [ImageTextRecognizer.RecognizedText]) -> Bool {
+        plu(in: cluster) != nil || cluster.contains { price(in: $0.text) != nil }
+    }
+
+    static func isClipped(_ cluster: [ImageTextRecognizer.RecognizedText]) -> Bool {
+        span(cluster).lowerBound <= frameEdge || span(cluster).upperBound >= 1 - frameEdge
+    }
+
+    static func offCentre(_ cluster: [ImageTextRecognizer.RecognizedText]) -> CGFloat {
+        let bounds = span(cluster)
+        return abs((bounds.lowerBound + bounds.upperBound) / 2 - 0.5)
+    }
+
+    private static func span(_ cluster: [ImageTextRecognizer.RecognizedText]) -> ClosedRange<CGFloat> {
+        let lo = cluster.map(\.rect.minX).min() ?? 0
+        let hi = cluster.map(\.rect.maxX).max() ?? 1
+        return lo...max(lo, hi)
     }
 
     static func plu(in texts: [ImageTextRecognizer.RecognizedText]) -> String? {
@@ -76,6 +151,11 @@ enum ShopLabelRule {
             .text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    /// The shop sets its prices in a font whose decimal point sits raised, and
+    /// Vision reads that as a bullet — "5•42 €/ 1 kg". Reject it and that
+    /// label’s price is simply lost.
+    static let decimalPoints = ".,•·∙"
+
     /// The € sign is what makes a price a price: the same label carries "83,39
     /// %" and "E306 0,18 %", which read exactly like money otherwise.
     static func price(in texts: [ImageTextRecognizer.RecognizedText]) -> Price? {
@@ -91,7 +171,7 @@ enum ShopLabelRule {
     }
 
     static func price(in text: String) -> Price? {
-        let pattern = "(?:€\\s*)?([0-9]{1,4})[.,]([0-9]{2})\\s*(?:€|EUR)?\\s*(?:/|je |pro )?\\s*([0-9]{0,4}\\s*(?:kg|g|ml|l|stk\\.?|stück)\\b)?"
+        let pattern = "(?:€\\s*)?([0-9]{1,4})[\(decimalPoints)]([0-9]{2})\\s*(?:€|EUR)?\\s*(?:/|je |pro )?\\s*([0-9]{0,4}\\s*(?:kg|g|ml|l|stk\\.?|stück)\\b)?"
         guard text.contains("€") || text.lowercased().contains("eur"),
               let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]),
               let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
@@ -212,7 +292,7 @@ enum ShopLabelRule {
     /// observation ("Konventionell EU-/Nicht 17.00 €/ 1 kg"), so the column
     /// alone cannot keep them apart.
     static func withoutPrice(_ text: String) -> String {
-        let pattern = "(?:€\\s*)?[0-9]{1,4}[.,][0-9]{2}\\s*(?:€|EUR)\\s*(?:/|je |pro )?\\s*(?:[0-9]{0,4}\\s*(?:kg|g|ml|l|stk\\.?|stück)\\b)?"
+        let pattern = "(?:€\\s*)?[0-9]{1,4}[\(decimalPoints)][0-9]{2}\\s*(?:€|EUR)\\s*(?:/|je |pro )?\\s*(?:[0-9]{0,4}\\s*(?:kg|g|ml|l|stk\\.?|stück)\\b)?"
         guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return text }
         let stripped = regex.stringByReplacingMatches(
             in: text, range: NSRange(text.startIndex..., in: text), withTemplate: " ")

@@ -150,8 +150,7 @@ struct ProductScanView: View {
         processing = true
         Task {
             let texts = await Task.detached { () -> [ImageTextRecognizer.RecognizedText] in
-                guard let cgImage = ImageTextRecognizer.cgImage(from: data) else { return [] }
-                return await ImageTextRecognizer.recognize(in: cgImage)
+                await ImageTextRecognizer.recognize(in: data)
             }.value
             let lines = ImageTextRecognizer.linesInReadingOrder(texts)
             let text = lines.joined(separator: "\n")

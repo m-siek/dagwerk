@@ -5,11 +5,7 @@
 
 import Foundation
 import Vision
-#if canImport(AppKit)
-import AppKit
-#elseif canImport(UIKit)
-import UIKit
-#endif
+import ImageIO
 
 /// On-device OCR for a single image, using Apple's Vision framework with
 /// German + English models. Shared by the scanned-PDF fallback
@@ -29,7 +25,8 @@ enum ImageTextRecognizer {
     }
 
     /// Recognized text with its geometry, in no particular order.
-    static func recognize(in image: CGImage) async -> [RecognizedText] {
+    static func recognize(in image: CGImage,
+                          orientation: CGImagePropertyOrientation = .up) async -> [RecognizedText] {
         await withCheckedContinuation { continuation in
             let request = VNRecognizeTextRequest { request, _ in
                 let observations = (request.results as? [VNRecognizedTextObservation]) ?? []
@@ -42,7 +39,7 @@ enum ImageTextRecognizer {
             request.usesLanguageCorrection = true
             request.recognitionLanguages = ["de-DE", "en-US"]
             do {
-                let handler = VNImageRequestHandler(cgImage: image, options: [:])
+                let handler = VNImageRequestHandler(cgImage: image, orientation: orientation, options: [:])
                 try handler.perform([request])
             } catch {
                 continuation.resume(returning: [])
@@ -96,15 +93,28 @@ enum ImageTextRecognizer {
     }
 
     /// Decodes image data into a CGImage for recognition, cross-platform.
-    static func cgImage(from data: Data) -> CGImage? {
-        #if canImport(UIKit)
-        return UIImage(data: data)?.cgImage
-        #elseif canImport(AppKit)
-        guard let image = NSImage(data: data) else { return nil }
-        var rect = CGRect(origin: .zero, size: image.size)
-        return image.cgImage(forProposedRect: &rect, context: nil, hints: nil)
-        #else
-        return nil
-        #endif
+    /// A photo straight off a phone is stored in the sensor's own orientation
+    /// with an EXIF tag saying how to turn it, and every shot taken in the
+    /// shop carries tag 6, a quarter turn. AppKit applied that tag and UIKit
+    /// did not, so one photo reached Vision upright on the Mac and on its side
+    /// on iPad \u2014 and every rule that reads position or size (the PLU's height,
+    /// the caption columns, which label a line belongs to) was measuring a
+    /// sideways layout. Vision applies the tag itself and reports its boxes in
+    /// the upright frame, so no pixel has to be re-rendered to fix it.
+    static func recognize(in data: Data) async -> [RecognizedText] {
+        guard let decoded = decode(data) else { return [] }
+        return await recognize(in: decoded.image, orientation: decoded.orientation)
+    }
+
+    static func recognizeText(in data: Data) async -> String {
+        linesInReadingOrder(await recognize(in: data)).joined(separator: "\n")
+    }
+
+    static func decode(_ data: Data) -> (image: CGImage, orientation: CGImagePropertyOrientation)? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
+        let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+        let tag = (properties?[kCGImagePropertyOrientation] as? NSNumber)?.uint32Value ?? 1
+        return (image, CGImagePropertyOrientation(rawValue: tag) ?? .up)
     }
 }
