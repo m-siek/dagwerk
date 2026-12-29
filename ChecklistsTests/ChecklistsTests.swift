@@ -3933,6 +3933,217 @@ struct ChecklistsTests {
         #expect(product.storedAmounts == [.cellar: 12])
     }
 
+    // MARK: - Stock counts
+
+    @Test func aChangedAmountIsRecordedWithWhatItWasBefore() {
+        let context = makeContext()
+        let product = Product(context: context)
+        product.id = UUID()
+
+        let first = StockCountRecorder.record(12, for: .cellar, of: product,
+                                              by: nil, in: context)
+        #expect(first.previousAmount == nil)
+        #expect(first.amount?.doubleValue == 12)
+        #expect(first.countKind == .changed)
+        #expect(first.place == .cellar)
+        #expect(product.storedAmounts[.cellar] == 12)
+
+        let second = StockCountRecorder.record(15, for: .cellar, of: product,
+                                               by: nil, in: context)
+        #expect(second.previousAmount?.doubleValue == 12)
+        #expect(second.amount?.doubleValue == 15)
+        #expect(second.countKind == .changed)
+        #expect(product.storedAmounts[.cellar] == 15)
+        #expect(product.stockCounts?.count == 2)
+    }
+
+    /// The point of the whole history: a shelf someone checked and left alone
+    /// has to be distinguishable from one nobody has visited since.
+    @Test func anUnchangedAmountIsRecordedAsAnApproval() {
+        let context = makeContext()
+        let product = Product(context: context)
+        product.id = UUID()
+
+        StockCountRecorder.record(12, for: .cellar, of: product, by: nil, in: context)
+        let approval = StockCountRecorder.record(12, for: .cellar, of: product,
+                                                 by: nil, in: context)
+
+        #expect(approval.countKind == .approved)
+        #expect(approval.previousAmount?.doubleValue == 12)
+        #expect(approval.amount?.doubleValue == 12)
+        #expect(product.storedAmounts[.cellar] == 12)
+        #expect(product.stockCounts?.count == 2)
+    }
+
+    /// A counted zero is a result, not an absence, so confirming it again is
+    /// still an approval rather than a change.
+    @Test func aCountedZeroApprovesLikeAnyOtherAmount() {
+        let context = makeContext()
+        let product = Product(context: context)
+        product.id = UUID()
+
+        let counted = StockCountRecorder.record(0, for: .shop, of: product,
+                                                by: nil, in: context)
+        #expect(counted.countKind == .changed)
+        #expect(product.storageLocations == [.shop])
+        #expect(product.storedAmounts[.shop] == 0)
+
+        let again = StockCountRecorder.record(0, for: .shop, of: product,
+                                              by: nil, in: context)
+        #expect(again.countKind == .approved)
+    }
+
+    @Test func countingSomewhereSaysTheArticleIsKeptThere() {
+        let context = makeContext()
+        let product = Product(context: context)
+        product.id = UUID()
+        #expect(product.storageLocations.isEmpty)
+
+        StockCountRecorder.record(4, for: .shopStorage, of: product, by: nil, in: context)
+        #expect(product.storageLocations == [.shopStorage])
+        #expect(product.storedAmounts[.shopStorage] == 4)
+    }
+
+    /// Writing no amount asserts nothing about where the article lives, so
+    /// emptying a place must not drag it back onto the product.
+    @Test func clearingAnAmountDoesNotTickThePlace() {
+        let context = makeContext()
+        let product = Product(context: context)
+        product.id = UUID()
+
+        let entry = StockCountRecorder.record(nil, for: .cellar, of: product,
+                                              by: nil, in: context)
+        #expect(product.storageLocations.isEmpty)
+        #expect(entry.amount == nil)
+
+        StockCountRecorder.record(9, for: .cellar, of: product, by: nil, in: context)
+        let cleared = StockCountRecorder.record(nil, for: .cellar, of: product,
+                                                by: nil, in: context)
+        #expect(cleared.previousAmount?.doubleValue == 9)
+        #expect(cleared.amount == nil)
+        #expect(cleared.countKind == .changed)
+        #expect(product.storedAmounts[.cellar] == nil)
+        #expect(product.storageLocations == [.cellar])
+    }
+
+    /// Two devices counting the same shelf both keep their entry, and a late
+    /// arrival must not pass itself off as the newest just by fetch order.
+    @Test func theLastCountIsTheNewestWhateverOrderItArrivesIn() {
+        let context = makeContext()
+        let product = Product(context: context)
+        product.id = UUID()
+
+        let old = Date(timeIntervalSince1970: 1_000_000)
+        let recent = Date(timeIntervalSince1970: 2_000_000)
+        StockCountRecorder.record(5, for: .cellar, of: product, by: nil, at: recent, in: context)
+        StockCountRecorder.record(7, for: .cellar, of: product, by: nil, at: old, in: context)
+        StockCountRecorder.record(1, for: .shop, of: product, by: nil, at: old, in: context)
+
+        let counts = (product.stockCounts as? Set<StockCount>) ?? []
+        let latest = StockCountRecorder.lastCounted(from: counts)
+        #expect(latest[product.objectID]?[.cellar] == recent)
+        #expect(latest[product.objectID]?[.shop] == old)
+        #expect(latest[product.objectID]?[.shopStorage] == nil)
+    }
+
+    /// The inventory sheet is fetched, not filtered in memory, so the rule
+    /// "has an amount somewhere" has to survive as a predicate. Every amount
+    /// is written as "place:value", which is what the colon stands in for.
+    @Test func theInventoryFetchFindsOnlyArticlesWithARecordedAmount() throws {
+        let context = makeContext()
+
+        let counted = Product(context: context)
+        counted.id = UUID()
+        counted.designation = "Gezählt"
+        StockCountRecorder.record(3, for: .cellar, of: counted, by: nil, in: context)
+
+        let emptyShelf = Product(context: context)
+        emptyShelf.id = UUID()
+        emptyShelf.designation = "Leer gezählt"
+        StockCountRecorder.record(0, for: .shop, of: emptyShelf, by: nil, in: context)
+
+        let tickedOnly = Product(context: context)
+        tickedOnly.id = UUID()
+        tickedOnly.designation = "Nur angehakt"
+        tickedOnly.storageLocations = [.cellar]
+
+        let nowhere = Product(context: context)
+        nowhere.id = UUID()
+        nowhere.designation = "Nirgends"
+
+        let archived = Product(context: context)
+        archived.id = UUID()
+        archived.designation = "Archiviert"
+        StockCountRecorder.record(8, for: .cellar, of: archived, by: nil, in: context)
+        archived.isArchived = true
+
+        try context.save()
+
+        let request = Product.fetchRequest()
+        request.predicate = InventoryReportView.countedSomewhere
+        let found = Set(try context.fetch(request).compactMap(\.designation))
+
+        #expect(found == ["Gezählt", "Leer gezählt"])
+    }
+
+    /// Saving an unrelated field must not forge a count on every shelf.
+    @Test func anUntouchedPlaceOwesTheHistoryNothing() {
+        let pending = StockCountRecorder.pending(
+            previous: [.cellar: 12, .shop: 3],
+            ticked: [.cellar, .shop],
+            entered: [.cellar: "12", .shop: "3"],
+            approvals: [])
+        #expect(pending.isEmpty)
+    }
+
+    @Test func anEditedAmountIsPendingAndAnApprovedOneToo() {
+        let changed = StockCountRecorder.pending(
+            previous: [.cellar: 12],
+            ticked: [.cellar],
+            entered: [.cellar: "15"],
+            approvals: [])
+        #expect(changed == [.init(location: .cellar, amount: 15)])
+
+        let approved = StockCountRecorder.pending(
+            previous: [.cellar: 12],
+            ticked: [.cellar],
+            entered: [.cellar: "12"],
+            approvals: [.cellar])
+        #expect(approved == [.init(location: .cellar, amount: 12)])
+    }
+
+    /// An armed tick on a place that was also edited is still one entry, and
+    /// it is the change - the amount, not the approval, is what happened.
+    @Test func anEditBeatsAnArmedApproval() {
+        let pending = StockCountRecorder.pending(
+            previous: [.cellar: 12],
+            ticked: [.cellar],
+            entered: [.cellar: "15"],
+            approvals: [.cellar])
+        #expect(pending == [.init(location: .cellar, amount: 15)])
+    }
+
+    /// Approving a place nobody ever counted would record "confirmed nothing".
+    @Test func anUncountedPlaceCannotBeApproved() {
+        let pending = StockCountRecorder.pending(
+            previous: [:],
+            ticked: [.cellar],
+            entered: [:],
+            approvals: [.cellar])
+        #expect(pending.isEmpty)
+    }
+
+    /// Unticking a place drops its amount, and that is a change with a trail:
+    /// stock must never disappear without a record of who dropped it.
+    @Test func untickingAPlaceIsItselfACountedChange() {
+        let pending = StockCountRecorder.pending(
+            previous: [.cellar: 12, .shop: 3],
+            ticked: [.shop],
+            entered: [.cellar: "12", .shop: "3"],
+            approvals: [])
+        #expect(pending == [.init(location: .cellar, amount: nil)])
+    }
+
     @Test func stockSortMapsEveryColumnBackFromItsKeyPath() {
         for sort in StockSort.allCases {
             #expect(StockSort(keyPath: sort.keyPath) == sort)

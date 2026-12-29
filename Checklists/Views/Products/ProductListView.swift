@@ -25,6 +25,7 @@ struct ProductListView: View {
     @State private var showingScanDetails = false
     @State private var search: String = ""
     @State private var showInStockOnly = false
+    @State private var showingInventory = false
 
     init(vendor: Vendor? = nil, inStockOnly: Bool = false) {
         self.vendor = vendor
@@ -68,6 +69,19 @@ struct ProductListView: View {
         }
         .navigationTitle(navigationTitle)
         .toolbar {
+            if inStockOnly {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        showingInventory.toggle()
+                    } label: {
+                        Label(showingInventory ? L("inventory.done", lang)
+                                               : L("inventory.title", lang),
+                              systemImage: showingInventory ? "xmark" : "list.clipboard")
+                    }
+                    .help(showingInventory ? L("inventory.done", lang)
+                                           : L("inventory.run.help", lang))
+                }
+            }
             if !inStockOnly {
                 ToolbarItem(placement: .primaryAction) {
                     Button {
@@ -135,10 +149,12 @@ struct ProductListView: View {
                 ProductEditorView(mode: .create, initialVendor: vendor)
             }
             .environmentObject(lang)
+            .environmentObject(session)
         }
         .sheet(item: $editingProduct) { product in
             NavigationStack { ProductEditorView(mode: .edit(product)) }
                 .environmentObject(lang)
+                .environmentObject(session)
                 .environment(\.managedObjectContext, viewContext)
         }
         .sheet(isPresented: $showingImport) {
@@ -173,6 +189,11 @@ struct ProductListView: View {
         if products.isEmpty {
             ContentUnavailableView(L("products.empty", lang),
                                    systemImage: "shippingbox")
+        } else if inStockOnly, showingInventory {
+            InventoryReportView()
+                .environmentObject(lang)
+                .environmentObject(session)
+                .environment(\.managedObjectContext, viewContext)
         } else if inStockOnly {
             StockTable(products: filtered,
                        isAdmin: isAdmin,
@@ -232,6 +253,7 @@ struct ProductListView: View {
             return label
         }
         if inStockOnly {
+            if showingInventory { return L("inventory.title", lang) }
             return L(showInStockOnly ? "stock.title" : "stock.title.allArticles", lang)
         }
         return L(showInStockOnly ? "products.title.inStock" : "products.title", lang)

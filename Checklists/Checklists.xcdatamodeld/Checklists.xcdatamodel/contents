@@ -170,6 +170,7 @@
         <relationship name="checklistItems" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="ChecklistItem" inverseName="product" inverseEntity="ChecklistItem"/>
         <relationship name="lots" optional="YES" toMany="YES" deletionRule="Cascade" destinationEntity="ProductLot" inverseName="product" inverseEntity="ProductLot"/>
         <relationship name="orderLines" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="OrderLine" inverseName="product" inverseEntity="OrderLine"/>
+        <relationship name="stockCounts" optional="YES" toMany="YES" deletionRule="Cascade" destinationEntity="StockCount" inverseName="product" inverseEntity="StockCount"/>
         <relationship name="vendor" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Vendor" inverseName="products" inverseEntity="Vendor"/>
     </entity>
     <entity name="RepeatingTaskList" representedClassName="RepeatingTaskList" syncable="YES" codeGenerationType="class">
@@ -269,5 +270,15 @@
         <attribute name="id" optional="YES" attributeType="UUID" usesScalarValueType="NO"/>
         <attribute name="votedAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
         <relationship name="request" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="WishlistRequest" inverseName="votes" inverseEntity="WishlistRequest"/>
+    </entity>
+    <entity name="StockCount" representedClassName="StockCount" syncable="YES" codeGenerationType="class">
+        <attribute name="amount" optional="YES" attributeType="Double" usesScalarValueType="NO"/>
+        <attribute name="countedAt" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="id" optional="YES" attributeType="UUID" usesScalarValueType="NO"/>
+        <attribute name="kind" optional="YES" attributeType="String" defaultValueString="changed"/>
+        <attribute name="location" optional="YES" attributeType="String" defaultValueString=""/>
+        <attribute name="previousAmount" optional="YES" attributeType="Double" usesScalarValueType="NO"/>
+        <attribute name="userName" optional="YES" attributeType="String" defaultValueString=""/>
+        <relationship name="product" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Product" inverseName="stockCounts" inverseEntity="Product"/>
     </entity>
 </model>

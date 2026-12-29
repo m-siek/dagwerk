@@ -1781,6 +1781,108 @@
         }
       }
     },
+    "inventory.approve.help" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestand best\u00e4tigen oder korrigieren \u2013 schreibt Datum und Uhrzeit mit"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirm or correct the amount \u2014 records the date and time"
+          }
+        }
+      }
+    },
+    "inventory.done" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fertig"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done"
+          }
+        }
+      }
+    },
+    "inventory.empty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Artikel hat einen erfassten Bestand."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No article has a recorded amount."
+          }
+        }
+      }
+    },
+    "inventory.run.help" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inventurliste aller Artikel mit erfasstem Bestand \u00f6ffnen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open the inventory sheet of every article with a recorded amount"
+          }
+        }
+      }
+    },
+    "inventory.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inventur"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inventory"
+          }
+        }
+      }
+    },
+    "inventory.total" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gesamt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Total"
+          }
+        }
+      }
+    },
     "item.answer.datePlaceholder" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10518,6 +10620,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "iPad: tapping Products, Stock or Repeating tasks opens their full list across all vendors again. The chevron on the right expands and collapses the node."
+          }
+        }
+      }
+    },
+    "whatsnew.1_7.stockHistory" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jede \u00c4nderung und jede Best\u00e4tigung eines Lagerbestands wird mit Datum, Uhrzeit und altem Wert festgehalten. Neu: die Inventurliste \u00fcber der Bestandsliste."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every change and every confirmation of a stored amount is recorded with date, time and the previous value. New: the inventory sheet above the stock list."
           }
         }
       }

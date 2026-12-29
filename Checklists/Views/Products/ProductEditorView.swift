@@ -15,6 +15,7 @@ struct ProductEditorView: View {
     @Environment(\.managedObjectContext) private var viewContext
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var lang: LanguageManager
+    @EnvironmentObject private var session: Session
 
     @FetchRequest(
         sortDescriptors: [NSSortDescriptor(keyPath: \Vendor.companyName, ascending: true)],
@@ -49,6 +50,7 @@ struct ProductEditorView: View {
     @State private var originCountry = ""
     @State private var storageLocations: Set<StorageLocation> = []
     @State private var storedAmounts: [StorageLocation: String] = [:]
+    @State private var approvals: Set<StorageLocation> = []
 
     @FocusState private var focusedField: Field?
     enum Field: Hashable { case articleNumber }
@@ -233,7 +235,26 @@ struct ProductEditorView: View {
             if !unitLabel.isEmpty {
                 Text(unitLabel).foregroundStyle(.secondary)
             }
+            approveButton(location)
         }
+    }
+
+    /// Confirms an amount nobody changed. An inventory has to be able to say
+    /// "someone looked at this shelf today and it was right" — without it that
+    /// shelf is indistinguishable from one nobody has visited for months.
+    /// Armed here and written on save, so leaving the sheet changes nothing.
+    @ViewBuilder
+    private func approveButton(_ location: StorageLocation) -> some View {
+        let armed = approvals.contains(location)
+        Button {
+            if armed { approvals.remove(location) } else { approvals.insert(location) }
+        } label: {
+            Image(systemName: armed ? "checkmark.circle.fill" : "checkmark.circle")
+        }
+        .buttonStyle(.borderless)
+        .foregroundStyle(armed ? Color.accentColor : .secondary)
+        .disabled(StorageLocation.amount(from: storedAmounts[location] ?? "") == nil)
+        .help(L("inventory.approve.help", lang))
     }
 
     @ViewBuilder
@@ -277,6 +298,31 @@ struct ProductEditorView: View {
         }
     }
 
+    /// Storage amounts do not go straight onto the product: every change and
+    /// every approval is appended to the count history first, so an inventory
+    /// can say when each shelf was last seen. The places themselves are
+    /// written last, because assigning them drops the amounts of any place
+    /// that was unticked - and those amounts are what the history compares
+    /// against.
+    private func recordStorage(on product: Product) {
+        let user = session.currentUser(in: viewContext)
+        let countedAt = Date()
+        let previous = product.storedAmounts
+
+        for entry in StockCountRecorder.pending(previous: previous,
+                                                ticked: storageLocations,
+                                                entered: storedAmounts,
+                                                approvals: approvals) {
+            StockCountRecorder.record(entry.amount,
+                                      for: entry.location,
+                                      of: product,
+                                      by: user,
+                                      at: countedAt,
+                                      in: viewContext)
+        }
+        product.storageLocations = storageLocations
+    }
+
     private func save() {
         let product: Product
         let isNewProduct: Bool
@@ -317,12 +363,7 @@ struct ProductEditorView: View {
         product.allergens                 = allergens.trimmingCharacters(in: .whitespacesAndNewlines)
         product.bestBefore                = hasBestBefore ? bestBefore : nil
         product.originCountry             = originCountry.trimmingCharacters(in: .whitespacesAndNewlines)
-        product.storageLocations          = storageLocations
-        product.storedAmounts             = storedAmounts.reduce(into: [:]) { amounts, entry in
-            if let amount = StorageLocation.amount(from: entry.value) {
-                amounts[entry.key] = amount
-            }
-        }
+        recordStorage(on: product)
         product.updatedAt                 = Date()
 
         do {
@@ -338,4 +379,5 @@ struct ProductEditorView: View {
     NavigationStack { ProductEditorView(mode: .create) }
         .environment(\.managedObjectContext, PersistenceController.preview.container.viewContext)
         .environmentObject(LanguageManager())
+        .environmentObject(Session())
 }
