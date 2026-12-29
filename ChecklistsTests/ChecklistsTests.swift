@@ -3826,6 +3826,113 @@ struct ChecklistsTests {
         #expect(product.storageLocations == [.cellar])
     }
 
+    @Test func amountsAreStoredBesideTheirPlace() {
+        let context = makeContext()
+        let product = Product(context: context)
+        product.id = UUID()
+
+        product.storageLocations = [.shop, .cellar]
+        product.storedAmounts = [.shop: 3.5, .cellar: 12]
+
+        #expect(product.storageLocation == "shop:3.5,cellar:12")
+        #expect(product.storedAmounts == [.shop: 3.5, .cellar: 12])
+        #expect(product.storageLocations == [.shop, .cellar])
+    }
+
+    /// A ticked place nobody has counted is not a place holding nothing. Every
+    /// place recorded before amounts existed is in that state, so writing a 0
+    /// for them would claim 35 shelves in the real catalogue are empty.
+    @Test func aPlaceWithNoAmountIsUncountedRatherThanZero() {
+        let context = makeContext()
+        let product = Product(context: context)
+        product.id = UUID()
+        product.storageLocation = "cellar"
+
+        #expect(product.storageLocations == [.cellar])
+        #expect(product.storedAmounts.isEmpty)
+        #expect(product.storedAmounts[.cellar] == nil)
+
+        product.storedAmounts = [.cellar: 0]
+        #expect(product.storageLocation == "cellar:0")
+        #expect(product.storedAmounts[.cellar] == 0)
+    }
+
+    /// Mixed is the normal state while a count is half done.
+    @Test func countedAndUncountedPlacesCoexist() {
+        let context = makeContext()
+        let product = Product(context: context)
+        product.id = UUID()
+
+        product.storageLocations = [.shop, .shopStorage, .cellar]
+        product.storedAmounts = [.cellar: 12]
+
+        #expect(product.storageLocation == "shop,shopStorage,cellar:12")
+        #expect(product.storedAmounts == [.cellar: 12])
+        #expect(product.storageLocations == [.shop, .shopStorage, .cellar])
+    }
+
+    /// An amount must never outlive the place it was counted at, or a product
+    /// moved out of the cellar keeps reporting cellar stock.
+    @Test func anAmountGoesWhenItsPlaceIsUnticked() {
+        let context = makeContext()
+        let product = Product(context: context)
+        product.id = UUID()
+
+        product.storageLocations = [.shop, .cellar]
+        product.storedAmounts = [.shop: 3.5, .cellar: 12]
+
+        product.storageLocations = [.shop]
+        #expect(product.storageLocation == "shop:3.5")
+        #expect(product.storedAmounts == [.shop: 3.5])
+
+        product.storedAmounts = [.shop: 3.5, .cellar: 99]
+        #expect(product.storedAmounts == [.shop: 3.5])
+    }
+
+    /// The record keeps a plain decimal point whatever the device uses. A
+    /// German "3,5" written straight through would split one place into two,
+    /// since the list separator is also a comma.
+    @Test func amountsAreRecordedWithADecimalPointNotTheLocaleSeparator() {
+        #expect(StorageLocation.encoded(3.5) == "3.5")
+        #expect(StorageLocation.encoded(12) == "12")
+        #expect(StorageLocation.encoded(0) == "0")
+        #expect(StorageLocation.encoded(0.125) == "0.125")
+        #expect(StorageLocation.encoded(1200) == "1200")
+        #expect(StorageLocation.encoded(.nan) == nil)
+        #expect(StorageLocation.encoded(.infinity) == nil)
+
+        let german = Locale(identifier: "de_DE")
+        #expect(StorageLocation.text(3.5, locale: german) == "3,5")
+        #expect(StorageLocation.text(1234.5, locale: german) == "1234,5")
+        #expect(StorageLocation.text(3.5, locale: Locale(identifier: "en_US")) == "3.5")
+    }
+
+    @Test func anAmountIsReadFromEitherDecimalSeparator() {
+        #expect(StorageLocation.amount(from: "3,5") == 3.5)
+        #expect(StorageLocation.amount(from: "3.5") == 3.5)
+        #expect(StorageLocation.amount(from: " 12 ") == 12)
+        #expect(StorageLocation.amount(from: "1.234,5") == 1234.5)
+        #expect(StorageLocation.amount(from: "") == nil)
+        #expect(StorageLocation.amount(from: "   ") == nil)
+        #expect(StorageLocation.amount(from: "viele") == nil)
+    }
+
+    /// Damage from a hand-edited or half-synced value must cost the amount,
+    /// never the place itself.
+    @Test func anUnreadableAmountLeavesThePlaceStanding() {
+        let context = makeContext()
+        let product = Product(context: context)
+        product.id = UUID()
+
+        product.storageLocation = "shop:abc,cellar:12"
+        #expect(product.storageLocations == [.shop, .cellar])
+        #expect(product.storedAmounts == [.cellar: 12])
+
+        product.storageLocation = "rooftop:4,cellar:12"
+        #expect(product.storageLocations == [.cellar])
+        #expect(product.storedAmounts == [.cellar: 12])
+    }
+
     @Test func stockSortMapsEveryColumnBackFromItsKeyPath() {
         for sort in StockSort.allCases {
             #expect(StockSort(keyPath: sort.keyPath) == sort)

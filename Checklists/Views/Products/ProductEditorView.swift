@@ -48,6 +48,7 @@ struct ProductEditorView: View {
     @State private var bestBefore = Date()
     @State private var originCountry = ""
     @State private var storageLocations: Set<StorageLocation> = []
+    @State private var storedAmounts: [StorageLocation: String] = [:]
 
     @FocusState private var focusedField: Field?
     enum Field: Hashable { case articleNumber }
@@ -102,6 +103,9 @@ struct ProductEditorView: View {
                 ForEach(StorageLocation.allCases) { location in
                     Toggle(L(location.localizationKey, lang),
                            isOn: storedIn(location))
+                    if storageLocations.contains(location) {
+                        amountField(location)
+                    }
                 }
             }
 
@@ -204,6 +208,34 @@ struct ProductEditorView: View {
             })
     }
 
+    /// Held as text rather than a number so an empty field stays empty: a
+    /// place can be ticked without anyone having counted it yet, and 0 would
+    /// claim the shelf is empty instead.
+    private func enteredAmount(_ location: StorageLocation) -> Binding<String> {
+        Binding(
+            get: { storedAmounts[location] ?? "" },
+            set: { storedAmounts[location] = $0 })
+    }
+
+    /// The unit is the product's own, so the same field reads kg, g or Stück
+    /// depending on how the article is sold. A sizeable part of the catalogue
+    /// has no unit recorded at all, so those show the bare number.
+    @ViewBuilder
+    private func amountField(_ location: StorageLocation) -> some View {
+        let unitLabel = unit.trimmingCharacters(in: .whitespacesAndNewlines)
+        HStack {
+            TextField(L("storageLocation.amount", lang),
+                      text: enteredAmount(location))
+                #if os(iOS)
+                .keyboardType(.decimalPad)
+                #endif
+                .help(L("storageLocation.amount.help", lang))
+            if !unitLabel.isEmpty {
+                Text(unitLabel).foregroundStyle(.secondary)
+            }
+        }
+    }
+
     @ViewBuilder
     private func priceField(_ title: String, _ value: Binding<Double>) -> some View {
         TextField(title, value: value, format: .number.precision(.fractionLength(0...4)))
@@ -240,6 +272,9 @@ struct ProductEditorView: View {
         }
         originCountry = product.originCountry ?? ""
         storageLocations = product.storageLocations
+        storedAmounts = product.storedAmounts.reduce(into: [:]) { entered, entry in
+            entered[entry.key] = StorageLocation.text(entry.value, locale: lang.locale)
+        }
     }
 
     private func save() {
@@ -283,6 +318,11 @@ struct ProductEditorView: View {
         product.bestBefore                = hasBestBefore ? bestBefore : nil
         product.originCountry             = originCountry.trimmingCharacters(in: .whitespacesAndNewlines)
         product.storageLocations          = storageLocations
+        product.storedAmounts             = storedAmounts.reduce(into: [:]) { amounts, entry in
+            if let amount = StorageLocation.amount(from: entry.value) {
+                amounts[entry.key] = amount
+            }
+        }
         product.updatedAt                 = Date()
 
         do {

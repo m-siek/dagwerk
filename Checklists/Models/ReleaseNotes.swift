@@ -24,6 +24,7 @@ enum ReleaseNotes {
                     date: day(2026, 12, 22),
                     bulletKeys: ["whatsnew.1_7.wishlist",
                                  "whatsnew.1_7.storageLocations",
+                                 "whatsnew.1_7.storageAmounts",
                                  "whatsnew.1_7.stockTable",
                                  "whatsnew.1_7.inStockFilter",
                                  "whatsnew.1_7.lotEntries",

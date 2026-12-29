@@ -212,9 +212,7 @@ struct StockTable: View {
                 id: product.objectID,
                 plu: trimmed(product.plu),
                 warehouseNumber: trimmed(product.warehouseArticleNumber),
-                locationLabel: StorageLocation.ordered(product.storageLocations)
-                    .map { L($0.localizationKey, lang) }
-                    .joined(separator: ", "),
+                locationLabel: locationLabel(product),
                 designation: trimmed(product.designation),
                 articleNumber: trimmed(product.articleNumber),
                 manufacturerArticleNumber: trimmed(product.manufacturerArticleNumber),
@@ -222,6 +220,24 @@ struct StockTable: View {
                 salesPrice: product.salesPrice)
         }
         .sorted(using: sortOrder)
+    }
+
+    /// "Keller 12 kg · Laden 3,5 kg" — each place with what is counted
+    /// there, in the product's own unit. A place counted by nobody yet shows
+    /// its name alone rather than a zero. This doubles as the column's sort
+    /// key, so the places stay in declaration order and rows still group by
+    /// where they sit.
+    private func locationLabel(_ product: Product) -> String {
+        let amounts = product.storedAmounts
+        let unit = trimmed(product.unit)
+        return StorageLocation.ordered(product.storageLocations)
+            .map { location in
+                let name = L(location.localizationKey, lang)
+                guard let amount = amounts[location] else { return name }
+                let value = StorageLocation.text(amount, locale: lang.locale)
+                return unit.isEmpty ? "\(name) \(value)" : "\(name) \(value) \(unit)"
+            }
+            .joined(separator: " \u{00B7} ")
     }
 
     private func product(for id: NSManagedObjectID) -> Product? {

@@ -8295,6 +8295,40 @@
         }
       }
     },
+    "storageLocation.amount" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menge"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amount"
+          }
+        }
+      }
+    },
+    "storageLocation.amount.help" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie viel von diesem Artikel an diesem Ort liegt \u2013 in der Einheit des Artikels"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How much of this article is held at this place, in the article\u2019s own unit"
+          }
+        }
+      }
+    },
     "storageLocation.cellar" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10501,6 +10535,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Stock as a sortable table: PLU, warehouse article number, storage location and description in their own columns — click a column header to sort."
+          }
+        }
+      }
+    },
+    "whatsnew.1_7.storageAmounts" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lagerorte halten jetzt auch fest, wie viel wo liegt \u2013 in der Einheit des Artikels, sichtbar in der Bestandsliste."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Storage places now record how much is held where, in the article\u2019s own unit, and the stock list shows it."
           }
         }
       }
