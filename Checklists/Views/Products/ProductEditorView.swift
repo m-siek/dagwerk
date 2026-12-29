@@ -225,12 +225,17 @@ struct ProductEditorView: View {
     @ViewBuilder
     private func amountField(_ location: StorageLocation) -> some View {
         let unitLabel = unit.trimmingCharacters(in: .whitespacesAndNewlines)
+        let typed = storedAmounts[location] ?? ""
+        // Saving silently drops what it cannot read, so anything unreadable
+        // has to be visible before the sheet is dismissed.
+        let unreadable = !typed.isEmpty && StorageLocation.amount(from: typed) == nil
         HStack {
             TextField(L("storageLocation.amount", lang),
                       text: enteredAmount(location))
                 #if os(iOS)
                 .keyboardType(.decimalPad)
                 #endif
+                .foregroundStyle(unreadable ? Color.red : Color.primary)
                 .help(L("storageLocation.amount.help", lang))
             if !unitLabel.isEmpty {
                 Text(unitLabel).foregroundStyle(.secondary)

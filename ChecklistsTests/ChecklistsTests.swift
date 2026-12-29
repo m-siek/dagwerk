@@ -3907,6 +3907,28 @@ struct ChecklistsTests {
         #expect(StorageLocation.text(3.5, locale: Locale(identifier: "en_US")) == "3.5")
     }
 
+    /// The field prints the article's unit beside it, so people restate it.
+    /// "25 kg" parsed as nothing and the save dropped the count without a
+    /// word - a real inventory entry was lost this way on 2026-12-29.
+    @Test func anAmountIsReadWithTheUnitTypedBesideIt() {
+        #expect(StorageLocation.amount(from: "25 kg") == 25)
+        #expect(StorageLocation.amount(from: "25kg") == 25)
+        #expect(StorageLocation.amount(from: "3,5 kg") == 3.5)
+        #expect(StorageLocation.amount(from: "1.234,5 kg") == 1234.5)
+        #expect(StorageLocation.amount(from: "12 Stk") == 12)
+        #expect(StorageLocation.amount(from: "0 kg") == 0)
+        #expect(StorageLocation.amount(from: "25.") == 25)
+
+        // The unit typed is never interpreted: the amount is in the article's
+        // own unit, so this must not quietly become 0.025 on a kg article.
+        #expect(StorageLocation.amount(from: "25 g") == 25)
+
+        // Nothing numeric is still nothing, and now it is shown in red.
+        #expect(StorageLocation.amount(from: "kg") == nil)
+        #expect(StorageLocation.amount(from: "viel") == nil)
+        #expect(StorageLocation.amount(from: ",") == nil)
+    }
+
     @Test func anAmountIsReadFromEitherDecimalSeparator() {
         #expect(StorageLocation.amount(from: "3,5") == 3.5)
         #expect(StorageLocation.amount(from: "3.5") == 3.5)

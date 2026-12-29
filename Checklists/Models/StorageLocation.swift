@@ -37,14 +37,25 @@ enum StorageLocation: String, CaseIterable, Identifiable {
 
     /// The reverse, for what a person types: German enters "3,5" and English
     /// "3.5", and both have to be read whatever the app language is set to.
+    ///
+    /// Anything after the number is ignored, because people restate the unit
+    /// printed beside the field. "25 kg" used to parse as nothing at all and
+    /// the count was dropped on save without a word - a real inventory entry
+    /// was lost that way. The trailing text is not interpreted: the amount is
+    /// always in the article's own unit, so "25 g" on an article sold by the
+    /// kilo is 25, exactly as the field's own label says.
     static func amount(from text: String) -> Double? {
         let compact = text.filter { !$0.isWhitespace }
-        guard !compact.isEmpty else { return nil }
-        let normalized = compact.contains(",") && compact.contains(".")
-            ? compact.replacingOccurrences(of: ".", with: "")
+        let numeric = compact.prefix { $0.isNumber || $0 == "," || $0 == "." }
+        guard numeric.contains(where: \.isNumber) else { return nil }
+        let normalized = numeric.contains(",") && numeric.contains(".")
+            ? numeric.replacingOccurrences(of: ".", with: "")
                      .replacingOccurrences(of: ",", with: ".")
-            : compact.replacingOccurrences(of: ",", with: ".")
-        guard let value = Double(normalized), value.isFinite else { return nil }
+            : numeric.replacingOccurrences(of: ",", with: ".")
+        guard let value = Double(normalized.hasSuffix(".")
+                                    ? String(normalized.dropLast())
+                                    : normalized),
+              value.isFinite else { return nil }
         return value
     }
 

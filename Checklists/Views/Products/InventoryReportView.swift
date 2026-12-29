@@ -192,6 +192,9 @@ struct InventoryReportView: View {
         // What the tick would write: whatever has been typed, or the amount
         // already on record when nothing has.
         let pending = entered[key].map { StorageLocation.amount(from: $0) } ?? committed
+        // The tick silently writes nothing when the text cannot be read, so
+        // say so in the cell rather than leaving a count quietly unrecorded.
+        let unreadable = !(entered[key] ?? "").isEmpty && pending == nil
 
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 4) {
@@ -204,6 +207,7 @@ struct InventoryReportView: View {
                     set: { entered[key] = $0 }))
                     .textFieldStyle(.roundedBorder)
                     .multilineTextAlignment(.trailing)
+                    .foregroundStyle(unreadable ? Color.red : Color.primary)
                     .frame(width: 68)
                     #if os(iOS)
                     .keyboardType(.decimalPad)
