@@ -10624,23 +10624,6 @@
         }
       }
     },
-    "whatsnew.1_7.stockHistory" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jede \u00c4nderung und jede Best\u00e4tigung eines Lagerbestands wird mit Datum, Uhrzeit und altem Wert festgehalten. Neu: die Inventurliste \u00fcber der Bestandsliste."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Every change and every confirmation of a stored amount is recorded with date, time and the previous value. New: the inventory sheet above the stock list."
-          }
-        }
-      }
-    },
     "whatsnew.1_7.stockTable" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10654,23 +10637,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Stock as a sortable table: PLU, warehouse article number, storage location and description in their own columns — click a column header to sort."
-          }
-        }
-      }
-    },
-    "whatsnew.1_7.storageAmounts" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lagerorte halten jetzt auch fest, wie viel wo liegt \u2013 in der Einheit des Artikels, sichtbar in der Bestandsliste."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Storage places now record how much is held where, in the article\u2019s own unit, and the stock list shows it."
           }
         }
       }
@@ -10722,6 +10688,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "New wishlist: what customers ask us to stock or change is collected — topic, when it was first and last asked for, and how often. Everyone can add a wish and add a vote; closing one (fulfilled or finally declined) is for admins."
+          }
+        }
+      }
+    },
+    "whatsnew.1_8.stockHistory" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jede \u00c4nderung und jede Best\u00e4tigung eines Lagerbestands wird mit Datum, Uhrzeit und altem Wert festgehalten. Neu: die Inventurliste \u00fcber der Bestandsliste."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every change and every confirmation of a stored amount is recorded with date, time and the previous value. New: the inventory sheet above the stock list."
+          }
+        }
+      }
+    },
+    "whatsnew.1_8.storageAmounts" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lagerorte halten jetzt auch fest, wie viel wo liegt \u2013 in der Einheit des Artikels, sichtbar in der Bestandsliste."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Storage places now record how much is held where, in the article\u2019s own unit, and the stock list shows it."
           }
         }
       }
