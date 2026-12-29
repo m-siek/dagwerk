@@ -39,6 +39,14 @@ struct ProductLotsView: View {
         .navigationTitle(L("lots.title", lang))
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
+        #else
+        // A macOS sheet sizes itself to the view it shows, and this one is
+        // pushed into the product editor's sheet. Arriving on the empty state
+        // fixed that height at the placeholder's own 123pt, so the `List` that
+        // replaced it inherited 123pt and never laid out a row: adding a LOT
+        // enabled the delete button and showed nothing. iOS sheets are already
+        // full height, hence macOS only.
+        .frame(minWidth: 460, minHeight: 420)
         #endif
     }
 
