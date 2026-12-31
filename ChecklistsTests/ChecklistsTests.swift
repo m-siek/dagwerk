@@ -9,6 +9,7 @@ import Testing
 import CoreData
 import CryptoKit
 import CoreGraphics
+import CloudKit
 import ImageIO
 @testable import Checklists
 
@@ -4539,5 +4540,46 @@ struct ChecklistsTests {
         context.delete(request)
         try context.save()
         #expect(try context.count(for: WishlistVote.fetchRequest()) == 0)
+    }
+
+    private func partialFailure(_ reasons: [NSError]) -> CKError {
+        var byItem: [CKRecord.ID: Error] = [:]
+        for (index, reason) in reasons.enumerated() {
+            byItem[CKRecord.ID(recordName: "rec-\(index)")] = reason
+        }
+        return CKError(_nsError: NSError(
+            domain: CKErrorDomain,
+            code: CKError.Code.partialFailure.rawValue,
+            userInfo: [NSLocalizedDescriptionKey: "Fehler 2",
+                       CKPartialErrorsByItemIDKey: byItem]))
+    }
+
+    private func schemaRejection(_ field: String) -> NSError {
+        NSError(domain: CKErrorDomain, code: 12, userInfo: [
+            NSLocalizedDescriptionKey:
+                "Cannot create or modify field '\(field)' in record 'CD_StockCount' in production schema"])
+    }
+
+    @Test func aPartialFailureNamesTheRecordThatFailed() {
+        let text = CloudSyncMonitor.describe(
+            partialFailure([schemaRejection("CD_amount"), schemaRejection("CD_countedAt")]))
+        #expect(text.contains("CD_StockCount"))
+        #expect(text.contains("CD_amount"))
+        #expect(text.contains("[CKErrorDomain 12]"))
+        #expect(text.contains("(2)"))
+    }
+
+    @Test func identicalPartialReasonsAreListedOnce() {
+        let same = schemaRejection("CD_amount")
+        let text = CloudSyncMonitor.describe(partialFailure([same, same, same]))
+        let lines = text.split(separator: "\n")
+        #expect(lines.count == 2)
+        #expect(lines[0].contains("(3)"))
+    }
+
+    @Test func anErrorCarryingNoPartialsIsDescribedAsItself() {
+        let plain = NSError(domain: CKErrorDomain, code: 2,
+                            userInfo: [NSLocalizedDescriptionKey: "Fehler 2"])
+        #expect(CloudSyncMonitor.describe(plain) == "Fehler 2")
     }
 }

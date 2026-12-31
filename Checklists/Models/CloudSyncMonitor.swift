@@ -5,6 +5,7 @@
 
 import Foundation
 import CoreData
+import CloudKit
 import Combine
 
 /// Observes `NSPersistentCloudKitContainer` sync events so the UI can show
@@ -56,7 +57,7 @@ final class CloudSyncMonitor: ObservableObject {
         if event.type == .import { importSettled = true }
         if let error = event.error {
             guard !Self.isCoalescedRequest(error) else { return }
-            lastError = error.localizedDescription
+            lastError = Self.describe(error)
             return
         }
         lastError = nil
@@ -79,6 +80,28 @@ final class CloudSyncMonitor: ObservableObject {
             try? await Task.sleep(for: .milliseconds(200))
             if Task.isCancelled { return }
         }
+    }
+
+    /// What to put in front of the user. A `CKError.partialFailure` describes
+    /// itself only as "Fehler 2": the batch failed, and which record and why
+    /// live in `partialErrorsByItemID`. Dropping that left the sync screen
+    /// saying nothing a person or a log could act on, so the distinct
+    /// underlying messages come along - they are the ones that name the record
+    /// type and the field, e.g. "Cannot create or modify field 'CD_x' in
+    /// record 'CD_Y' in production schema".
+    static func describe(_ error: Error) -> String {
+        let summary = (error as NSError).localizedDescription
+        guard let partials = (error as? CKError)?.partialErrorsByItemID,
+              !partials.isEmpty else { return summary }
+
+        var distinct: [String] = []
+        for case let reason as NSError in partials.values {
+            let line = "\(reason.localizedDescription) [\(reason.domain) \(reason.code)]"
+            guard !distinct.contains(line) else { continue }
+            distinct.append(line)
+            if distinct.count == 3 { break }
+        }
+        return (["\(summary) (\(partials.count))"] + distinct).joined(separator: "\n")
     }
 
     /// The mirroring delegate drops a request when an identical one is already
